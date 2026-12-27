@@ -105,10 +105,9 @@ export function drawTeams(
           brolly(stage, own, px, py, night, On.land);
           seen.covered = true;
         } else if (stand) {
-          const { relief, figure, SKIN } = stand;
+          const { relief, figure } = stand;
           relief.at(px, py);
-          const face = relief.faces(fx, fy) > 0.2 ? SKIN : undefined;
-          figure(relief, { coat: wears, legs: SHORTS, hair, face, arms: happy ? (jumps ? 'up' : 'out') : claps ? 'out' : 'down', on: On.land }, jumps ? 0.3 : 0, 1.6); // prettier-ignore
+          figure(relief, { coat: wears, legs: SHORTS, hair, arms: happy ? (jumps ? 'up' : 'out') : claps ? 'out' : 'down', on: On.land }, jumps ? 0.3 : 0, 1.6); // prettier-ignore
         } else {
           shouldered(stage, [wears, SHORTS, hair], px, py, jumps ? '\\/' : '##', On.land);
           if (claps && !jumps) clasped(stage, px, py, Math.atan2(fy, fx), On.land);
@@ -172,11 +171,10 @@ export function drawOne(
     if (up && !isMark(stage)) alongside(stage, step === undefined ? undefined : `arm${coat}`, x + 2 * stage.wide, y - stage.tall, '/', coat, On.land); // prettier-ignore
     return;
   }
-  const { relief, figure, SKIN } = stage.stand;
+  const { relief, figure } = stage.stand;
   relief.at(x, y);
   if (grass) relief.trace();
-  const face = relief.faces(Math.cos(angle), Math.sin(angle)) > 0.2 ? SKIN : undefined;
-  figure(relief, { coat, legs, hair, face, arms: up ? 'right' : step === undefined ? 'down' : step & 1 ? 'left' : 'right', step, on: On.land, goes: step === undefined ? undefined : [`goes${coat}`, x, y] }, 0, 1.65); // prettier-ignore
+  figure(relief, { coat, legs, hair, arms: up ? 'right' : step === undefined ? 'down' : step & 1 ? 'left' : 'right', on: On.land, goes: step === undefined ? undefined : [`goes${coat}`, x, y] }, 0, 1.65); // prettier-ignore
   if (grass) relief.rim(On.land);
 }
 

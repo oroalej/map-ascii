@@ -110,20 +110,12 @@ describe('whoever stands in a crowd or marches', () => {
       stand!.overhead(stand!.relief, head, 0.4, 1, '!', 0xffffff);
     });
 
-  it('stands on their feet in the upper half of the screen', () => {
-    const { rows, find } = at(60, 6);
-    const [[col, row]] = find('@') as [readonly [number, number]];
-    expect(row).toBeLessThan(6);
-    expect(rows[row + 1]![col]).toBe('8');
-    expect(rows[6]!.slice(col - 1, col + 2)).toBe('| |');
-  });
-
   it('goes between the characters with what they hold, where the map draws them', () => {
     const walkers = new Walkers();
     const draws = (stage: Stage) => {
       const { relief, figure, overhead } = stage.stand!;
       const [x, y] = [30.2, 6.1];
-      const head = figure(relief.at(x, y), { coat: 0xff0000, legs: 0x00ff00, hair: 0x0000ff, step: 1, goes: ['one', x, y] }); // prettier-ignore
+      const head = figure(relief.at(x, y), { coat: 0xff0000, legs: 0x00ff00, hair: 0x0000ff, goes: ['one', x, y] }); // prettier-ignore
       overhead(relief, head, 0.6, 0, '*', 0xffffff, On.lit);
     };
     const still = shown(draws);
@@ -147,6 +139,9 @@ describe('whoever stands in a crowd or marches', () => {
 
   it('is never head down, nor lies there: from above they are a head between their shoulders', () => {
     for (const [col, row] of [
+      [60, 6],
+      [90, 5],
+      [20, 8],
       [60, 54],
       [90, 52],
       [6, 32],

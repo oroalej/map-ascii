@@ -98,7 +98,7 @@ export function pagoda(relief: Relief, pose: Pose, shown: Shown, flare: number, 
       const coat = coats > 0 && stage.dice(own, 153) < coats;
       const shirt = (coat ? COATS : SHIRTS)[own % 4]!;
       const waves = up || stage.dice(own, 200 + (stage.beat(0.3, own * 0.61) & 63)) < 0.12;
-      figure(relief, { coat: shirt, hair: coat ? shirt : BANDS[own % 5]!, face: relief.faces(ox, oy) > 0.2 ? SKIN : undefined, sleeves: SKIN, arms: up ? 'up' : waves ? 'right' : 'down', pressed: true, on: AFLOAT }, DECK); // prettier-ignore
+      figure(relief, { coat: shirt, hair: coat ? shirt : BANDS[own % 5]!, sleeves: SKIN, arms: up ? 'up' : waves ? 'right' : 'down', pressed: true, on: AFLOAT }, DECK); // prettier-ignore
     }
   });
 

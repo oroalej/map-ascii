@@ -6,7 +6,7 @@ import { type CraftType, VEHICLES } from '../../life/vehicles';
 import { raisedOf } from '../../tilt';
 import { heading } from '../movers/facing';
 import type { Casting, Pen } from '../movers/pen';
-import type { FigureName, Lamps } from '../stamps';
+import type { Lamps } from '../stamps';
 import { hasBody, standBody } from './bodies';
 import { type Lean, lifted, type Raised, type Reach } from './board';
 import { standCraft, standsUp } from './crafts';
@@ -41,23 +41,8 @@ export const craftForm = (
   );
 };
 
-/** Somebody on foot, seated or aboard. One with no name is drawn some way of its own. */
-export const personForm = (
-  pen: Pen,
-  name: FigureName | undefined,
-  size: number,
-  step: number,
-  worn: number,
-  height: number,
-  /** Their hands are laid out by themselves. */
-  swings = false,
-): Form => {
-  const way = Math.round(heading(pen) * 8) + pen.aside + pen.spin;
-  const look = { name, size, step, worn, way, swings, cell: [pen.wide, pen.tall] } as const;
-  return formOf(pen, name ? (swings ? 'swings' : '') : `${way & 7}`, height, (flat, lean, reach) =>
-    standPerson(flat, look, lean, reach),
-  );
-};
+/** Somebody on foot, seated or aboard, so tall. */
+export const personForm = (pen: Pen, height: number): Form => formOf(pen, '', height, standPerson);
 
 /** One of the drawings by hand that is no person: an animal, two wheels, a cart. */
 export const bodyForm = (pen: Pen, name: string, height: number): Form | undefined => {

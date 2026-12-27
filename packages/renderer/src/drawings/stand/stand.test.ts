@@ -7,7 +7,6 @@ import { ARTS } from '../stamps';
 import { hasBody, standBody } from './bodies';
 import type { Lean, Raised } from './board';
 import { standCraft, standsUp } from './crafts';
-import { WORN } from '../movers/wear';
 import { standPerson } from './people';
 
 const LEANS: readonly Lean[] = [[0, 0], [9, 0], [-6, 0], [0, 5], [0, -7], [8, -4], [-3, 1], [1, 0]]; // prettier-ignore
@@ -78,30 +77,18 @@ const flatFigure = (name: FigureName, facing = 0) => {
 };
 
 describe('standPerson', () => {
-  const look = { name: 'adult', size: 0, step: 2, worn: 0, way: 2, cell: [0.3, 0.5] } as const;
-  it('shows a face to the middle of the screen, and hair from behind', () => {
-    const flat = flatFigure('adult');
-    const faces = (way: number) =>
-      rolesOf(standPerson(flat, { ...look, way }, [0, -6], [0, 1.6])).has(Role.skin);
-    // Down the screen is toward the middle there.
-    expect(faces(2)).toBe(true);
-    expect(textOf(standPerson(flat, look, [0, -4], [0, 1.6])).map((row) => row.trim())).toEqual(
-      ['', '(@)', '/888\\', "'888'", '| |', '| |', ''], // prettier-ignore
-    );
-    const behind = standPerson(flat, { ...look, way: 6, size: 1 }, [0, -4], [0, 1.6]);
-    expect(rolesOf(behind)).not.toContain(Role.skin);
-  });
-  it('is seen from above wherever their head is not up the screen, with their body behind them', () => {
+  it('is seen from above wherever they are on the screen, with their body behind them', () => {
     const above = flatFigure('adult');
     const shown = textOf(above).filter((row) => row.trim());
     for (const lean of [
+      [0, -3],
+      [0, -4],
       [0, 4],
       [6, 0],
       [-6, -2],
       [3, 3],
     ] as const) {
-      // prettier-ignore
-      const up = standPerson(above, look, lean, [0, 1.6]);
+      const up = standPerson(above, lean, [0, 1.6]);
       // Only one head, and it is where their head is.
       expect(textOf(up).join('').split('@')).toHaveLength(2);
       const head = up.cells.findIndex((code, i) => !(i & 1) && LETTERS[code] === '@') / 2;
@@ -113,14 +100,10 @@ describe('standPerson', () => {
       expect(rolesOf(up)).toContain(Role.under);
     }
     // At the bottom of the screen they look as they do without a tilt.
-    const down = textOf(standPerson(above, look, [0, 4], [0, 1.6])).filter((row) => row.trim());
+    const down = textOf(standPerson(above, [0, 4], [0, 1.6])).filter((row) => row.trim());
     expect(down.slice(-shown.length + 1).map((row) => row.trim())).toEqual(
       shown.slice(1).map((row) => row.trim()),
     );
-  });
-  it('has a sack on a shoulder in every size', () => {
-    for (const size of [0, 1, 2])
-      expect(textOf(standPerson(flatFigure('adult'), { ...look, size, worn: WORN.sack }, [0, -6], [0, 1.6])).join('')).toContain('&'); // prettier-ignore
   });
   it('stands everybody up', () => {
     for (const name of [
@@ -136,12 +119,7 @@ describe('standPerson', () => {
       'fisher',
       'rower',
     ] as const)
-      // prettier-ignore
-      for (const lean of LEANS)
-        for (let way = -1; way < 9; way++) {
-          const flat = flatFigure(name);
-          isWhole(standPerson(flat, { ...look, name, way, worn: 0xffff }, lean, [0.3, 1.9]));
-        }
+      for (const lean of LEANS) isWhole(standPerson(flatFigure(name), lean, [0.3, 1.9]));
   });
 });
 

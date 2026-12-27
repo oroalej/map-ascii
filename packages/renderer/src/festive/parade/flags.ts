@@ -4,7 +4,7 @@ import { ProcessionGlyph } from '../../life/procession-glyphs';
 import { clamp, ease, mix, On, type Ink } from '../../scenes/stage';
 import type { WindNow } from '../../life/wind';
 import { DRY, type FestiveWeather } from '../weather';
-import { soldier, TEMPO } from './ranks';
+import { soldier } from './ranks';
 import type { Track } from './track';
 
 const BLUE: Ink = 0x3a6cf0,
@@ -124,7 +124,7 @@ export function banner(
     relief.stand(...track.cell(i, k));
     if (glyph !== '@') return relief.sheet(1.2 + 0.2 * wave, glyph, ink, On.land);
     track.put(i, k, ' ', 0);
-    stand.figure(relief, { coat: 0xdfe6f2, legs: 0x5a6880, hair: ink, step: (i + stage.beat(TEMPO)) & 1 ? 1 : 2, on: On.land }); // prettier-ignore
+    stand.figure(relief, { coat: 0xdfe6f2, legs: 0x5a6880, hair: ink, on: On.land }); // prettier-ignore
   };
   for (let i = first; i > last; i--) {
     if (!track.sees(i, 12)) continue;

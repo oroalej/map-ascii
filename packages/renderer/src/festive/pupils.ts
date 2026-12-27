@@ -33,12 +33,11 @@ export function pupil(
     apart(stage, x, y);
     return;
   }
-  const { relief, figure, SKIN } = stage.stand;
+  const { relief, figure } = stage.stand;
   relief.at(x, y);
   if (grass) relief.trace();
-  const seen = relief.faces(Math.cos(angle), Math.sin(angle)) > 0.2;
   const lifted = typeof arms === 'string' && arms !== '##' && arms !== '#)';
   const step = typeof arms === 'number' ? 1 + (arms >> 1) : 0;
-  figure(relief, { coat, legs, hair, face: seen ? SKIN : undefined, arms: lifted ? (arms === '\\/' ? 'up' : arms === '\\#' ? 'left' : 'right') : 'down', step, on: On.land, goes: step ? [`goes${coat}`, x, y] : undefined }, 0, small ? 1.35 : 1.65); // prettier-ignore
+  figure(relief, { coat, legs, hair, arms: lifted ? (arms === '\\/' ? 'up' : arms === '\\#' ? 'left' : 'right') : 'down', on: On.land, goes: step ? [`goes${coat}`, x, y] : undefined }, 0, small ? 1.35 : 1.65); // prettier-ignore
   if (grass) relief.rim(On.land);
 }

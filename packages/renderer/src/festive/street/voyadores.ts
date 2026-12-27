@@ -42,8 +42,8 @@ export function chain(stage: Stage, x: number, y: number, { angle, sides }: Stre
     const { stand } = stage;
     if (stand) {
       // Their arms hooked into each other, and a cap on.
-      const out = stand.relief.stand(col, row).faces(u * cos - v * sin, u * sin + v * cos);
-      const looks = { coat, legs: mix(coat, 0, 0.35), hair: HAIR, face: out > 0.2 ? SKIN : undefined, hat: ['_', mix(coat, 0xffffff, 0.25)] as const }; // prettier-ignore
+      stand.relief.stand(col, row);
+      const looks = { coat, legs: mix(coat, 0, 0.35), hair: HAIR, hat: mix(coat, 0xffffff, 0.25) }; // prettier-ignore
       stand.figure(stand.relief, { ...looks, arms: 'out', on: On.land });
       continue;
     }

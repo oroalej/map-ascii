@@ -7,7 +7,6 @@
 import { FIGURE_HEIGHT_M } from '../../life/people';
 import type { VisibleAgent } from '../../life/simulate';
 import { Flag } from '../../shaders/drawings/agents';
-import { isUpright } from '../../tilt';
 import { artStamp } from '../stamps';
 import { wayOf } from './facing';
 import { frames, type Gait, gaits, GONE, idOf, ownOf } from './known';
@@ -113,11 +112,9 @@ export function limbs(
   const body = count - 1;
   const x = middleAt(body * STRIDE, 0) * pen.box[0] - pen.offset[0]!,
     y = middleAt(body * STRIDE, 1) * pen.box[1] - pen.offset[1]!;
-  // On a map that leans a foot is on the ground. A hand is half way up whoever is seen from their feet
-  // to their head, and beside the shoulders of whoever is seen from above (stand/people.ts).
+  // On a map that leans a foot is on the ground, and a hand beside their shoulders (stand/people.ts).
   const stand = stands ? pen.stand : undefined;
-  const lean = stand?.awayOf(pen.frame, body);
-  const up = FIGURE_HEIGHT_M[child ? 'child' : 'adult'] * (lean && isUpright(...lean) ? 0.5 : 1);
+  const up = FIGURE_HEIGHT_M[child ? 'child' : 'adult'];
   const put = ({ key, draw }: ReturnType<typeof part>, ahead: number, aside: number, high = 0) => {
     pen.form = stand?.limbForm(pen, high);
     add(pen, key, draw, x + (cos * ahead - sin * aside) * unit, y + (sin * ahead + cos * aside) * unit, paint, paint, paint); // prettier-ignore

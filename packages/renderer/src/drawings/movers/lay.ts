@@ -108,7 +108,7 @@ function parts(pen: Pen, agent: VisibleAgent, drawn: readonly Drawn[], x: number
     if (pen.stand && !staged && !(terrain & CellBit.bird)) {
       const height = tall ?? (own && one === drawn[0]!.figure ? FIGURE_HEIGHT_M.adult : 0);
       // As tall as somebody is a scarecrow, then come cows, and the tractor in a field.
-      if (height > 1.5) pen.form = pen.stand.personForm(pen, undefined, pen.size, step, 0, height);
+      if (height > 1.5) pen.form = pen.stand.personForm(pen, height);
       else if (height)
         pen.form = pen.stand.bodyForm(pen, height > 1 ? 'carabao' : 'box-cart', height);
       else if (own) pen.base = before + TALL.hand;

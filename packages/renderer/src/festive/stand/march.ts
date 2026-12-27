@@ -29,9 +29,6 @@ const LAND = On.land,
 const FILES = 2.3,
   APART = { file: 1.15, rank: 2 } as const;
 
-/** Which foot is ahead: every other rank has the other one, so the steps ripple through them. */
-const strides = (track: Track, rank: number) => ((track.stage.beat(TEMPO) + rank) & 1 ? 1 : 2);
-
 /** Where all of a rank stand, `s` m along: as many as there is room for, and each apart from the next. */
 function* ranked(track: Track, s: number) {
   const i = track.sliceAt(s);
@@ -80,19 +77,18 @@ export function platoon(
     const s = front - (rank + 0.5) * pitch;
     const hands = Math.max(+looksUp(layout.stand, s), saluted(age, rank / ranks));
     const drills = isIn(DRILL, layout.stand, s);
-    for (const { x, y, angle, file } of ranked(track, s)) {
+    for (const { x, y, file } of ranked(track, s)) {
       seen = true;
-      const faces = relief.at(x, y).faces(Math.cos(angle), Math.sin(angle)) > 0.2;
+      relief.at(x, y);
       const up = hands > 0.5;
       const head = figure(relief, {
         coat: mix(coat, WHITE, 0.35 * hands),
         legs: dimmed(swing, 0.1),
         hair: cap,
-        face: faces ? SKIN : undefined,
-        hat: block.women ? undefined : ['_', cap],
+
+        hat: block.women ? undefined : cap,
         arms: up ? 'right' : 'down',
         sleeves: WHITE,
-        step: strides(track, rank),
         on: LAND,
         goes: [`${block.back}/${rank}/${file}`, x, y],
       });
@@ -110,8 +106,8 @@ function officer(relief: Relief, track: Track, s: number, off: number, cap: Ink,
   const { stage } = track;
   const at = track.place(s, track.layout.across(s, off));
   if (!at || !stage.sees(at.x, at.y, 12)) return false;
-  const faces = relief.at(at.x, at.y).faces(Math.cos(at.angle), Math.sin(at.angle)) > 0.2;
-  const head = figure(relief, { coat: 0xe8ecf4, legs: 0x4a5a86, hair: cap, face: faces ? SKIN : undefined, hat: ['_', cap], arms: raised ? 'right' : 'down', sleeves: WHITE, step: strides(track, 0), on: LAND, goes: [`leads${off}`, at.x, at.y] }); // prettier-ignore
+  relief.at(at.x, at.y);
+  const head = figure(relief, { coat: 0xe8ecf4, legs: 0x4a5a86, hair: cap, hat: cap, arms: raised ? 'right' : 'down', sleeves: WHITE, on: LAND, goes: [`leads${off}`, at.x, at.y] }); // prettier-ignore
   if (raised)
     for (const more of [0.4, 1]) overhead(relief, head, more, 1, '|', WHITE, SHINES); // prettier-ignore
   else overhead(relief, head, 0.1, 1, '/', STEEL, LAND);
@@ -151,8 +147,8 @@ export function colors(
   { way, inks, own, down, hangs, gale }: { way: number; inks: readonly Ink[]; own: number; down: number; hangs: number; gale: number }, // prettier-ignore
 ) {
   const [cos, sin] = [Math.cos(angle), Math.sin(angle)];
-  const faces = relief.at(x, y).faces(cos, sin) > 0.2;
-  figure(relief, { coat: 0xf0f2f8, legs: 0x4a5a86, hair: HAIR, face: faces ? SKIN : undefined, hat: ['_', WHITE], arms: 'right', sleeves: WHITE, step: relief.stage.beat(TEMPO) & 1 ? 1 : 2, on: LAND, goes: [`colors${own}`, x, y] }); // prettier-ignore
+  relief.at(x, y);
+  figure(relief, { coat: 0xf0f2f8, legs: 0x4a5a86, hair: HAIR, hat: WHITE, arms: 'right', sleeves: WHITE, on: LAND, goes: [`colors${own}`, x, y] }); // prettier-ignore
   const top = POLE.to - (POLE.to - 2) * down;
   const tip = [x + cos * POLE.out * down, y + sin * POLE.out * down] as const;
   stick(relief, [x, y, POLE.from], [...tip, top + 0.25], 0xd8b060, SHINES);
@@ -196,7 +192,7 @@ export function band(
     for (const { x, y, angle, file, count } of ranked(track, s)) {
       seen = true;
       const front = relief.at(x, y).faces(Math.cos(angle), Math.sin(angle));
-      const head = figure(relief, { coat, legs: WHITE, hair: cap, face: front > 0.2 ? SKIN : undefined, hat: ['n', cap], arms: plays === 'horn' && file & 1 ? 'up' : 'down', sleeves: WHITE, step: strides(track, rank), on: LAND, goes: [`band${part.index}/${rank}/${file}`, x, y] }); // prettier-ignore
+      const head = figure(relief, { coat, legs: WHITE, hair: cap, hat: cap, arms: plays === 'horn' && file & 1 ? 'up' : 'down', sleeves: WHITE, on: LAND, goes: [`band${part.index}/${rank}/${file}`, x, y] }); // prettier-ignore
       const [glyph, ink] = instrumentOf(plays, file, file / count, stage.beat(TEMPO), stage.beat(9), note, cover); // prettier-ignore
       if (plays === 'horn' && file & 1) overhead(relief, head, 0.35, 0, glyph, ink, SHINES);
       // Brass is held up beside the face, and drums hang before the belly: from behind they are hidden.
@@ -247,16 +243,13 @@ function ahead(
   const home = gale > 0.5 && isYoung(index, track.layout.bands);
   if (major && !home && stage.sees(major.x, major.y, 8)) {
     seen = true;
-    const faces = relief.at(major.x, major.y).faces(Math.cos(major.angle), Math.sin(major.angle)) > 0.2; // prettier-ignore
+    relief.at(major.x, major.y);
     const beat = stage.beat(TEMPO);
     const up = whistled < MAJOR.holds || (age !== undefined && age < MAJOR.holds);
-    const head = figure(relief, { coat, legs: WHITE, hair: HAIR, face: faces ? SKIN : undefined, arms: 'right', sleeves: WHITE, step: beat & 1 ? 1 : 2, on: SHINES, goes: [`major${index}`, major.x, major.y] }, 0, MAJOR.tall); // prettier-ignore
-    // Whoever is behind them is kept a character off, so all of them stands out.
-    if (!head.above) for (const side of [-1, 1]) for (const least of [1, 2]) overhead(relief, head, MAJOR.shako, side, ' ', 0, LAND, least); // prettier-ignore
+    const head = figure(relief, { coat, legs: WHITE, hair: HAIR, arms: 'right', sleeves: WHITE, on: SHINES, goes: [`major${index}`, major.x, major.y] }, 0, MAJOR.tall); // prettier-ignore
     // From above it covers their head.
-    const over = head.above ? 0 : 1;
-    overhead(relief, head, MAJOR.shako, 0, 'H', cap, SHINES, over);
-    overhead(relief, head, MAJOR.plume, 0, head.x ? '-' : '|', WHITE, SHINES, over + 1);
+    overhead(relief, head, MAJOR.shako, 0, 'H', cap, SHINES, 0);
+    overhead(relief, head, MAJOR.plume, 0, head.x ? '-' : '|', WHITE, SHINES, 1);
     // The mace goes up and down with the step, and is held high at the whistle.
     const lift = up ? 1.7 : beat & 1 ? 0.35 : 0;
     const side = Math.max(stage.wide * 2, 0.8);
@@ -291,17 +284,16 @@ function ahead(
 /** One of them, in a short skirt; `since` they threw their baton, s, while it is in the air. */
 function majorette(
   relief: Relief,
-  { x, y, angle }: { x: number; y: number; angle: number },
+  { x, y }: { x: number; y: number },
   skirt: Ink,
   own: number,
   since: number | undefined,
 ) {
   const { stage } = relief;
   const flies = since !== undefined && since > 0 && since < FLIGHT;
-  const faces = relief.at(x, y).faces(Math.cos(angle), Math.sin(angle)) > 0.2;
-  const beat = stage.beat(TEMPO);
+  relief.at(x, y);
   // They look up and reach for it.
-  const head = figure(relief, { coat: skirt, legs: 0xf4e0cc, hair: HAIR, face: faces ? SKIN : undefined, hat: ['^', WHITE], arms: flies ? 'up' : 'right', sleeves: SKIN, step: beat & 1 ? 1 : 2, on: LAND, goes: [`baton${own}`, x, y] }); // prettier-ignore
+  const head = figure(relief, { coat: skirt, legs: 0xf4e0cc, hair: HAIR, hat: WHITE, arms: flies ? 'up' : 'right', sleeves: SKIN, on: LAND, goes: [`baton${own}`, x, y] }); // prettier-ignore
   const turn = (stage.beat(flies ? 11 : 8) + Math.round(own * 2)) & 3;
   const share = flies ? since / FLIGHT : 0;
   const high = 4 * share * (1 - share);
@@ -336,7 +328,7 @@ export function tribune(relief: Relief, [col, row]: readonly [number, number], s
     const guest = GUESTS[Math.floor(stage.dice(n * 3 + seat.row, 21) * GUESTS.length)]!;
     const stands = salutes && stage.dice(n, 22) < 0.8;
     if ((n + seat.row * 2) % (scaleOf(stage) <= 2 ? 4 : 2) === 0)
-      figure(relief, { coat: guest, legs: 0x5a6070, hair: HAIR, face: SKIN, arms: stands ? 'right' : 'down', sleeves: WHITE, on: LAND }, stands ? 0.3 : 0, stands ? 1.65 : 1.25); // prettier-ignore
+      figure(relief, { coat: guest, legs: 0x5a6070, hair: HAIR, arms: stands ? 'right' : 'down', sleeves: WHITE, on: LAND }, stands ? 0.3 : 0, stands ? 1.65 : 1.25); // prettier-ignore
   }
   if (seat.row === 1 && count > 3) return;
   const stripe = CANOPY[(n >> (stage.wide > 1.5 ? 0 : 1)) % CANOPY.length]!;
