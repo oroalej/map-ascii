@@ -1,5 +1,5 @@
 import { beforeEach, expect, it, vi } from 'vitest';
-import { calmOf } from '../characters';
+import { calmOf, tonedOf } from '../characters';
 import { setChangedUniforms, type CellTargets, type GL } from '../gpu';
 import type { Programs } from '../gpu-context';
 import { optionalProgram } from '../optional-programs';
@@ -52,7 +52,7 @@ const draw = (zoom: number, over: object = {}) => {
 };
 beforeEach(() => vi.clearAllMocks());
 
-it('leaves the map alone from zoom 17 in, and is all blocks by 16', () => {
+it('has no blocks from zoom 17 in, and is all blocks by 16', () => {
   for (const zoom of [17, 18, 20]) expect(calmOf(cameraAt(zoom)), `${zoom}`).toBe(0);
   for (const zoom of [15, 15.5, 16]) expect(calmOf(cameraAt(zoom)), `${zoom}`).toBe(1);
   // It comes little by little.
@@ -62,9 +62,20 @@ it('leaves the map alone from zoom 17 in, and is all blocks by 16', () => {
   expect(between[3]).toBeLessThan(1);
 });
 
-it('asks for its program, and draws, only where there are blocks', () => {
-  draw(17);
-  expect(linkBlocks(gl as unknown as GL, {} as Programs, cameraAt(17))).toBe(true);
+it('gives roofs the tone of their quarter little by little, all of it before they are blocks', () => {
+  const toned = [18.3, 17.9, 17.5, 17.1, 16.8, 16.5].map((zoom) => tonedOf(cameraAt(zoom)));
+  expect(toned).toEqual([...toned].sort((a, b) => a - b));
+  expect(toned[0]).toBe(0);
+  for (const zoom of [16.6, 16, 15]) {
+    expect(tonedOf(cameraAt(zoom)), `${zoom}`).toBe(1);
+    expect(calmOf(cameraAt(zoom)), `${zoom}`).toBeGreaterThan(0);
+  }
+  expect(draw(17.5)).toMatchObject({ u_calm: 0, u_toned: tonedOf(cameraAt(17.5)) });
+});
+
+it('asks for its program, and draws, only where roofs are toned or blocks', () => {
+  draw(18.5);
+  expect(linkBlocks(gl as unknown as GL, {} as Programs, cameraAt(18.5))).toBe(true);
   expect(optionalProgram).not.toHaveBeenCalled();
   expect(draw(15).u_calm).toBe(1);
   expect(gl.drawArrays).toHaveBeenCalledOnce();

@@ -77,7 +77,7 @@ export function castShelter(
   const { texture, framebuffer, drawn } = own;
   const { year } = weather;
   const cast = (channel: 0 | 1, falls: readonly RainFall[]) => {
-    const key = [view.camera.zoom, ...box, ...falls, ...(channel ? [] : [...base, ...offset])].join(); // prettier-ignore
+    const key = [view.camera.zoom, ...box, ...(grid.letters ?? []), ...falls, ...(channel ? [] : [...base, ...offset])].join(); // prettier-ignore
     const was = drawn[channel];
     if (was && was.year === year && was.key === key && sameTiles(was.tiles, layers.tiles))
       if (base.every((at, i) => Math.abs(at - was.base[i]!) <= MARGIN[i]!)) return;
