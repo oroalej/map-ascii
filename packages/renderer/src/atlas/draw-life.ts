@@ -205,7 +205,7 @@ export const drawLife = (atlas: AtlasState, at: number, wind: WindNow) => {
               ...(repair && { repair }),
               ...(fires?.length && { fires }),
               ...(orders.length > 0 && {
-                orders: orders.map(({ id, kind, at }) => ({ id, kind, at })),
+                orders: orders.map(({ asked: _asked, marked: _marked, ...order }) => order),
               }),
               ...(unlit?.length && { unlit }),
               ...(people.heard.length > 0 && {

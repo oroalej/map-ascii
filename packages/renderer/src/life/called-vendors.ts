@@ -105,23 +105,33 @@ export function wayTo(
   return best;
 }
 
-type Called = { life: TileLife; population: PeddlerPopulation; slot: PeddlerSlot; homes: Homes };
+type Called = {
+  life: TileLife;
+  population: PeddlerPopulation;
+  slot: PeddlerSlot;
+  homes: Homes;
+  answer: VendorAnswer;
+};
+/** One comes to `at`, is `here`, or is gone before that (`lost`). */
+export type VendorAnswer = { at: LngLat; how: 'comes' | 'here' | 'lost' };
 type Homes = (at: Point) => boolean;
 
 export class CalledVendors {
   private all: Called[] = [];
   constructor(private readonly world: LifeWorld) {}
 
-  /** Has one come. Their ways are worked out bit by bit, so it says so once it knows. */
+  /** Has one come. Their ways are worked out bit by bit, so it says so once it knows, and once they are there. */
   call(
     at: LngLat,
     nth: number,
     signals: PeddlerSignals,
-  ): () => { at: LngLat } | 'none' | 'full' | undefined {
+  ): () => VendorAnswer | 'none' | 'full' | undefined {
     if (this.all.length >= CALLED_VENDOR.most) return () => 'full';
     const sorts =
       signals.windPreset === 'storm' ? [] : whoComes(this.world.peddlerConfig, signals, nth);
+    let answer: VendorAnswer | undefined;
     return () => {
+      if (answer) return answer;
       const [config] = sorts;
       if (!config) return 'none';
       const found = this.lookFor(config, at);
@@ -130,9 +140,11 @@ export class CalledVendors {
         const { life, population, way, homes } = found;
         const slot = population.send(config, way, nth);
         if (slot) {
-          this.all.push({ life, population, slot, homes });
-          const { x, y } = placeOn(way.route, way.to);
-          return { at: tileToLngLat(life.tile, { x: x * life.perMeter, y: y * life.perMeter }) };
+          const { x, y } = placeOn(way.route, way.to),
+            to = tileToLngLat(life.tile, { x: x * life.perMeter, y: y * life.perMeter });
+          answer = { at: to, how: 'comes' };
+          this.all.push({ life, population, slot, homes, answer });
+          return answer;
         }
       }
       sorts.shift();
@@ -171,9 +183,10 @@ export class CalledVendors {
     if (!this.all.length) return;
     const { world } = this;
     this.all = this.all.filter((one) => {
-      const { life, population, slot, homes } = one;
+      const { life, population, slot, homes, answer } = one;
       const { owner } = slot;
       if (!owner || !world.peddlers.has(life)) {
+        if (answer.how === 'comes') answer.how = 'lost';
         population.dropSent(slot);
         return false;
       }
@@ -182,6 +195,7 @@ export class CalledVendors {
         if (Math.abs(owner.distance - sent.to) > 1e-6 && owner.waiting < CALLED_VENDOR.stuck)
           return true;
         sent.called = true;
+        answer.how = 'here';
         owner.waiting = 0;
         owner.hailed = 'happy';
         world.buyers.call(life, owner);

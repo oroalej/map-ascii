@@ -334,7 +334,9 @@ function rainedOn([lng, lat]: LngLat, showers: readonly Cloudburst[]): boolean {
   );
 }
 
-type Ask = { at: LngLat; nth: number; answer?: { at: LngLat } | 'none' | 'full' };
+type Ask = { at: LngLat; nth: number; answer?: AskedKites };
+/** They come to `at`, are `here`, or have gone home before that (`lost`); or why nobody comes. */
+export type AskedKites = { at: LngLat; how: 'comes' | 'here' | 'lost' } | 'none' | 'full';
 
 export class Kites {
   private parties = new Map<string, Party>();
@@ -350,6 +352,7 @@ export class Kites {
   /** Those whom a visitor called, and whom they have asked for since the last look. */
   private called = new Map<string, Party>();
   private asked: Ask[] = [];
+  private readonly coming = new WeakMap<Party, Ask>();
 
   /** `land` knows the farms of a city that has them (fields/). */
   constructor(private land?: BareLand) {}
@@ -426,7 +429,7 @@ export class Kites {
       if (!input.fenced || !this.meetsFence(party, input.fenced)) inView.push(party);
     }
     this.parties = parties;
-    for (const ask of this.asked.splice(0)) ask.answer = this.come(ask, input, crops);
+    for (const ask of this.asked.splice(0)) this.come(ask, input, crops);
     const guests = this.guests(input);
     // Whoever is there already stays, whoever else comes into view.
     inView.sort((a, b) => +!!b.shown - +!!a.shown || a.seed - b.seed);
@@ -445,7 +448,7 @@ export class Kites {
 
   /**
    * Has children come to the open field nearest to a place. It says where, or that there is `none`, once
-   * they have looked for one.
+   * they have looked for one, and later that they are there.
    */
   call(at: LngLat, nth: number): () => Ask['answer'] {
     const ask: Ask = { at, nth };
@@ -456,9 +459,10 @@ export class Kites {
     this.parties.clear();
     this.called.clear();
   }
-  private come({ at, nth }: Ask, input: KiteInput, crops: Standing): Ask['answer'] {
-    const { called } = KITES;
-    if (this.called.size >= called.most) return 'full';
+  private come(ask: Ask, input: KiteInput, crops: Standing) {
+    const { called } = KITES,
+      { at, nth } = ask;
+    if (this.called.size >= called.most) return void (ask.answer = 'full');
     const { wind, time, fenced } = input;
     let best: { party: Party; off: number } | undefined;
     for (const entry of input.tiles) {
@@ -477,18 +481,24 @@ export class Kites {
       const spot = kiteSpotNear(tile, geo, wind, crops, lngLatToTile(tile, ...at), reach, free);
       if (spot) best = { party: partyAt(entry, seed, spot, wind, when), off: spot.off };
     }
-    if (!best) return 'none';
+    if (!best) return void (ask.answer = 'none');
     const { party } = best;
     this.called.set(`${party.seed}`, party);
-    return { at: tileToLngLat(party.tile, party.spot) };
+    ask.answer = { at: tileToLngLat(party.tile, party.spot), how: 'comes' };
+    this.coming.set(party, ask);
   }
   /** Those who were called, as long as they are there; any wind does for them, as long as it is dry. */
   private guests({ tiles, time }: KiteInput): Party[] {
     for (const [key, party] of this.called) {
       this.breakLoose(party, time, this.isDry);
       if (!party.loose) this.turnRound(party, time, this.isDry);
-      const home = !party.leg.go && !poseAt(party, time).there;
-      if (home || !tiles.some(({ geo }) => geo === party.geo)) this.called.delete(key);
+      const { there } = poseAt(party, time),
+        home = !party.leg.go && !there,
+        over = home || !tiles.some(({ geo }) => geo === party.geo);
+      const { answer } = this.coming.get(party) ?? {};
+      if (typeof answer === 'object' && answer.how === 'comes' && (over || there === 1))
+        answer.how = over ? 'lost' : 'here';
+      if (over) this.called.delete(key);
     }
     return [...this.called.values()].filter((party) => poseAt(party, time).there);
   }

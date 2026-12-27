@@ -91,7 +91,7 @@ describe('a vendor who is called', () => {
   it('walks over from a house, calls there, sells to whoever comes out, and goes home', () => {
     expect(owners()).toEqual([]);
     const answer = call(220, 300)!;
-    expect(answer.state).toBe('comes');
+    expect(answer).toMatchObject({ state: 'comes', followed: true });
     expect(off(answer.at!, 220, 300)).toBeLessThan(15);
     const [one] = owners();
     expect(one!.config.id).toBe('taho');
@@ -108,6 +108,13 @@ describe('a vendor who is called', () => {
     t.until(() => !owners().length, 240);
     expect(owners()).toEqual([]);
     expect(buying()).toEqual([]);
+  });
+
+  it('says so once they are there', () => {
+    t.acts = { orders: [{ id: 1, kind: 'vendor', at: at([220, 300]) }] };
+    t.until(() => receipts()[0]?.state === 'comes', 20);
+    expect(t.until(() => receipts()[0]?.state === 'here', 60)).toBeLessThan(40);
+    expect(owners()[0]!.sent!.called).toBe(true);
   });
 
   it('comes in the rain, but not in a storm, and no more than so many at a time', () => {

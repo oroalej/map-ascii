@@ -716,11 +716,12 @@ describe('children whom somebody calls', () => {
   const alone = (time: number, more: Partial<Input> = {}) => at(time, { tiles: [entry], ...more });
   const calm = { windy: false, crop: 'fallow' as CropStage };
   /** Nobody else is there: they need more of a wind. */
-  const calls = (kites: Kites, n = 1, more: Partial<Input> = {}) => {
+  const asks = (kites: Kites, n = 1, more: Partial<Input> = {}) => {
     const answer = kites.call(middle, n);
     lookDry(kites, alone(START, { day: calm, ...more }));
-    return answer();
+    return answer;
   };
+  const calls = (...of: Parameters<typeof asks>) => asks(...of)();
   const lookDry = (kites: Kites, input: Input, dry = true) => {
     kites.watch(input.time, input.minutes, false, false, dry);
     return kites.show(input).map(({ agent }) => agent);
@@ -728,14 +729,17 @@ describe('children whom somebody calls', () => {
 
   it('come running to where they were called, fly a kite in any wind, and go home', () => {
     const kites = new Kites();
-    const answer = calls(kites) as { at: [number, number] };
-    const [lng, lat] = answer.at;
+    const said = asks(kites),
+      { at: there, how } = said() as { at: [number, number]; how: string },
+      [lng, lat] = there;
+    expect(how).toBe('comes');
     expect(meters({ lng, lat }, { lng: middle[0], lat: middle[1] })).toBeLessThan(10);
     const seen = [];
     for (let s = 1; s < 460; s++) {
       const agents = lookDry(kites, alone(START + s, { day: calm }));
       seen.push([agents.filter(isChild).length, agents.filter(isKite).length]);
     }
+    expect(said()).toMatchObject({ at: there, how: 'here' });
     expect(seen[1]![0]).toBeGreaterThan(0);
     expect(seen[90]![1]).toBeGreaterThan(0);
     expect(seen[260]![1]).toBeGreaterThan(0);
@@ -764,5 +768,9 @@ describe('children whom somebody calls', () => {
     for (let s = 1; s < 80; s++) lookDry(kites, alone(START + s, { day: calm }));
     for (let s = 80; s < 150; s++) lookDry(kites, alone(START + s, { day: calm }), false);
     expect(lookDry(kites, alone(START + 150, { day: calm }))).toEqual([]);
+    // Those who are still on their way turn round, and the visitor hears of it.
+    const late = asks(kites, 2, {});
+    for (let s = 1; s < 60; s++) lookDry(kites, alone(START + s, { day: calm }), false);
+    expect(late()).toMatchObject({ how: 'lost' });
   });
 });

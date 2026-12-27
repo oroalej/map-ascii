@@ -57,7 +57,9 @@ const TEXTS: Record<Tool, { how: string } & Partial<Record<ToolSaid, string>>> =
   },
   vendor: {
     how: 'a street, and a vendor comes by.',
-    comes: 'A vendor is on the way to the marked spot{off}. Whoever lives there comes out to buy.',
+    comes: 'A vendor is on the way to the marked spot{off}.',
+    here: 'The vendor is there and calls. Whoever lives there comes out to buy.',
+    lost: 'The vendor could not get there. Try another street.',
     none: 'No room there for a vendor. Try a street with houses.',
     full: 'That is as many vendors as there can be. Wait until one has left.',
     storm: 'Nobody sells anything in this storm.',
@@ -65,6 +67,8 @@ const TEXTS: Record<Tool, { how: string } & Partial<Record<ToolSaid, string>>> =
   kites: {
     how: 'an open field, and children come to fly kites.',
     comes: 'Children come running to the marked spot{off} with a kite.',
+    here: 'The children are there. Up goes the kite.',
+    lost: 'The children have gone home again. Try another field.',
     none: 'No open field there. Try a large lawn, or rice fields after the harvest.',
     full: 'That is as many kites as there can be. Wait until some have gone home.',
     storm: 'Nobody flies a kite in this weather. Wait until it is dry.',
@@ -85,8 +89,6 @@ const LASTS: Partial<Record<Tool, number>> = {
   train: 40,
   letout: 20,
   farm: 20,
-  vendor: 40,
-  kites: 45,
 };
 /** What a click has the farmers do. */
 const WORK: Partial<Record<NonNullable<ToolChange['of']>, string>> = {
