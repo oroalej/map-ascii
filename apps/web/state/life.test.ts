@@ -6,6 +6,7 @@ import {
   pickSeason,
   restoreLife,
   saveLifePrefs,
+  seasonChoice,
   seasonInUrl,
   setMoment,
   TIME_CHOICES,
@@ -96,7 +97,9 @@ describe('life preferences', () => {
     const back = { season: 'auto', time: 'live', month: undefined };
     expect(pickSeason(open(), undefined, april)).toMatchObject(back);
     expect(open(4).month).toBe(4);
-    expect(pickSeason(open(4), undefined, april)).toMatchObject({ ...back, month: 4 });
+    // A link's month that is none of its own shows without it, and Today is today's month.
+    expect(open(4)).toMatchObject({ season: 'auto', time: 'live' });
+    expect(pickSeason(open(4), undefined, april)).toMatchObject(back);
     useLifeStore.setState({ ...DEFAULTS, month: undefined, fromSeason: undefined });
   });
 
@@ -151,6 +154,69 @@ describe('life preferences', () => {
     expect(seasonInUrl(prefs, true)).toBeUndefined();
     expect(seasonInUrl({ ...prefs, time: 'night' }, false)).toBeUndefined();
     expect(seasonInUrl(DEFAULTS, false)).toBeUndefined();
+  });
+
+  it('chooses the season of a picked month, and lets go of one picked by hand with it', () => {
+    const yule = { from: { month: 12, day: 1 }, to: { month: 1, day: 6 } };
+    const games = { from: { month: 2, day: 9 }, to: { month: 2, day: 11 } };
+    const seasons = [
+      { id: 'winter', window: yule, moment: { day: -13, at: 1140 } },
+      { id: 'games', window: games, moment: { day: 1, at: 900 } },
+    ];
+    const choice = (prefs: LifePrefs) => seasonChoice(prefs.season, prefs.month, seasons);
+    const today: LifePrefs = { ...DEFAULTS, time: 'noon', seasons };
+    const april = epochDay(2027, 4, 10);
+    expect(choice(today)).toBe('auto');
+    for (const [month, id] of [
+      [12, 'winter'],
+      [1, 'winter'],
+      [2, 'games'],
+      [4, 'none'],
+    ] as const) {
+      const next = { ...today, ...setMoment(today, false, { month }) };
+      expect(choice(next)).toBe(id);
+      expect(next).toMatchObject({ season: 'auto', time: 'noon' });
+      expect(lifeSettings(next).season).toBe(id);
+    }
+    // One picked by hand stays while the month is one of its, and its hour with it.
+    const picked = { ...today, ...pickSeason(today, seasons[0], april) };
+    expect(picked).toMatchObject({ season: 'winter', time: 1140, month: 12 });
+    expect({ ...picked, ...setMoment(picked, false, { month: 1 }) }).toMatchObject({
+      season: 'winter',
+      time: 1140,
+    });
+    for (const month of [4, undefined]) {
+      const left = { ...picked, ...setMoment(picked, false, { month }) };
+      expect(left).toMatchObject({ season: 'auto', time: 'noon', fromSeason: undefined });
+      expect(left.month).toBe(month);
+    }
+    // Another time set by hand is no reason to let go of it.
+    expect(setMoment(picked, false, { time: 'dusk' })).not.toHaveProperty('season');
+    // And Today is today's month too.
+    const later = { ...today, ...setMoment(today, false, { month: 4 }) };
+    const feast = { ...later, ...pickSeason(later, seasons[0], april) };
+    expect({ ...feast, ...pickSeason(feast, undefined, april) }).toMatchObject({
+      season: 'auto',
+      time: 'noon',
+      month: undefined,
+    });
+  });
+
+  it('shows a link’s month with its own season, and keeps the remembered one', () => {
+    const window = { from: { month: 2, day: 9 }, to: { month: 2, day: 11 } };
+    const seasons = [{ id: 'games', window, moment: { day: 1, at: 560 } }];
+    const april = epochDay(2027, 4, 10);
+    const open = (month?: number) => {
+      restoreLife('city', seasons, april, month);
+      return useLifeStore.getState();
+    };
+    saveLifePrefs('city', { ...DEFAULTS, season: 'games', time: 560 });
+    expect(open(4)).toMatchObject({ season: 'auto', time: 'live', month: 4 });
+    expect(lifeSettings(open(4)).season).toBe('none');
+    saveLifePrefs('city', open(4));
+    expect(open()).toMatchObject({ season: 'games', time: 560, month: 2 });
+    expect(open(2)).toMatchObject({ season: 'games', month: 2 });
+    useLifeStore.setState({ ...DEFAULTS, month: undefined, fromSeason: undefined, linked: undefined, seasons: undefined }); // prettier-ignore
   });
 
   it('leaves what a season has set out of the years before today’s map', () => {

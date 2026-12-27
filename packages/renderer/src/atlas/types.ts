@@ -73,8 +73,9 @@ export type SeasonState = Readonly<{
  */
 export type LifeSettings = {
   /**
-   * Pack season id for preview; omitted or 'auto' follows the real city date. One with a `moment` is
-   * shown on that day: its sun, clock, wind and chance of showers (the hour is `time`'s).
+   * Pack season id for preview; omitted or 'auto' follows the real city date, and 'none' shows no
+   * season. One with a `moment` is shown on that day: its sun, clock, wind and chance of showers (the
+   * hour is `time`'s).
    */
   season?: string;
   /** Show the agents (never with reduced motion, which keeps the map still). */

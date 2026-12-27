@@ -7,6 +7,9 @@ import {
   expandSeasons,
   nthWeekdayDay,
   resolveSeason,
+  daysInMonth,
+  monthSeason,
+  NO_SEASON,
   seasonContains,
   seasonDay,
   seasonMoment,
@@ -188,4 +191,32 @@ it('covers Undas October 31 through November 2 without overlapping other Naga se
       ).toEqual(['all-saints']);
     }
   }
+});
+
+it('gives each month the Naga season that has its days in it, and most months none', () => {
+  const { seasons } = cityPack.life;
+  for (const year of [2025, 2026, 2027, 2030]) {
+    const months = Array.from({ length: 12 }, (_, i) => monthSeason(seasons, year, i + 1)?.id);
+    expect(months, String(year)).toEqual([
+      'christmas',
+      'sports-meet',
+      undefined,
+      undefined,
+      undefined,
+      'flag-ceremony',
+      undefined,
+      undefined,
+      'penafrancia-fiesta',
+      undefined,
+      'all-saints',
+      'christmas',
+    ]);
+  }
+  // A single day that spills over is no month of a season, but its own day is.
+  const byId = (id: string) => seasons.find((s) => s.id === id)!;
+  expect(daysInMonth(byId('all-saints'), 2026, 10)).toBe(0);
+  expect(daysInMonth(byId('new-year'), 2026, 1)).toBe(0);
+  expect(daysInMonth(byId('new-year'), 2026, 12)).toBe(1);
+  expect(daysInMonth(byId('flag-ceremony'), 2026, 6)).toBe(1);
+  expect(resolveSeason(seasons, NO_SEASON, 2026, epochDay(2026, 12, 24))).toBeUndefined();
 });
