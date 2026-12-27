@@ -154,7 +154,11 @@ export class Track {
     const i = this.sliceAt(s);
     if (i < 0 || i >= this.length) return undefined;
     const { wide, tall } = this.stage;
-    const [on, mid] = [this.onOf(i) + 0.5, this.midOf(i) + off * this.out[i]!];
+    // Whoever the map draws between its characters is right there, and not at the slice's middle.
+    const past = this.stage.walkers?.takes ? (s - this.s[i]!) / this.each(i) : 0;
+    const next = past && this.of[i + 1] === this.of[i] ? this.mid[i + 1]! - this.mid[i]! : 0;
+    const way = Math.sign(this.upright[i] ? Math.sin(this.angle[i]!) : Math.cos(this.angle[i]!));
+    const [on, mid] = [this.onOf(i) + 0.5 + way * past, this.midOf(i) + next * past + off * this.out[i]!]; // prettier-ignore
     const [x, y] = this.upright[i] ? [mid * wide, on * tall] : [on * wide, mid * tall];
     return { x, y, angle: this.angle[i]! };
   }

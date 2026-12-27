@@ -4,6 +4,7 @@
  */
 import { MERCATOR_METERS, type EmojiMood } from '@atlas/shared';
 import { clamp, ease, mix, type Stage } from '../../scenes/stage';
+import { alongside } from '../../scenes/people';
 import type { FestiveBubble } from '../bubbles';
 import type { LngLat } from '../types';
 import { along, type Alley } from './alley';
@@ -286,13 +287,21 @@ export class Answers {
       const petal = PETALS[(own >> 5) % PETALS.length]!;
       // A light goes with them, so that one can follow it.
       if (!back) stage.glow(px, py, 5, 0xffdca0, 0.3 + 0.35 * scene.hour.night);
-      soul(scene, px, py, own, { ink: 0xffffff, kneels, bowed: kneels, angle: Math.atan2(dy, dx) * (back ? -1 : 1) }); // prettier-ignore
+      soul(scene, px, py, own, { ink: 0xffffff, kneels, bowed: kneels, angle: Math.atan2(dy, dx) * (back ? -1 : 1), goes: kneels ? undefined : `errand${from}` }); // prettier-ignore
       if (back || age > there + LAYS.kneels / 2) continue;
       const hand = stage.wide > 0.9 ? 1 : 2;
       const many = stage.wide > 0.9 ? 2 : 3;
       for (let k = 0; k < many; k++) {
-        stage.mark(px + (hand + k) * stage.wide, py, k & 1 ? '%' : '@', petal, on);
-        stage.mark(px + (hand + k) * stage.wide, py - stage.tall, k & 1 ? '@' : '%', mix(petal, 0xffffff, 0.35), on); // prettier-ignore
+        alongside(
+          stage,
+          `gift${from}/${k}`,
+          px + (hand + k) * stage.wide,
+          py,
+          k & 1 ? '%' : '@',
+          petal,
+          on,
+        );
+        alongside(stage, `gifts${from}/${k}`, px + (hand + k) * stage.wide, py - stage.tall, k & 1 ? '@' : '%', mix(petal, 0xffffff, 0.35), on); // prettier-ignore
       }
     }
   }

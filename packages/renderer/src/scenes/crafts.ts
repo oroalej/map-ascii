@@ -5,7 +5,7 @@
  * characters long, it is a trail of those (`trail`).
  */
 import type { CraftType } from '../life/vehicles';
-import { craftStamp } from '../drawings/stamps';
+import { craftStamp, SHOULDERS } from '../drawings/stamps';
 import { clamp, dimmed, leanOf, mix, type Ink, type Paints, type Route, type Stage } from './stage';
 
 /** Where something is, and which way it heads. */
@@ -182,17 +182,25 @@ export function craft(
  * Someone who sits in a craft, from above: a head, and shoulders to both sides of it where a
  * character is no broader than those.
  */
-export function crew(stage: Stage, pose: Pose, u: number, v: number, shirt: Ink, head: Ink) {
+export function crew(
+  stage: Stage,
+  pose: Pose,
+  u: number,
+  v: number,
+  shirt: Ink,
+  head: Ink,
+  on = 0,
+) {
   const [x, y] = placeOn(pose, u, v);
   const [col, row] = [Math.floor(x / stage.wide), Math.floor(y / stage.tall)];
-  if (stage.wide < SHOULDERS) {
-    stage.set(col - 1, row, '(', shirt);
-    stage.set(col + 1, row, ')', shirt);
+  if (hasShoulders(stage)) {
+    stage.set(col - 1, row, '8', mix(shirt, 0xffffff, 0.12), on);
+    stage.set(col + 1, row, '8', mix(shirt, 0, 0.22), on);
   }
-  stage.set(col, row, '@', head);
+  stage.set(col, row, '@', head, on);
 }
-/** From how many meters a character on, shoulders are no more than a character with the head. */
-const SHOULDERS = 0.45;
+/** Whether one sees more of those who sit in a craft than their heads. */
+export const hasShoulders = (stage: Stage) => stage.wide < SHOULDERS;
 
 /**
  * Something too small for a drawing: characters one behind the other along its way, the first of

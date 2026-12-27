@@ -247,6 +247,32 @@ it('has two of the crew ride at the back of a garbage truck, or bags in it while
     }
 });
 
+it('gives whoever sits or stands on a craft a shoulder on both sides of the head, from close by', () => {
+  const crafts = [
+    ['rowboat', 0, 1],
+    ['motorboat', 0, 1],
+    ['banca', 0, 1],
+    ['jeepney', 2, 2],
+    ['garbagetruck', 0, 2],
+  ] as const;
+  for (const [craft, look, least] of crafts) {
+    const near = lines(craftStamp(craft, look, Math.PI / 2, sizes[0])).join('\n');
+    expect(near.match(/8@8/g)?.length, craft).toBeGreaterThanOrEqual(least);
+    expect(near.replaceAll('8@8', ''), craft).not.toContain('@');
+    expect(lines(craftStamp(craft, look, Math.PI / 2, sizes[1])).join(''), craft).not.toContain(
+      '8',
+    );
+  }
+  // On its way to the right there is room for one behind them too.
+  expect(
+    lines(craftStamp('garbagetruck', 0, 0, sizes[0]))
+      .join('\n')
+      .match(/8@8/g),
+  ).toHaveLength(2);
+  // Its bags have none.
+  expect(lines(craftStamp('garbagetruck', 1, 0, sizes[0])).join('')).not.toContain('8');
+});
+
 it('never turns a vehicle red all over as it brakes, however few characters it has', () => {
   const red: string[] = [];
   for (const craft of ['car', 'motorcycle', 'tricycle', 'jeepney', 'bus', 'truck'] as const)
@@ -632,6 +658,19 @@ it('keeps what rides the roads in its place as it turns', () => {
     }
 });
 
+it('leaves whoever rides something both shoulders, whichever way it goes, and takes them off with the rider', () => {
+  // From further off all of it is a mark or two.
+  for (const name of ['motorcycle', 'bicycle', 'tricycle', 'pedicab'] as const)
+    for (const [size, arts] of ARTS[name].slice(0, 3).entries())
+      arts.forEach((art, i) => {
+        const shoulders = (turn: number) =>
+          lines(artStamp(art, turn)).join('').split('8').length - 1;
+        for (const turn of [0, 1, 2, 3])
+          expect(shoulders(turn), `${name} ${size} ${i}`).toBeGreaterThanOrEqual(2);
+        expect(shoulders(12), `${name} ${size} ${i}`).toBe(0);
+      });
+});
+
 it('takes the rider off a parked motorcycle', () => {
   const heads = (turn: number) =>
     ARTS.motorcycle.flatMap((facings) =>
@@ -822,4 +861,18 @@ it('has figures of a scene go by where they are from, and turn as those of the m
   expect(sizesOf(mine)).toHaveLength(2);
   expect(facingsOf(mine)).toBe(FACINGS);
   expect(facingsOf({ ...mine, key: 'tricycle' })).toBe(FACINGS);
+});
+
+it('keeps the light at the top left of whoever heads down or to the left', () => {
+  const person: Art = [
+    [' 8 ', ' l '],
+    ['8@8', 'lcd'],
+    [' 8 ', ' d '],
+  ];
+  for (let turn = 0; turn < 4; turn++) {
+    const stamp = artStamp(person, turn);
+    // With a margin of one all round.
+    expect([roleAt(stamp, 2, 1), roleAt(stamp, 1, 2)], `${turn}`).toEqual([Role.lit, Role.lit]);
+    expect([roleAt(stamp, 3, 2), roleAt(stamp, 2, 3)], `${turn}`).toEqual([Role.shade, Role.shade]);
+  }
 });

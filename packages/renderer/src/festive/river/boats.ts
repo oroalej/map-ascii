@@ -279,8 +279,8 @@ const crewed = (stage: Stage, team: Ink, up: boolean, coats: number): Plan => ({
         // Bent forward under a hood, thin enough to see the team's color through it.
         const coat = coats && (coats > 1 || (i + +(v > 0)) & 1);
         const shirt = coat ? mix(team, COAT, 0.4) : team;
-        put(u, v, up ? '\\' : coat ? '(' : '#', shirt, -1);
-        put(u, v, up ? '/' : coat ? ')' : '#', mix(shirt, 0, 0.22), 1);
+        put(u, v, up ? '\\' : coat ? '(' : '8', shirt, -1);
+        put(u, v, up ? '/' : coat ? ')' : '8', mix(shirt, 0, 0.22), 1);
         put(u, v, coat ? 'o' : '@', coat ? COAT : BANDS[(i * 2 + +(v > 0)) % BANDS.length]!);
       }
   },
@@ -326,8 +326,8 @@ const laden = (
         const u = (i - 0.5) * length * 0.34 - 0.4;
         const shirt = TEAMS[(crew + i) % TEAMS.length]!;
         if (close) {
-          put(u, 0, greeted ? '\\' : '(', shirt, -1);
-          put(u, 0, greeted ? '/' : ')', shirt, 1);
+          put(u, 0, greeted ? '\\' : '8', mix(shirt, 0xffffff, 0.12), -1);
+          put(u, 0, greeted ? '/' : '8', mix(shirt, 0, 0.22), 1);
         }
         put(u, 0, close ? '@' : greeted ? '*' : '0', close ? HAIR : shirt);
       }

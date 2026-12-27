@@ -1,7 +1,8 @@
 import type { RuntimeClimb } from '@atlas/shared';
 import { describe, expect, it } from 'vitest';
-import { On } from '../scenes/stage';
+import { On, Stage } from '../scenes/stage';
 import { climb } from './climb';
+import * as Stand from './stand';
 import { drawn, frameOf, place, viewOf } from './stage.test-utils';
 import type { FestiveFrame } from './types';
 import { DRY } from './weather';
@@ -42,6 +43,22 @@ describe('climbers on a mountain', () => {
     expect(late.count('X')).toBe(evening.count('X'));
     expect(lightOf(late)).toBe(0);
     expect(lightOf(evening)).toBeGreaterThan(10_000);
+  });
+
+  it('hides nobody who sits on a leaning map behind the light on the ground', () => {
+    const stage = new Stage();
+    const tilt = { middle: [50, 50] as const, each: 0.013 };
+    stage.open({ ...viewOf(200, 100, 0.5, 1), tilt }, 0);
+    const relief = new Stand.Relief();
+    relief.open(stage, tilt);
+    stage.stand = { ...Stand, relief };
+    climb().draw(stage, at(22 * 60));
+    relief.lay();
+    // Whatever stands is what one sees there, and none of the light under it.
+    const seen = Array.from(stage.rules, (rule, i) => ({ rule, foot: relief.footAt(i % 200, Math.floor(i / 200)) })); // prettier-ignore
+    expect(stage.rules.some((rule) => rule & On.floor)).toBe(true);
+    expect(seen.filter(({ foot }) => foot).length).toBeGreaterThan(50);
+    expect(seen.filter(({ foot, rule }) => foot && !(rule & On.stands))).toEqual([]);
   });
 
   it('sends a line of headlamps up the trail in the small hours', () => {

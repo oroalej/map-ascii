@@ -7,7 +7,7 @@ import { placeOn, type Pose } from '../../scenes/crafts';
 import { mix, scaleOf, type Ink } from '../../scenes/stage';
 import { AFLOAT, BANDS, GOLD, WHITE } from '../river/glim';
 import { RAINCOATS } from '../weather';
-import { figure, overhead, SKIN } from './figure';
+import { figure, overhead } from './figure';
 import type { Relief } from './relief';
 
 /** How high the seats of a boat are, how tall whoever sits there is, and a paddle held up, m. */
@@ -52,7 +52,7 @@ export function crew(
       const own = i * 2 + +(side > 0);
       const wears = coats > 1 || (coats === 1 && (i + +(side > 0)) & 1);
       const shirt = shirts[own % shirts.length]!;
-      const head = figure(relief, { coat: wears ? mix(shirt, RAINCOATS[0]!, 0.4) : shirt, hair: wears ? RAINCOATS[0]! : bands ? BANDS[own % BANDS.length]! : HAIR, face: !wears && relief.faces(cos, sin) > 0.3 ? SKIN : undefined, arms: up ? (own & 1 ? 'right' : 'left') : 'out', slim: !broad, on: AFLOAT }, SEAT, SITS); // prettier-ignore
+      const head = figure(relief, { coat: wears ? mix(shirt, RAINCOATS[0]!, 0.4) : shirt, hair: wears ? RAINCOATS[0]! : bands ? BANDS[own % BANDS.length]! : HAIR, arms: up ? (own & 1 ? 'right' : 'left') : 'out', slim: !broad, on: AFLOAT }, SEAT, SITS); // prettier-ignore
       if (!up) continue;
       // The blade flashes overhead.
       const hand = own & 1 ? 1 : -1;

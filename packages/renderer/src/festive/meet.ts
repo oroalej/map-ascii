@@ -7,7 +7,7 @@
 import type { MeetVenue } from '@atlas/shared';
 import { frameAt, ovalOf, runs, laneOut, lapOf, standSide, type Frame, type Oval } from '../gatherings/oval'; // prettier-ignore
 import { sample } from '../life/random';
-import { isGone, isMark, roomOf } from '../scenes/people';
+import { alongside, isGone, isMark, roomOf } from '../scenes/people';
 import { clamp, On, type Stage } from '../scenes/stage';
 import { lngLatOf, metersOf } from '../yards';
 import type { FestiveBubble } from './bubbles';
@@ -164,7 +164,7 @@ export function meet(): Festivity {
         // What is handed on in a relay, held out ahead.
         if (race.kind === 'relay' && does === 'runs' && !isMark(stage) && !stage.stand) {
           const [ax, ay] = [Math.cos(angle + local.turn), Math.sin(angle + local.turn)];
-          stage.mark(px + ax * wide * 0.5, py + ay * tall * 0.7, '!', 0xffffff, On.land);
+          alongside(stage, `relay${lane}`, px + ax * wide * 0.5, py + ay * tall * 0.7, '!', 0xffffff, On.land); // prettier-ignore
         }
       });
     },

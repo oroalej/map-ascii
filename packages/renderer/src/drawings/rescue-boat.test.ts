@@ -77,6 +77,14 @@ describe('who is in it', () => {
     expect(text(full).match(/o/g)).toHaveLength(2);
     expect(text(full).match(/\{[*+]\}/g)).toHaveLength(2);
     expect(text({ seats: [], stroke: 0 })).not.toMatch(/[o{]/);
+    // Across the screen they have a shoulder on both sides, and along it above and below the head.
+    const beside = (angle: number, col: number, row: number) => {
+      const marks = aboardMarks(full, { ...view, angle, cell: cell(0.5) });
+      const heads = marks.filter(({ glyph }) => glyph === '@');
+      return heads.every((head) => [-1, 1].every((side) => marks.some((mark) => mark.glyph === '8' && mark.col === head.col + side * col && mark.row === head.row + side * row))); // prettier-ignore
+    };
+    expect(beside(Math.PI / 2, 1, 0)).toBe(true);
+    expect(beside(0, 0, 1)).toBe(true);
     // They have their umbrellas up only while it rains.
     const dry = text({ seats: full.seats, stroke: 0 });
     expect(dry).not.toContain('{');
@@ -100,7 +108,7 @@ describe('who is in it', () => {
   it('waves, and pushes the poles, one side after the other and never by leaps', () => {
     const waving = { ...full, waves: true } as const;
     const looks = new Set([0, 0.4, 0.7, 1.1].map((time) => text(waving, { time }, Math.PI / 2)));
-    expect([...looks].some((look) => look.includes('\\@/'))).toBe(true);
+    expect([...looks].some((look) => look.includes('\\/'))).toBe(true);
     const tips = Array.from({ length: 61 }, (_, i) => {
       const look = { ...full, stroke: (i / 60) % 1 };
       const poles = aboardMarks(look, { ...view, angle: 0, cell: cell(0.5) }).filter(
