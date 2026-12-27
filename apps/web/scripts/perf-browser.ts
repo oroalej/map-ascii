@@ -5,7 +5,7 @@ import { execFileSync } from 'node:child_process';
 import { cpus, release } from 'node:os';
 import { resolve, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { cities, openMenu, openRow } from '../e2e/helpers';
+import { cities, openMenu } from '../e2e/helpers';
 import { serveExport } from './serve-export';
 import { runStartup } from './startup-browser';
 import { runCold } from './cold-browser';
@@ -109,10 +109,7 @@ async function playEvent(page: Page) {
   if (!eventsSeason || !streetEvent) throw new Error(`${city!.slug}: no seasonal street event`);
   // In the map menu, under its season. An export from before the menu had parts shows it at once.
   await page.locator('button[aria-keyshortcuts="M"][aria-expanded="true"]').waitFor();
-  if (await page.getByRole('tablist').count()) {
-    await openMenu(page);
-    await openRow(page, 'Season');
-  }
+  if (await page.getByRole('tablist').count()) await openMenu(page);
   const button = page.getByRole('button', { name: `▶ ${streetEvent.label!.en}`, exact: true });
   await button.waitFor();
   await button.press('Enter');

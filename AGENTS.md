@@ -89,7 +89,7 @@ If one fails, fix it and rerun only that check.
 - App state that affects the view (city, lat, lng, zoom, year, month, tilt, tour) is mirrored in the URL. The city is the path (`/<city>`).
 - Don't hardcode any city's name, boundary, landmark coordinates, or tile filenames in the renderer or web app. City specifics live in the city pack, and geography is derived from OSM by the pipeline (exposed via `<city>.meta.json`).
 - Use the generic term "subdivision" in code and schemas. The UI shows the city's local label (e.g. "barangay").
-- **Keep the map menu small.** Before adding or changing anything in it, read `docs/SPEC.md` §5 "Menu standard": most features need no control, a new one joins an existing row first, and a part never has more than six lines. `MenuStandard.test.tsx` checks it; never raise its limits without the owner.
+- **Keep the map menu small.** Before adding or changing anything in it, read `docs/SPEC.md` §5 "Menu standard": most features need no control, a new one joins an existing setting first, every choice is on show with one click and nothing collapses, and a part never has more than six settings. `MenuStandard.test.tsx` checks it; never raise its limits without the owner.
 - Always show the OSM attribution; other source credits stay one click away (Sources) in the UI. See `docs/DATA.md`.
 - Historical claims in content must carry a `source` field. If a date is uncertain, mark `certainty: "circa"` rather than guessing.
 

@@ -5,18 +5,17 @@ import { tourControls, useTourStore } from './tour';
 /**
  * The map menu (SPEC.md §5). None of it is the view, so none is in the URL:
  * - `open` stays null until the visitor opens or closes it: wide screens start with it open;
- * - `tab` is the part of it on show, and `row` the label of the row that is open in it;
+ * - `tab` is the part of it on show;
  * - `coordinates` shows the view center's position among the readouts.
  */
 export type MenuTab = 'time' | 'life' | 'explore' | 'map';
 export type MenuState = {
   open: boolean | null;
   tab: MenuTab;
-  row: string | null;
   coordinates: boolean;
 };
 export const useMenuStore = create<MenuState>()(() => ({
-  ...{ open: null, tab: 'time', row: null },
+  ...{ open: null, tab: 'time' },
   coordinates: false,
 }));
 
@@ -47,10 +46,8 @@ export const menuControls = {
   },
   /** It makes way for something else, which is no choice to remember. */
   hide: () => useMenuStore.setState({ open: false }),
-  /** Show another part of it, with its rows closed. */
-  turnTo: (tab: MenuTab) => {
-    if (useMenuStore.getState().tab !== tab) useMenuStore.setState({ tab, row: null });
-  },
+  /** Show another part of it. */
+  turnTo: (tab: MenuTab) => useMenuStore.setState({ tab }),
   /** The tours list takes the menu's place while it is open, so this brings the menu back. */
   toggle: () => {
     if (useTourStore.getState().menuOpen) {
