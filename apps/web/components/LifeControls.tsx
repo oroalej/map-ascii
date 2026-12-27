@@ -9,7 +9,7 @@ import { setSound, useSoundStore } from '@/state/sound';
 import { useSpeechStore } from '@/state/speech';
 import { useAtlasStore } from '@/state/store';
 import { usePastShown } from '@/state/timeline';
-import { MenuSection, Toggle } from './MenuControls';
+import { Choices, Toggle, Toggles } from './MenuControls';
 import styles from './MenuPanel.module.css';
 
 /**
@@ -39,8 +39,8 @@ export function LifeControls({ dialogue }: { dialogue?: RuntimeDialogueCatalog |
           : undefined;
   const describedBy = note && noteId;
   return (
-    <MenuSection title="Simulated life">
-      <div className={styles.toggles}>
+    <>
+      <Toggles>
         <Toggle
           label="Life"
           on={life && !reduced}
@@ -75,27 +75,24 @@ export function LifeControls({ dialogue }: { dialogue?: RuntimeDialogueCatalog |
             onToggle={() => useEmojiStore.setState({ enabled: !emoji })}
           />
         )}
-      </div>
+      </Toggles>
       {note && (
         <p id={noteId} className={styles.note}>
           {note}
         </p>
       )}
       {!past && dialogue && !note && (
-        <select
-          className={styles.select}
-          aria-label="Speech translation"
+        <Choices
+          label="Translation"
+          name="Speech translation"
           value={translation ?? ''}
-          onChange={(event) => useSpeechStore.setState({ translation: event.target.value || null })}
-        >
-          <option value="">{dialogue.native.label} only</option>
-          {dialogue.translations.map(({ code, label }) => (
-            <option key={code} value={code}>
-              {label} translation
-            </option>
-          ))}
-        </select>
+          options={[
+            { value: '', label: 'None', title: `${dialogue.native.label} only` },
+            ...dialogue.translations.map(({ code, label }) => ({ value: code, label })),
+          ]}
+          onChoose={(next) => useSpeechStore.setState({ translation: next || null })}
+        />
       )}
-    </MenuSection>
+    </>
   );
 }

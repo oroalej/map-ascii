@@ -3,12 +3,22 @@ import { SMALL_SCREEN, WIDE_SCREEN } from '@/lib/screen';
 import { tourControls, useTourStore } from './tour';
 
 /**
- * The map menu (SPEC.md §5). Neither part is the view, so neither is in the URL:
+ * The map menu (SPEC.md §5). None of it is the view, so none is in the URL:
  * - `open` stays null until the visitor opens or closes it: wide screens start with it open;
+ * - `tab` is the part of it on show, and `row` the label of the row that is open in it;
  * - `coordinates` shows the view center's position among the readouts.
  */
-export type MenuState = { open: boolean | null; coordinates: boolean };
-export const useMenuStore = create<MenuState>()(() => ({ open: null, coordinates: false }));
+export type MenuTab = 'time' | 'life' | 'explore' | 'map';
+export type MenuState = {
+  open: boolean | null;
+  tab: MenuTab;
+  row: string | null;
+  coordinates: boolean;
+};
+export const useMenuStore = create<MenuState>()(() => ({
+  ...{ open: null, tab: 'time', row: null },
+  coordinates: false,
+}));
 
 const KEY = 'atlas.menu';
 
@@ -37,6 +47,10 @@ export const menuControls = {
   },
   /** It makes way for something else, which is no choice to remember. */
   hide: () => useMenuStore.setState({ open: false }),
+  /** Show another part of it, with its rows closed. */
+  turnTo: (tab: MenuTab) => {
+    if (useMenuStore.getState().tab !== tab) useMenuStore.setState({ tab, row: null });
+  },
   /** The tours list takes the menu's place while it is open, so this brings the menu back. */
   toggle: () => {
     if (useTourStore.getState().menuOpen) {

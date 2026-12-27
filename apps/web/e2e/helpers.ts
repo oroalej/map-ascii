@@ -203,11 +203,28 @@ export async function mapReady(page: Page | Frame) {
   await expect(page.locator('canvas[data-detail]').first()).toBeAttached({ timeout: 20_000 });
 }
 
-/** Open the map menu, which starts closed in a window under 1024 px wide. */
-export async function openMenu(page: Page | Frame) {
+type MenuTab = 'Time & sky' | 'Life & sound' | 'Explore' | 'Map';
+
+/** Open the map menu, which starts closed in a window under 1024 px wide, at one of its parts. */
+export async function openMenu(page: Page | Frame, tab: MenuTab = 'Time & sky') {
   const button = page.getByRole('button', { name: 'Menu', exact: true });
   // Not before there is a map to set.
   await expect(button).toBeEnabled();
   if ((await button.getAttribute('aria-expanded')) === 'false') await button.click();
   await expect(button).toHaveAttribute('aria-expanded', 'true');
+  const part = page.getByRole('tab', { name: tab, exact: true });
+  // Keyboard activation avoids waiting for pointer stability between expensive frames.
+  await part.press('Enter');
+  await expect(part).toHaveAttribute('aria-selected', 'true');
+}
+
+/** A row of the menu's part on show, by its label: "Time" is named "Time 22:00". */
+export const menuRow = (page: Page | Frame, label: string) =>
+  page.getByRole('tabpanel').getByRole('button', { name: new RegExp(`^${label}\\b`) });
+
+/** Open one of them, for its choices. */
+export async function openRow(page: Page | Frame, label: string) {
+  const row = menuRow(page, label);
+  if ((await row.getAttribute('aria-expanded')) === 'false') await row.press('Enter');
+  await expect(row).toHaveAttribute('aria-expanded', 'true');
 }

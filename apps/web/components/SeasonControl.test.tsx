@@ -1,11 +1,12 @@
 import type { Atlas } from '@atlas/renderer';
 import { epochDay, type ProcessionRoute, type SeasonConfig } from '@atlas/shared';
-import { act, createElement, Fragment } from 'react';
+import { act, createElement } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { useAtlasInstance, useAtlasStore } from '@/state/store';
 import { useLifeStore } from '@/state/life';
-import { SeasonControl, SeasonEvents } from './SeasonControl';
+import { useMenuStore } from '@/state/menu';
+import { SeasonControl } from './SeasonControl';
 import { useUiStore } from '@/state/ui';
 import { eventFixtures } from './procession-fixtures.test-utils';
 const season = (id: string, en: string, month: number): SeasonConfig => ({
@@ -35,6 +36,7 @@ beforeEach(() => {
     ...{ season: 'auto', enabled: false, time: 'night', wind: 'calm' },
     ...{ month: undefined, fromSeason: undefined },
   });
+  useMenuStore.setState({ row: 'Season' });
   container = document.createElement('div');
   document.body.append(container);
   root = createRoot(container);
@@ -82,14 +84,7 @@ it('shows the five events in occurrence order for picked and Today seasons, then
   useUiStore.setState({ processions: [...eventFixtures, market].reverse() });
   act(() => {
     useLifeStore.setState({ season: 'feast', enabled: true });
-    root.render(
-      createElement(
-        Fragment,
-        null,
-        createElement(SeasonControl, { seasons }),
-        createElement(SeasonEvents, { seasons }),
-      ),
-    );
+    root.render(createElement(SeasonControl, { seasons }));
   });
   const events = () => container.querySelector('[role="group"][aria-label="Events"]')!;
   const buttons = () => [...events().querySelectorAll('button')];
@@ -219,8 +214,6 @@ it('reads today from the calendar in the city, and names no season outside them 
 it('hides for a pack with no seasons and counts an obsolete choice as Today', () => {
   act(() => root.render(createElement(SeasonControl, {})));
   expect(container.innerHTML).toBe('');
-  act(() => root.render(createElement(SeasonEvents, {})));
-  expect(container.innerHTML).toBe('');
   act(() => {
     useLifeStore.setState({ season: 'obsolete' });
     root.render(createElement(SeasonControl, { seasons }));
@@ -228,4 +221,13 @@ it('hides for a pack with no seasons and counts an obsolete choice as Today', ()
   expect(chosen()).toEqual(['Today · Winter']);
   choose('Winter');
   expect(useLifeStore.getState().season).toBe('winter');
+});
+it('has a row of its own for events where the pack has no seasons', () => {
+  useMenuStore.setState({ row: null });
+  useUiStore.setState({ processions: [{ ...eventFixtures[0]!, season: undefined }] });
+  act(() => root.render(createElement(SeasonControl, {})));
+  const row = container.querySelector('button')!;
+  expect(row.textContent).toContain('Events 1 to play');
+  act(() => row.click());
+  expect(container.querySelector('[role=group][aria-label=Events]')!.textContent).toContain('▶');
 });

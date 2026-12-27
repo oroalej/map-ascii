@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { mapReady } from './helpers';
+import { mapReady, openMenu } from './helpers';
 
 // How they are drawn is the renderer's own test (drawings/streets.test.ts); this is the city's
 // config through the tile worker to the legend.
@@ -19,6 +19,7 @@ test('utility poles and overhead wires', async ({ page }) => {
   await expect(legend.getByText('Utility poles and wires (illustrative)')).toBeVisible({
     timeout: 20_000,
   });
+  await openMenu(page, 'Life & sound');
   await expect(page.getByRole('button', { name: 'Life', exact: true })).toHaveAttribute(
     'aria-pressed',
     'false',

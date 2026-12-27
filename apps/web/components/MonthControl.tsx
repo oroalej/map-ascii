@@ -84,7 +84,11 @@ export function MonthControl({
       label="Month"
       layout={styles.months}
       value={String(month ?? '')}
-      title={replaying ? EVENT_SETS : undefined}
+      title={
+        replaying
+          ? EVENT_SETS
+          : `Pick a month to see ${invites.join(', and ')}.${works.length ? '' : ' Nothing else changes.'}`
+      }
       disabled={replaying}
       options={[
         { value: '', label: 'Today', title: replaying ? EVENT_SETS : monthHint(climate, today) },
@@ -95,11 +99,7 @@ export function MonthControl({
           title: replaying ? EVENT_SETS : monthHint(climate, i + 1),
         })),
       ]}
-      note={
-        hints
-          ? hints.filter(Boolean).join(' ') || undefined
-          : `Pick a month to see ${invites.join(', and ')}.${works.length ? '' : ' Nothing else changes.'}`
-      }
+      note={hints ? hints.filter(Boolean).join(' ') || undefined : undefined}
       onChoose={(next) => set({ month: Number(next) || undefined })}
     />
   );

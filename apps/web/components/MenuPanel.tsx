@@ -1,203 +1,43 @@
 'use client';
 
-import type { RainChoice, WindChoice } from '@atlas/renderer';
 import {
   FLASHLIGHT_ZOOM,
-  seasonalWind,
-  windArrow,
-  windName,
   type ClimateConfig,
-  type RainKind,
   type RuntimeDialogueCatalog,
   type RuntimeSeasonConfig,
   type RuntimeStreetWorks,
 } from '@atlas/shared';
-import { useEffect, useId, useRef, useState, useSyncExternalStore } from 'react';
+import {
+  useEffect,
+  useId,
+  useRef,
+  useState,
+  useSyncExternalStore,
+  type ComponentType,
+  type KeyboardEvent,
+} from 'react';
 import { useFocusReturn } from '@/lib/focus';
-import { useReducedMotion } from '@/lib/motion';
 import { useMouse } from '@/lib/screen';
 import { flashlightNear, toggleFlashlight, useFlashlightStore } from '@/state/flashlight';
-import {
-  minutesOf,
-  RAIN_CHOICES,
-  TIME_CHOICES,
-  useLifeStore,
-  WIND_CHOICES,
-  type TimeChoice,
-} from '@/state/life';
-import { useMenuStore } from '@/state/menu';
+import { useLifeStore } from '@/state/life';
+import { menuControls, useMenuStore, type MenuTab } from '@/state/menu';
 import { QUALITY_CHOICES, useQualityStore } from '@/state/quality';
 import { useAtlasInstance, useAtlasStore } from '@/state/store';
 import { chooseTilt, TILT, useTiltStore } from '@/state/tilt';
-import { useMoment, usePastShown } from '@/state/timeline';
+import { usePastShown } from '@/state/timeline';
 import { useUiStore } from '@/state/ui';
 import { currentUrl } from '@/state/useUrlSync';
-import { useRain } from '@/state/weather';
 import { EventStatus } from './EventStatus';
 import { Happenings } from './Happenings';
 import { LifeControls } from './LifeControls';
-import { capitalize, Choices, MenuSection, Toggle } from './MenuControls';
-import { EVENT_SETS, MonthControl } from './MonthControl';
+import { capitalize, Choices, Toggle, Toggles } from './MenuControls';
+import { useChanged, type ChangedProps } from './menu-changes';
+import { MonthControl } from './MonthControl';
 import { MountainRow } from './MountainRow';
-import { SeasonControl, SeasonEvents, useShownDay } from './SeasonControl';
+import { SeasonControl } from './SeasonControl';
+import { RainControl, TimeControl, WindControl } from './SkyControls';
 import { TideRow } from './TideRow';
 import styles from './MenuPanel.module.css';
-
-const NAMED: Partial<Record<TimeChoice, string>> = {
-  live: 'Live',
-  sunrise: 'Sunrise',
-  sunset: 'Sunset',
-};
-export function timeLabel(time: TimeChoice) {
-  if (time === 'live' || NAMED[time]) return NAMED[time]!;
-  const minutes = minutesOf(time);
-  return [Math.floor(minutes / 60), minutes % 60].map((n) => String(n).padStart(2, '0')).join(':');
-}
-const inOrder = (time: TimeChoice) => (time === 'live' ? -1 : minutesOf(time));
-
-const FIXED_TITLE = 'A fixed time of day in the city: its light and its traffic';
-const TIME_TITLES: Partial<Record<TimeChoice, string>> = {
-  live: 'The time of day in the city now',
-  sunrise: 'Watch the sun come up over the city. Pick it again to see it again.',
-  sunset: 'Watch the sun go down over the city. Pick it again to see it again.',
-};
-
-const WIND_TITLES: Record<WindChoice, string> = {
-  live: "The season's wind in the city",
-  calm: 'A calm day',
-  breeze: 'A breeze',
-  gusty: 'Gusty',
-  storm: 'A storm, with lightning',
-};
-
-export const RAIN_LABELS: Record<RainChoice, string> = {
-  live: 'Live',
-  none: 'None',
-  overcast: 'Overcast',
-  drizzle: 'Drizzle',
-  steady: 'Steady',
-  downpour: 'Downpour',
-  sunshower: 'In sunshine',
-};
-
-const RAIN_TITLES: Record<RainChoice, string> = {
-  live: 'Showers and gray days that come and go by themselves, as often as in the city that month',
-  none: 'No rain',
-  overcast: 'A dry gray day: soft light, and no shadows',
-  drizzle: 'Fine drops from a low gray sky',
-  steady: 'Rain that goes on evenly',
-  downpour: 'A cloudburst: water runs down the streets',
-  sunshower: 'Rain while the sun shines',
-};
-
-/** What the menu says while one of the live showers falls, or the live day is a gray one. */
-const PASSING: Record<RainKind | 'overcast', string> = {
-  overcast: 'It is a gray day.',
-  drizzle: 'It drizzles now.',
-  steady: 'It rains now.',
-  downpour: 'It pours now.',
-  sunshower: 'It rains in the sunshine now.',
-};
-
-/**
- * The time of day in the city, its light and its traffic. The hour that a season has set is one more
- * choice for as long as it is the chosen one. An event being played has its own clock, which stands
- * where it moves none of the others as it runs.
- */
-function TimeControl() {
-  const { time, set } = useMoment();
-  const replaying = useUiStore((s) => s.procession?.live === false);
-  const clock = useUiStore((s) => (s.procession?.live === false ? s.procession.time?.time : null));
-  // Not a note: its line would move the events from under the pointer that starts one.
-  const why = replaying ? EVENT_SETS : undefined;
-  const times: TimeChoice[] = [...TIME_CHOICES];
-  if (typeof time === 'number' && !clock)
-    times.splice(times.filter((other) => inOrder(other) < time).length, 0, time);
-  const options = times.map((choice) => ({
-    value: String(choice),
-    label: timeLabel(choice),
-    title: why ?? TIME_TITLES[choice] ?? FIXED_TITLE,
-  }));
-  if (clock) options.splice(1, 0, { value: 'event', label: clock, title: EVENT_SETS });
-  const pick = (next: string) => set({ time: times.find((choice) => String(choice) === next)! });
-  return (
-    <Choices
-      label="Time"
-      layout={styles.times}
-      value={clock ? 'event' : String(time)}
-      title={why}
-      options={options}
-      disabled={replaying}
-      onChoose={pick}
-      onAgain={time === 'sunrise' || time === 'sunset' ? pick : undefined}
-    />
-  );
-}
-
-/**
- * The wind over grass, trees and water, with an arrow the way the season's wind blows and what that
- * is called in the city.
- */
-function WindControl({
-  climate,
-  seasons,
-  timezone,
-}: Pick<MenuPanelProps, 'climate' | 'seasons' | 'timezone'>) {
-  const wind = useLifeStore((s) => s.wind);
-  const reduced = useReducedMotion();
-  const shown = useShownDay({ seasons, timezone }).month;
-  // A month that is picked brings its own wind.
-  const month = useMoment().month ?? shown;
-  const name = windName(climate, month);
-  return (
-    <Choices
-      label="Wind"
-      mark={`${windArrow(seasonalWind(climate, month).from)}${name ? ` ${name}` : ''}`}
-      value={wind}
-      options={WIND_CHOICES.map((value) => ({
-        value,
-        label: capitalize(value),
-        title: WIND_TITLES[value],
-      }))}
-      disabled={reduced}
-      note={reduced ? 'Still while your system asks for reduced motion.' : undefined}
-      onChoose={(next) => useLifeStore.setState({ wind: next })}
-    />
-  );
-}
-
-/** What falls. The live rain also says what is falling. */
-function RainControl({ showers }: { showers: boolean }) {
-  const rain = useLifeStore((s) => s.rain) ?? 'live';
-  const wind = useLifeStore((s) => s.wind);
-  const reduced = useReducedMotion();
-  const falls = useRain();
-  const note = reduced
-    ? 'None while your system asks for reduced motion.'
-    : wind === 'storm'
-      ? 'The storm brings its own.'
-      : rain === 'sunshower' && falls === 'drizzle'
-        ? 'The sun is down, so it only drizzles.'
-        : rain !== 'live'
-          ? undefined
-          : wind !== 'live' && showers
-            ? 'Showers come with the live wind.'
-            : falls && PASSING[falls];
-  return (
-    <Choices
-      label="Rain"
-      value={rain}
-      options={RAIN_CHOICES.map((value) => ({
-        value,
-        label: RAIN_LABELS[value],
-        title: RAIN_TITLES[value],
-      }))}
-      disabled={reduced || wind === 'storm'}
-      note={note}
-      onChoose={(next) => useLifeStore.setState({ rain: next })}
-    />
-  );
-}
 
 function QualityControl() {
   const choice = useQualityStore((s) => s.choice);
@@ -244,7 +84,7 @@ function useDark() {
   );
 }
 
-/** The readouts and the light of the map itself, and the link to it. */
+/** The readouts and the light of the map itself. */
 function MapToggles() {
   const noteId = useId();
   const coordinates = useMenuStore((s) => s.coordinates);
@@ -252,34 +92,35 @@ function MapToggles() {
   const near = useAtlasStore((s) => flashlightNear(s.camera?.zoom));
   const mouse = useMouse();
   const dark = useDark();
-  const usable = mouse && near;
   const note = !mouse
-    ? 'The flashlight needs a mouse.'
+    ? undefined
     : !near
       ? `Zoom in to z ${FLASHLIGHT_ZOOM} for the flashlight.`
       : flashlight && !dark
-        ? `The flashlight shines after dark, for example at ${timeLabel('night')}.`
+        ? 'The flashlight shines after dark.'
         : undefined;
   return (
     <>
-      <div className={styles.toggles}>
+      <Toggles>
         <Toggle
           label="Coordinates"
           on={coordinates}
           title="The position of the middle of the view, by the scale"
           onToggle={() => useMenuStore.setState({ coordinates: !coordinates })}
         />
-        <Toggle
-          label="Flashlight"
-          on={flashlight}
-          disabled={!usable}
-          title="After dark your mouse lights up the street"
-          describedBy={note && noteId}
-          shortcut="F"
-          onToggle={toggleFlashlight}
-        />
-        <CopyLink />
-      </div>
+        {/* Not for a finger, which has nothing to carry it with. */}
+        {mouse && (
+          <Toggle
+            label="Flashlight"
+            on={flashlight}
+            disabled={!near}
+            title="After dark your mouse lights up the street"
+            describedBy={note && noteId}
+            shortcut="F"
+            onToggle={toggleFlashlight}
+          />
+        )}
+      </Toggles>
       {note && (
         <p id={noteId} className={styles.note}>
           {note}
@@ -309,21 +150,25 @@ function CopyLink() {
     }
   };
   return (
-    <button type="button" className={styles.action} onClick={() => void copy()}>
-      {status === 'copied'
-        ? 'Link copied'
-        : status === 'failed'
-          ? 'Copy failed'
-          : 'Copy link to this view'}
-      <span className={styles.visuallyHidden} role="status">
-        {status === 'copied' ? 'Link to this view copied' : ''}
-      </span>
-    </button>
+    <div data-menu-line>
+      <button type="button" className={styles.action} onClick={() => void copy()}>
+        {status === 'copied'
+          ? 'Link copied'
+          : status === 'failed'
+            ? 'Copy failed'
+            : 'Copy link to this view'}
+        <span className={styles.visuallyHidden} role="status">
+          {status === 'copied' ? 'Link to this view copied' : ''}
+        </span>
+      </button>
+    </div>
   );
 }
 
 /** What takes the focus when the menu closes around it. */
 const menuButton = () => document.querySelector<HTMLElement>('button[aria-keyshortcuts="M"]');
+/** What takes it when "Back to live" goes, having done its work. */
+const chosenTab = () => document.querySelector<HTMLElement>('[role=tab][aria-selected=true]');
 
 export type MenuPanelProps = {
   dialogue?: RuntimeDialogueCatalog | undefined;
@@ -334,52 +179,143 @@ export type MenuPanelProps = {
   timezone?: string | undefined;
 };
 
-/**
- * The map's settings (SPEC.md §5), every choice on show. It comes and goes with the menu, so
- * nothing in it may own what has to outlive it (see Soundscape.tsx).
- */
-export function MenuPanel({
-  id,
-  dialogue,
-  seasons,
-  climate,
-  streetWorks,
-  timezone,
-}: MenuPanelProps & { id: string }) {
+/** Everything that isn't live, back in one click: each of them is behind a row of its own. */
+function BackToLive(props: ChangedProps) {
+  const { labels, live } = useChanged(props);
+  const replaying = useUiStore((s) => s.procession?.live === false);
+  return labels.length && !replaying ? (
+    <BackButton onLive={() => useLifeStore.setState(live)} />
+  ) : null;
+}
+
+function BackButton({ onLive }: { onLive: () => void }) {
   const ref = useRef<HTMLDivElement>(null);
-  useFocusReturn(ref, menuButton);
+  useFocusReturn(ref, chosenTab);
+  return (
+    <div ref={ref}>
+      <button type="button" className={styles.action} onClick={onLive}>
+        Back to live
+      </button>
+    </div>
+  );
+}
+
+/** When it is on the map: the hour, the weather and the time of the year. */
+function TimeTab({ climate, seasons, timezone, streetWorks }: MenuPanelProps) {
   // Seasons, events and conversations belong to the present-day city.
   const past = usePastShown();
   return (
+    <>
+      <TimeControl />
+      <WindControl {...{ climate, seasons, timezone }} />
+      <RainControl showers={!!climate?.showers} />
+      <MonthControl {...{ climate, streetWorks, timezone, seasons }} />
+      {past ? (
+        <p className={styles.note}>
+          Seasons, events, speech, emoji and brownouts belong to the city today.
+        </p>
+      ) : (
+        <SeasonControl {...{ seasons, timezone }} />
+      )}
+      <BackToLive {...{ climate, seasons, streetWorks }} />
+    </>
+  );
+}
+
+/** Where to go, and what to have happen there. */
+function ExploreTab({ climate, seasons, timezone }: MenuPanelProps) {
+  return (
+    <>
+      {climate?.mountain && (
+        <MountainRow {...{ mountain: climate.mountain, climate, seasons, timezone }} />
+      )}
+      {climate?.rivers?.tide && <TideRow tide={climate.rivers.tide} />}
+      <Happenings />
+    </>
+  );
+}
+
+function MapTab() {
+  return (
+    <>
+      <QualityControl />
+      <TiltControl />
+      <MapToggles />
+      <CopyLink />
+    </>
+  );
+}
+
+/** The parts of the menu, one on show at a time. SPEC.md §5 "Menu standard" says what goes where. */
+const TABS: readonly {
+  id: MenuTab;
+  label: string;
+  Content: ComponentType<MenuPanelProps>;
+  /** Only in the city of today. */
+  today?: boolean;
+}[] = [
+  { id: 'time', label: 'Time & sky', Content: TimeTab },
+  { id: 'life', label: 'Life & sound', Content: LifeControls },
+  { id: 'explore', label: 'Explore', Content: ExploreTab, today: true },
+  { id: 'map', label: 'Map', Content: MapTab },
+];
+
+/**
+ * The map's settings (SPEC.md §5). It comes and goes with the menu, and each part with its tab, so
+ * nothing in it may own what has to outlive it (see Soundscape.tsx).
+ */
+export function MenuPanel({ id, ...props }: MenuPanelProps & { id: string }) {
+  const ref = useRef<HTMLDivElement>(null);
+  useFocusReturn(ref, menuButton);
+  const past = usePastShown();
+  const tab = useMenuStore((s) => s.tab);
+  const tabs = TABS.filter(({ today }) => !(today && past));
+  const at = Math.max(
+    0,
+    tabs.findIndex((t) => t.id === tab),
+  );
+  const { Content } = tabs[at]!;
+  const onKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
+    const next = {
+      ArrowRight: (at + 1) % tabs.length,
+      ArrowLeft: (at + tabs.length - 1) % tabs.length,
+      Home: 0,
+      End: tabs.length - 1,
+    }[e.key];
+    if (next === undefined) return;
+    e.preventDefault();
+    menuControls.turnTo(tabs[next]!.id);
+    e.currentTarget.querySelectorAll<HTMLElement>('[role=tab]')[next]?.focus();
+  };
+  return (
     <div ref={ref} id={id} className={styles.panel}>
-      <MenuSection title="Sky and season">
-        <TimeControl />
-        <WindControl climate={climate} seasons={seasons} timezone={timezone} />
-        <RainControl showers={!!climate?.showers} />
-        {!past && climate?.mountain && (
-          <MountainRow {...{ mountain: climate.mountain, climate, seasons, timezone }} />
-        )}
-        {!past && climate?.rivers?.tide && <TideRow tide={climate.rivers.tide} />}
-        <MonthControl {...{ climate, streetWorks, timezone, seasons }} />
-        {past ? (
-          <p className={styles.note}>
-            Seasons, events, speech, emoji and brownouts belong to the city today.
-          </p>
-        ) : (
-          <>
-            <SeasonControl seasons={seasons} timezone={timezone} />
-            <SeasonEvents seasons={seasons} timezone={timezone} />
-            <EventStatus />
-          </>
-        )}
-      </MenuSection>
-      <LifeControls dialogue={dialogue} />
-      {!past && <Happenings />}
-      <MenuSection title="Map">
-        <QualityControl />
-        <TiltControl />
-        <MapToggles />
-      </MenuSection>
+      <div role="tablist" aria-label="Menu" className={styles.tabs} onKeyDown={onKeyDown}>
+        {tabs.map(({ id: tabId, label }, i) => (
+          <button
+            key={tabId}
+            type="button"
+            role="tab"
+            id={`${id}-${tabId}`}
+            className={styles.tab}
+            aria-selected={i === at}
+            aria-controls={`${id}-part`}
+            tabIndex={i === at ? 0 : -1}
+            onClick={() => menuControls.turnTo(tabId)}
+          >
+            {label}
+          </button>
+        ))}
+      </div>
+      <div
+        role="tabpanel"
+        id={`${id}-part`}
+        className={styles.part}
+        aria-labelledby={`${id}-${tabs[at]!.id}`}
+      >
+        <Content {...props} />
+      </div>
+      {/* On show in every part, and last: starting an event moves nothing above it. */}
+      <EventStatus />
     </div>
   );
 }

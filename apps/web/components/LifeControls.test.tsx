@@ -47,7 +47,8 @@ const reason = (label: string) => {
   const id = toggle(label).getAttribute('aria-describedby');
   return id && document.getElementById(id)!.textContent;
 };
-const translation = () => container.querySelector('select[aria-label="Speech translation"]');
+const translation = () =>
+  container.querySelector('[role=radiogroup][aria-label="Speech translation"]');
 
 it('lists Speech and Emoji as disabled with the reason, and keeps their preferences, until they can show', () => {
   act(() => root.render(createElement(LifeControls, { dialogue })));

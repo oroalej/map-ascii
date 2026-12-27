@@ -18,7 +18,7 @@ test.beforeEach(async ({ page }) => {
 async function open(page: Page, url: string) {
   await page.goto(url);
   await mapReady(page);
-  await openMenu(page);
+  await openMenu(page, 'Life & sound');
   return page.getByRole('button', { name: 'Life', exact: true });
 }
 const errorsOf = (page: Page) => {

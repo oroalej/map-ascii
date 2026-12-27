@@ -14,7 +14,7 @@ import { useAtlasInstance, useAtlasStore } from '@/state/store';
 import { pickSeason, useLifeStore } from '@/state/life';
 import { usePastShown } from '@/state/timeline';
 import { useUiStore } from '@/state/ui';
-import { Choices } from './MenuControls';
+import { Choices, MenuRow } from './MenuControls';
 import { ProcessionPlayButton } from './ProcessionPlayButton';
 import styles from './MenuPanel.module.css';
 
@@ -52,7 +52,7 @@ export function useCityToday(timezone: string | undefined) {
   return { year: new Date(day * DAY_MS).getUTCFullYear(), month: monthOf(day), day };
 }
 
-type SeasonProps = {
+export type SeasonProps = {
   seasons?: readonly RuntimeSeasonConfig[] | undefined;
   timezone?: string | undefined;
 };
@@ -93,10 +93,20 @@ export function useShownDay({ seasons, timezone }: SeasonProps) {
   };
 }
 
-/** Picking a season shows it on its day, if it has one: the time and the month go along with it. */
+/**
+ * Picking a season shows it on its day, if it has one: the time and the month go along with it. Its
+ * events are under it. A city without seasons may have events all the same.
+ */
 export function SeasonControl({ seasons, timezone }: SeasonProps) {
   const { today, day, moved, picked, shown, eventSeason } = useShownDay({ seasons, timezone });
-  if (!seasons?.length) return null;
+  const { events, note: why } = useEvents(shown?.id);
+  const play = events.length > 0 && <SeasonEvents events={events} note={why} />;
+  if (!seasons?.length)
+    return play ? (
+      <MenuRow label="Events" value={`${events.length} to play`}>
+        {play}
+      </MenuRow>
+    ) : null;
   const active = activeSeason(seasons, today.year, today.day);
   const date = new Date(day * DAY_MS).toLocaleDateString('en-US', {
     month: 'long',
@@ -126,52 +136,54 @@ export function SeasonControl({ seasons, timezone }: SeasonProps) {
       ]}
       note={moved ? `On ${date}. Sets the time and month.` : undefined}
       onChoose={choose}
-    />
+    >
+      {play}
+    </Choices>
   );
 }
 
-/** The shown season's events in the order they happen, then the events of no season. */
-export function SeasonEvents({ seasons, timezone }: SeasonProps) {
-  const noteId = useId();
-  const { shown } = useShownDay({ seasons, timezone });
+/**
+ * The events of the season on show in the order they happen, then those of no season, and why none
+ * can be played.
+ */
+function useEvents(season: string | undefined) {
   const processions = useUiStore((s) => s.processions);
   const life = useLifeStore((s) => s.enabled);
   const reduced = useReducedMotion();
   const now = new Date();
   const events = [
     ...processions
-      .filter((p) => shown && p.season === shown.id)
+      .filter((p) => season && p.season === season)
       .map((p) => ({ p, start: eventOccurrence(p.schedule, now).startMs }))
       .sort((a, b) => a.start - b.start || a.p.id.localeCompare(b.p.id))
       .map(({ p }) => ({ id: p.id, label: p.label!.en })),
     ...processions.filter((p) => !p.season).map((p) => ({ id: p.id, label: p.title.en })),
   ];
-  if (!events.length) return null;
   const note = reduced
     ? 'Off while your system asks for reduced motion.'
     : life
       ? undefined
       : 'Turn Life on to play one.';
+  return { events, note };
+}
+
+function SeasonEvents({ events, note }: ReturnType<typeof useEvents>) {
+  const noteId = useId();
   return (
     <div
       role="group"
-      className={styles.setting}
+      className={styles.options}
       aria-label="Events"
       aria-describedby={note && noteId}
     >
-      <span className={styles.label} aria-hidden="true">
-        Events
-      </span>
-      <div className={styles.options}>
-        {events.map((event) => (
-          <ProcessionPlayButton key={event.id} {...event} />
-        ))}
-        {note && (
-          <p id={noteId} className={styles.note}>
-            {note}
-          </p>
-        )}
-      </div>
+      {events.map((event) => (
+        <ProcessionPlayButton key={event.id} {...event} />
+      ))}
+      {note && (
+        <p id={noteId} className={styles.note}>
+          {note}
+        </p>
+      )}
     </div>
   );
 }

@@ -9,7 +9,7 @@ import { useLifeStore } from '@/state/life';
 import { menuControls } from '@/state/menu';
 import { useAtlasInstance, useAtlasStore } from '@/state/store';
 import { BrownoutToggle } from './BrownoutToggle';
-import { MenuSection } from './MenuControls';
+import { MenuLine } from './MenuControls';
 import styles from './MenuPanel.module.css';
 
 /** Something that the visitor can have happen near the middle of the view, one at a time. */
@@ -115,13 +115,13 @@ export function Happenings() {
         ? undefined
         : 'Zoom in to a street for a house fire.';
   return (
-    <MenuSection title="Make something happen">
-      <div
-        role="group"
-        className={styles.options}
-        aria-label="Make something happen"
-        aria-describedby={why && noteId}
-      >
+    <MenuLine
+      label="Set off"
+      role="group"
+      aria-label="Make something happen"
+      aria-describedby={why && noteId}
+    >
+      <div className={styles.options}>
         <BrownoutToggle describedBy={reduced || !life ? noteId : undefined} />
         {HAPPENINGS.map((of) => (
           <HappeningButton key={of.label} of={of} why={why} />
@@ -132,6 +132,6 @@ export function Happenings() {
           </p>
         )}
       </div>
-    </MenuSection>
+    </MenuLine>
   );
 }
