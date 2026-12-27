@@ -34,7 +34,7 @@ import { capitalize, Choices, Toggle, Toggles } from './MenuControls';
 import { useChanged, type ChangedProps } from './menu-changes';
 import { MonthControl } from './MonthControl';
 import { MountainRow } from './MountainRow';
-import { SeasonControl } from './SeasonControl';
+import { SeasonControl, SeasonEvents } from './SeasonControl';
 import { RainControl, TimeControl, WindControl } from './SkyControls';
 import { TideRow } from './TideRow';
 import styles from './MenuPanel.module.css';
@@ -179,7 +179,7 @@ export type MenuPanelProps = {
   timezone?: string | undefined;
 };
 
-/** Everything that isn't live, back in one click: each of them is behind a row of its own. */
+/** Everything that isn't live, back in one click. */
 function BackToLive(props: ChangedProps) {
   const { labels, live } = useChanged(props);
   const replaying = useUiStore((s) => s.procession?.live === false);
@@ -215,7 +215,10 @@ function TimeTab({ climate, seasons, timezone, streetWorks }: MenuPanelProps) {
           Seasons, events, speech, emoji and brownouts belong to the city today.
         </p>
       ) : (
-        <SeasonControl {...{ seasons, timezone }} />
+        <>
+          <SeasonControl {...{ seasons, timezone }} />
+          <SeasonEvents {...{ seasons, timezone }} />
+        </>
       )}
       <BackToLive {...{ climate, seasons, streetWorks }} />
     </>
@@ -311,7 +314,7 @@ export function MenuPanel({ id, ...props }: MenuPanelProps & { id: string }) {
       <div
         role="tabpanel"
         id={`${id}-part`}
-        className={styles.part}
+        className={shown === 'life' ? `${styles.part} ${styles.wide}` : styles.part}
         aria-labelledby={`${id}-${tabs[at]!.id}`}
       >
         <Content {...props} />

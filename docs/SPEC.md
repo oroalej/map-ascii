@@ -924,14 +924,14 @@ A "Sound" toggle in the menu, off until the visitor turns it on and remembered i
 **Menu**
 - The map's controls are in the top left corner. Its first row has the Menu button and the search, and its second has Tours and, for a city with a history, Timeline (§7). The gaps between them let map gestures through.
 - It has four parts, one on show at a time, each behind its tab. It opens at the one it was left at, *Time & sky* at first. The arrow keys, Home and End go through the tabs. What is in them:
-  - *Time & sky*: Time (live, 02:00, 06:00, Sunrise, 08:00, 12:00, 15:00, Sunset, 18:00 or 22:00, in the city's local time, and the hour that a picked season has set, for as long as it is the chosen one), Wind, Rain, Month for packs that tell of the year or have building sites or road repairs (§4 "The year"), and Season for packs with seasons, with the events of the season on show under its choices (§4). Season offers Today, which names the active season when there is one, and the pack's titles. A pack with events and no seasons has a row Events instead. While any of them is not live, "Back to live" stands below them.
+  - *Time & sky*: Time (live, 02:00, 06:00, Sunrise, 08:00, 12:00, 15:00, Sunset, 18:00 or 22:00, in the city's local time, and the hour that a picked season has set, for as long as it is the chosen one), Wind, Rain, Month for packs that tell of the year or have building sites or road repairs (§4 "The year"), Season for packs with seasons, and Events (§4). Season offers Today, which names the active season when there is one, and the pack's titles. While any of them is not live, "Back to live" stands below them.
   - *Life & sound*: toggles for Life, Sound, Speech and Emoji, and the speech translation (§4).
   - *Explore*: the mountain for packs with `climate.mountain`, the river for packs with `climate.rivers.tide`, and "Set off", what the visitor can have happen near the middle of the view, for now Brownout and House fire (§4).
   - *Map*: Quality (§8), Tilt (§3), Coordinates, Flashlight (§4), and "Copy link to this view".
-- Most settings are a row of one line, with its name and how it is now ("Wind  Live · ↙ Amihan"). A click opens its choices under it, and closes the row that was open. What the visitor has set to something else than live is yellow. A setting with two or three choices has them in the line itself.
+- Every choice is on show as soon as its part is, and takes one click. Nothing in the menu unfolds or drops down.
 - More about some of them:
   - The mountain goes by its name. Its line says what its clouds do at the time shown, in the month it is (Month changes nothing here): they gather, cover it, thin out, or leave only a few around the top, and then it says when most come; in a storm, or while a shower passes, it is in the clouds at any hour. It keeps up with the clock while Time is live. "Go there" flies to it, and closes the menu on phones.
-  - Beside it, for packs with `climate.mountain.rain`, is one button that is always the next thing to do about the rain on the mountain (§4). "Let it rain" starts one and flies there. Once it rains, until the river is down again, the button is "See the river" and flies to the river in the city. Both close the menu on phones. Meanwhile the line tells how it goes on: the clouds get dark, it rains on the slopes, the river rises, stands high, brown with mud, and goes down again. The closed row says it in a few words.
+  - Beside it, for packs with `climate.mountain.rain`, is one button that is always the next thing to do about the rain on the mountain (§4). "Let it rain" starts one and flies there. Once it rains, until the river is down again, the button is "See the river" and flies to the river in the city. Both close the menu on phones. Meanwhile the line tells how it goes on: the clouds get dark, it rains on the slopes, the river rises, stands high, brown with mud, and goes down again. The line keeps the height of two, so that nothing below it moves.
   - "See the falls" flies to the waterfall on it, one button for each with its name if there are more. While the river is up or going down, "See the rivers mix" flies to where the brown one runs into the clear one, for packs that say where (`rain.meets`).
   - Brownout is a toggle: it cuts the power round the traffic light nearest the middle of the view and goes there if it is out of sight. It is on while any block is dark, whatever cut it, switches the power back on, and goes off by itself when the power returns. On phones the menu closes for it.
   - House fire is a button. It says "Burning" while one burns, and can't be pressed then. If no house there can catch fire, a line says so.
@@ -944,16 +944,17 @@ A "Sound" toggle in the menu, off until the visitor turns it on and remembered i
 
 **Menu standard**
 
-The menu had grown to over a thousand pixels by the end of 2026, one row and one line of help at a time. These rules keep it small. `MenuStandard.test.tsx` checks the ones marked ✓ with every city pack, and a browser test that no part scrolls while its rows are closed. When one of them fails, change the feature, not the limit; the owner decides on a new limit.
+The menu had grown to over a thousand pixels by the end of 2026, one row and one line of help at a time. These rules keep it small. `MenuStandard.test.tsx` checks the ones marked ✓ with every city pack, and a browser test checks the heights. When one of them fails, change the feature, not the limit; the owner decides on a new limit.
 
 1. **Most features need no control.** What the map can show by itself, by the hour, the weather, the zoom or a click on the thing, stays out of the menu. A control is for what a visitor wants to choose again and again.
-2. **Join before adding.** A new kind of rain is a choice in Rain, a new place on the mountain is a button in its row, and a new thing to set off goes into "Set off". A row of its own is the last resort.
-3. ✓ **At most four parts, and six lines in each.** Two toggles share a line. A full part means that something in it has to be joined or leave.
-4. ✓ **One line each.** A name of at most 13 characters, and how it is now in at most 34. More than three choices fold behind the row, by themselves, and at most 13 fit there. Only one row is open at a time.
-5. ✓ **No standing text.** No headings, help or descriptions: what a control does goes in its `title`. A line of text shows only while it says why something can't be used now or what a choice has just changed, and an open place says how it is there.
-6. **Leave out what can never be used** on this device or in this city, and list what can't be used just now.
-7. ✓ **Build it from `MenuControls.tsx`**: `Choices`, `MenuRow`, `MenuLine` and `Toggles`. They fold, count and fit fingers by themselves.
-8. A place to fly to belongs in the search as well, and a new visit to one in a tour.
+2. **Join before adding.** A new kind of rain is a choice in Rain, a new place on the mountain is a button beside its name, and a new thing to set off goes into "Set off". A name of its own is the last resort.
+3. ✓ **Every choice on show, one click each** (the owner's rule). Nothing collapses, unfolds or drops down. What doesn't fit has to be joined or leave; it is never hidden behind another click.
+4. ✓ **At most four parts, and six settings in each.** Two toggles count as one. At rest a part is at most 350 CSS px high on a wide screen. On phones only *Time & sky* may scroll.
+5. ✓ **Short names.** At most 12 characters for a setting, 23 for a choice, and 13 choices.
+6. ✓ **No standing text.** No headings, help or descriptions: what a control does goes in its `title`. A line of text shows only while it says why something can't be used now, what falls now, or what a choice has just changed. Only a place, the mountain or the river, always says how it is there.
+7. **Leave out what can never be used** on this device or in this city, and list what can't be used just now.
+8. ✓ **Build it from `MenuControls.tsx`**: `Choices`, `MenuLine` and `Toggles`. They line up, count and fit fingers by themselves.
+9. A place to fly to belongs in the search as well, and a new visit to one in a tour.
 
 **HUD**
 - Top right: the current zoom value and level name (e.g. `z 15.3 · District`), and a collapsible legend of the characters on screen and what they mean. The legend lists only what is on screen and has a drawing at that zoom, and nothing before the first of the map is drawn:
