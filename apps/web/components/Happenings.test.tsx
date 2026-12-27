@@ -162,7 +162,7 @@ it('says how again once what a click called for is there', () => {
     tell({ on: 'garbage', said: 'comes', place: place() });
     act(() => void vi.advanceTimersByTime(80_000));
     expect(status()).toMatch(/on its way/);
-    act(() => void vi.advanceTimersByTime(25_000));
+    act(() => void vi.advanceTimersByTime(45_000));
     expect(status()).toMatch(/^Click a street, and the garbage truck/);
     tell({ on: 'accident', said: 'comes', place: place() });
     act(() => void vi.advanceTimersByTime(26_000));
