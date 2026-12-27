@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { lngLatToTile } from '../raster/tile-space';
 import { activityLevels } from './config';
 import { LifeLine } from './geometry';
@@ -138,6 +138,24 @@ describe('a road repair that somebody calls for', () => {
     t.step();
     expect(orders!.patches).toHaveLength(0);
   });
+});
+
+it('sends a crew to the next place where nobody would get past them at the nearest', () => {
+  const { narrows } = t.world,
+    get = narrows.get.bind(narrows),
+    tried = new Set<string>();
+  const none = vi.spyOn(narrows, 'get').mockImplementation((id) => {
+    const state = get(id);
+    if (state) tried.add(id);
+    return state && [...tried].indexOf(id) < 2 ? { ...state, may: false } : state;
+  });
+  expect(call('repair', 220, 300)).toMatchObject({ state: 'comes' });
+  expect(tried.size).toBe(3);
+  // Where there is no such place it says so, and the street is as before.
+  none.mockImplementation((id) => get(id) && { ...get(id)!, may: false });
+  expect(call('repair', 220, 460)).toMatchObject({ state: 'none' });
+  t.step();
+  expect([...narrows.all()]).toHaveLength(1);
 });
 
 describe('a train that somebody calls for', () => {

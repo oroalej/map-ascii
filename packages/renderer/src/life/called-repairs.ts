@@ -30,6 +30,12 @@ export const CALLED_REPAIRS = {
   hurries: 1.9,
   /** How long they wait for the lane to be free, s. */
   patience: 60,
+  /**
+   * Whether everybody gets past a place takes some steps to find out. One that is no good says nothing
+   * for those so near to it, m. After so long, s, there is none.
+   */
+  skips: 7,
+  seeks: 12,
   /** The new asphalt reaches so far past what was dug up, m, and is so far from the line and the curb. */
   past: 0.6,
   seam: 0.1,
@@ -56,6 +62,10 @@ export type CalledRepairsWorld = {
   closes(life: TileLife): boolean;
 };
 export type RepairAnswer = { id: string; at: LngLat } | 'none' | 'full';
+/** Where a crew could go. */
+type Place = { life: TileLife; site: RepairSite; narrow: Narrow };
+/** A place is looked for, the nearest first, and this one is tried now. */
+type Seek = { places: Generator<Place, void, void>; now?: Place | undefined; age: number };
 
 /** Whose narrows theirs are (narrows.ts). */
 const CALLED = 'called-repairs';
@@ -76,6 +86,7 @@ export function doneAfter(seconds: number): number {
 
 export class CalledRepairs {
   private crews: Called[] = [];
+  private seeks: Seek[] = [];
   private count = 0;
   private time = 0;
   /** What they have laid, as in `CrewAsphalt.patches`: another array whenever it changes. */
@@ -88,22 +99,44 @@ export class CalledRepairs {
     return this.crews.length > 0;
   }
 
-  /** Has a crew come to the street where somebody clicked, or right beside it. */
-  call(at: LngLat): RepairAnswer {
-    if (this.crews.length >= CALLED_REPAIRS.most) return 'full';
-    const found = this.placeBy(at);
-    if (!found) return 'none';
-    const { life, site, narrow } = found,
-      there = tileToLngLat(life.tile, site);
-    if (this.crews.some((one) => metres(one.at, there) < CALLED_REPAIRS.apart)) return 'full';
-    const crew = new Crew(site, life);
-    this.crews.push({ site, life, crew, narrow, at: there, works: 0, age: 0, surfaced: 0 });
-    this.fence();
-    return { id: site.id, at: there };
+  /**
+   * Has a crew come to the street where somebody clicked, or right beside it. It is to be asked again
+   * in every step until there is an answer.
+   */
+  call(at: LngLat): () => RepairAnswer | undefined {
+    const { most, apart, seeks } = CALLED_REPAIRS;
+    if (this.crews.length + this.seeks.length >= most) return () => 'full';
+    const seek: Seek = { places: this.placesBy(at), age: 0 };
+    this.seeks.push(seek);
+    const answers = (answer: RepairAnswer) => {
+      this.seeks = this.seeks.filter((one) => one !== seek);
+      this.fence();
+      return answer;
+    };
+    return () => {
+      if (!this.seeks.includes(seek) || seek.age > seeks) return answers('none');
+      const { now } = seek,
+        state = now && this.world.narrows.get(now.site.id);
+      if (now && state?.fits && state.may) {
+        const { site, life } = now,
+          there = tileToLngLat(life.tile, site);
+        this.crews.push({ ...now, crew: new Crew(site, life), at: there, works: 0, age: 0, surfaced: 0 }); // prettier-ignore
+        return answers({ id: site.id, at: there });
+      }
+      // Nobody has looked at it yet.
+      if (now && !state && [...this.world.tiles.values()].includes(now.life)) return;
+      const next = seek.places.next();
+      if (next.done) return answers('none');
+      seek.now = next.value;
+      const there = tileToLngLat(next.value.life.tile, next.value.site);
+      if (this.crews.some((one) => metres(one.at, there) < apart)) return answers('full');
+      this.fence();
+      return;
+    };
   }
 
-  /** The place nearest to a click where a lane can be closed. */
-  private placeBy([lng, lat]: LngLat) {
+  /** The places near a click where a lane may be closed, the nearest first. */
+  private *placesBy([lng, lat]: LngLat): Generator<Place, void, void> {
     const { world } = this,
       { reach, farther, every, dig } = CALLED_REPAIRS,
       length = dig + REPAIR_SITES.around;
@@ -132,8 +165,10 @@ export class CalledRepairs {
       }
     }
     if (nearest > reach) return;
+    const tried: { life: TileLife; line: number; at: number; side: number }[] = [];
     for (const { life, line, at, far } of places.sort((a, b) => a.far - b.far)) {
       if (far > nearest + farther) break;
+      if (![...world.tiles.values()].includes(life)) continue;
       const { geo, perMeter: pm } = life,
         way = straightAt(lineOf(life, line), at, length / 2, pm);
       if (!way) continue;
@@ -144,6 +179,9 @@ export class CalledRepairs {
         right = way.x * (p.y - q.y) - way.y * (p.x - q.x) >= 0 ? 1 : -1;
       for (const side of [right, -right]) {
         if (oneway && oneway !== side) continue;
+        const beside = (one: (typeof tried)[number]) =>
+          one.life === life && one.line === line && one.side === side && Math.abs(one.at - at) < CALLED_REPAIRS.skips; // prettier-ignore
+        if (tried.some(beside)) continue;
         const seed = seedOf(`called/${this.count}/${Math.round(q.x)}/${Math.round(q.y)}`),
           width = geo.widths[line]!;
         const place = { x: q.x, y: q.y, hx: way.x * side, hy: way.y * side, width, dig, seed };
@@ -163,13 +201,22 @@ export class CalledRepairs {
         };
         if (!narrowFits(life, narrow)) continue;
         this.count++;
-        return { life, site, narrow };
+        tried.push({ life, line, at, side });
+        yield { life, site, narrow };
       }
     }
-    return;
   }
 
   step(dt: number) {
+    if (this.seeks.length) {
+      for (const seek of this.seeks) seek.age += dt;
+      // Nobody asks any more.
+      const asked = this.seeks.filter(({ age }) => age < 2 * CALLED_REPAIRS.seeks);
+      if (asked.length < this.seeks.length) {
+        this.seeks = asked;
+        this.fence();
+      }
+    }
     if (!this.crews.length) return;
     const { world } = this;
     this.time += dt;
@@ -206,10 +253,10 @@ export class CalledRepairs {
   }
   /** Which lanes are closed for them. */
   private fence() {
-    this.world.narrows.set(
-      CALLED,
-      this.crews.filter(({ crew }) => crew.closes(true)).map(({ narrow }) => narrow),
-    );
+    this.world.narrows.set(CALLED, [
+      ...this.crews.filter(({ crew }) => crew.closes(true)).map(({ narrow }) => narrow),
+      ...this.seeks.flatMap(({ now }) => (now ? [now.narrow] : [])),
+    ]);
   }
   /** Their new asphalt, as far as it goes by now. */
   private lay({ site, life, surfaced }: Called) {
@@ -245,8 +292,9 @@ export class CalledRepairs {
 
   /** Nobody is there any more; `all`: nor what they have laid. */
   clear(all = false) {
-    if (this.crews.length) this.world.narrows.drop(CALLED);
+    if (this.crews.length || this.seeks.length) this.world.narrows.drop(CALLED);
     this.crews = [];
+    this.seeks = [];
     if (!all || !this.laid.length) return;
     this.laid = [];
     this.placed.clear();

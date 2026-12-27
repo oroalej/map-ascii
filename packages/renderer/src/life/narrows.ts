@@ -72,6 +72,8 @@ export type NarrowState = {
   placed: boolean;
   /** Whether it can be: it never is where `narrowFits` says no, or where a vehicle can't get past. */
   fits: boolean;
+  /** Whether it is there, or comes as soon as nobody is in its way: not while another one is too near. */
+  may: boolean;
   /** Whether the two ways take turns at all: not where nobody has to cross the center line. */
   shared: boolean;
   /** Whose turn it is: along `heading` (1), against it (-1), or neither while the last ones clear it. */
@@ -198,6 +200,8 @@ type Run = {
   /** It isn't wanted any more, or not there. */
   leaving: boolean;
   placed: boolean;
+  /** Nothing but whoever drives there is in its way. */
+  may?: boolean;
   /** Since when both ways are held for it to empty; until when not, after that took too long. */
   holding?: number;
   rest: number;
@@ -854,6 +858,7 @@ export class Narrows {
     return {
       placed: run.placed,
       fits: live.suits && shape.fits,
+      may: run.placed || !!run.may,
       shared: shape.shared,
       turn: run.turn,
       waiting: [...run.waiting],
@@ -1013,7 +1018,7 @@ export class Narrows {
   private stepOne(run: Run, site: Site, shape: Shape, world: NarrowWorld) {
     const { clock } = world;
     if (run.placed && !run.leaving) run.holding = undefined;
-    else if (!this.mayChange(run, site, shape, world)) {
+    else if (!(run.may = this.mayChange(run, site, shape, world))) {
       // It couldn't stand there anyway, so nobody waits for it.
       run.holding = undefined;
       run.waiting = run.inside = [0, 0];
