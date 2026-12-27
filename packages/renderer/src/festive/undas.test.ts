@@ -37,7 +37,7 @@ const tiles = tileOf(Z);
 
 const season = seasonOf('all-saints', {
   window: { from: { month: 10, day: 31 }, to: { month: 11, day: 2 } },
-  candles: { label: 'Candles', share: 0.75 },
+  candles: { label: 'Candles', share: 0.75, bells: [20 * 60] },
   visitors: { share: 0.35, hours: [[0, 0.05], [5, 0.1], [12, 0.45], [18, 1], [20, 1], [23, 0.15]] }, // prettier-ignore
 });
 const at = (hour: number, over: Partial<FestiveFrame> = {}) =>
@@ -169,6 +169,9 @@ it('is heard by a few sounds, soft music only by night, and nothing far above', 
   expect(of(evening).length).toBeLessThan(8);
   expect(of(evening)).toContain('undas-guitar');
   expect(of(at(12))).not.toContain('undas-guitar');
+  // The chapel tolls at its hour, not all day.
+  expect(of(evening)).toContain('undas-bell');
+  expect([12, 19, 21].flatMap((hour) => of(at(hour)))).not.toContain('undas-bell');
   expect(of(at(16))).toContain('undas-blessing');
   expect(of({ ...evening, zoom: 13 })).toEqual([]);
 });

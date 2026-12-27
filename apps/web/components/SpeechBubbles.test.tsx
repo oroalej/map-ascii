@@ -82,13 +82,14 @@ afterEach(() => {
 });
 const speech = () =>
   [...container.querySelectorAll('button')].find((b) => b.textContent?.endsWith(' Speech'))!;
+const translations = () => container.querySelector('[role=radiogroup]');
 it('keeps Speech listed but disabled, without its translation, when Life, zoom or reduced motion prevents speech', () => {
   const unavailable = () => {
     expect(speech().disabled).toBe(true);
-    expect(container.querySelector('select')).toBeNull();
+    expect(translations()).toBeNull();
   };
   expect(speech().disabled).toBe(false);
-  expect(container.querySelector('select')).not.toBeNull();
+  expect(translations()).not.toBeNull();
   act(() => useLifeStore.setState({ enabled: false }));
   unavailable();
   act(() => {
@@ -117,16 +118,14 @@ it('keeps Bikol visible, switches translations immediately, follows replies and 
   });
   expect(container.querySelector('[lang="bcl"]')?.textContent).toBe('Kumusta ka?');
   expect(container.querySelector('[lang="en"]')).toBeNull();
-  const select = container.querySelector('select')!;
-  const translate = (code: string) =>
-    act(() => {
-      select.value = code;
-      select.dispatchEvent(new Event('change', { bubbles: true }));
-    });
-  translate('en');
+  const translation = (label: string) =>
+    [...translations()!.querySelectorAll('label')]
+      .find((l) => l.textContent === label)!
+      .querySelector('input')!;
+  act(() => translation('English').click());
   expect(container.querySelector('[lang="en"]')?.textContent).toBe('How are you?');
   expect(container.querySelector('[lang="bcl"]')?.textContent).toBe('Kumusta ka?');
-  translate('fil');
+  act(() => translation('Tagalog').click());
   expect(container.querySelector('[lang="en"]')).toBeNull();
   expect(container.querySelector('[lang="fil"]')?.textContent).toBe('Kumusta ka?');
   await act(async () => {
@@ -139,11 +138,11 @@ it('keeps Bikol visible, switches translations immediately, follows replies and 
   expect(container.querySelectorAll('[data-speech-bubble]')).toHaveLength(0);
   expect(speech().getAttribute('aria-pressed')).toBe('false');
   act(() => useAtlasStore.setState({ camera: { lng: 0, lat: 0, zoom: 17 } }));
-  expect(container.querySelector('select')).toBeNull();
+  expect(translations()).toBeNull();
   expect(useSpeechStore.getState()).toMatchObject({ enabled: false, translation: 'fil' });
   act(() => useAtlasStore.setState({ camera: { lng: 0, lat: 0, zoom: 18 } }));
   expect(speech().getAttribute('aria-pressed')).toBe('false');
-  expect(container.querySelector('select')!.value).toBe('fil');
+  expect(translation('Tagalog').checked).toBe(true);
   act(() => speech().click());
   expect(container.querySelectorAll('[data-speech-bubble]')).toHaveLength(1);
   act(() => listener!([]));
@@ -155,7 +154,7 @@ it('uses renderer-selected bubbles and removes old listeners/nodes when the rend
     await Promise.resolve();
   });
   expect(container.querySelectorAll('[data-speech-bubble]')).toHaveLength(4);
-  expect(container.textContent).toContain('Simulated life');
+  expect(container.textContent).toContain('Life');
   expect(container.querySelector('[aria-hidden="true"] [data-speech-bubble]')).not.toBeNull();
   expect(container.querySelector('[aria-live]')).toBeNull();
   act(() => useAtlasInstance.setState({ atlas: null }));

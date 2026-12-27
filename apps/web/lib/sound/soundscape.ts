@@ -6,12 +6,13 @@ import type {
   Surroundings,
   WildCue,
 } from '@atlas/renderer';
-import { minutesOf, type RuntimeCityLife } from '@atlas/shared';
+import type { RuntimeCityLife } from '@atlas/shared';
 import { useEmojiStore } from '@/state/emoji';
 import { isSearchIndexFile } from '../guards';
 import { Accidents } from './accidents';
 import { Alarms } from './alarms';
 import { Bells } from './bells';
+import { Due } from './due';
 import { Blaze } from './fire';
 import type { Site } from './grounds';
 import { airOf, clearness } from './air';
@@ -83,8 +84,6 @@ const LIT: ReadonlySet<FestiveTapKind> = new Set([
   'undas-candle',
   'undas-flame',
 ]);
-/** A school bell may ring this long after its time, min. */
-const SCHOOL_BELL_MINUTES = 2;
 
 /** Every city's searchable places, read once. */
 const placesOf = new Map<string, Promise<Site[]>>();
@@ -327,6 +326,7 @@ export function startSoundscape(
   const dogs = new Dogs();
   const alarms = new Alarms();
   const singers = new Singers();
+  const due = new Due();
   const cry = ({ name, level, rate, who, delay }: Cry) =>
     player.play(name, level, delay, rate, who);
   let frogsAbout = false;
@@ -383,24 +383,6 @@ export function startSoundscape(
         say(part, { gain, near, pan: panOf(s, agent) }, hornOf(agent));
     }
     moods = showing;
-  };
-  /** The school bell time already rung, until its minutes pass. */
-  let schoolRung: string | undefined;
-  const playSchoolBell = (s: Surroundings) => {
-    const school = life?.schedules?.school;
-    const time =
-      !s.past &&
-      !s.replay &&
-      school?.weekdays.includes(s.weekday) &&
-      [school.in, school.out].find((at) => {
-        const since = s.minutes - minutesOf(at);
-        return since >= 0 && since < SCHOOL_BELL_MINUTES;
-      });
-    if (!time) schoolRung = undefined;
-    else if (time !== schoolRung && s.zoom >= 16 && (s.nearby.building_school?.share ?? 0) > 0.01) {
-      schoolRung = time;
-      player.play('schoolBell', { gain: SHOT_GAIN.schoolBell * nearness(s.zoom), pan: 0 });
-    }
   };
   const tick = () => {
     const s = atlas.getSurroundings();
@@ -486,7 +468,7 @@ export function startSoundscape(
     swarms.step(s, now / 1000).forEach(cry);
     playBursts(s, now);
     playMoods(s, now);
-    playSchoolBell(s);
+    due.step(s, local, now).forEach(cry);
     for (const { delay, rate, who, ...level } of (!s.past &&
       !s.replay &&
       bells?.step(s, now, TICK_MS)) ||

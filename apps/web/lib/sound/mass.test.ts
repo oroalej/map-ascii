@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { expect, it } from 'vitest';
-import { groundCalls, groundLoops } from './grounds';
+import { groundLoops } from './grounds';
 import { airOf } from './air';
 import { Mass, sinceService } from './mass';
 import { HALF, scene } from './scene.test-utils';
@@ -79,16 +79,9 @@ it('begins with a song for whoever comes, at any second', () => {
   expect(mass.step(1, 6, 20)).toEqual({ name: 'hymn', turn: { ending: false } });
 });
 
-it('rings the small bells at the consecration, and only then', () => {
+it('has one voice at the consecration, and nobody sings', () => {
   const local = { churches: [{ id: 'a', lng: 0.2 * HALF, lat: 0 }], schedules };
   const at = (since: number) => scene({ weekday: 0, minutes: 9 * 60 + since });
-  const rings = (since: number) =>
-    groundCalls(at(since), local, airOf(at(since))).find(({ name }) => name === 'handbells')!
-      .perMinute;
-  expect(rings(39)).toBeGreaterThan(3);
-  expect(rings(12)).toBe(0);
-  expect(rings(70)).toBe(0);
-  // One voice then, and nobody sings.
   const loops = groundLoops(at(39), local, airOf(at(39)), 1).map(([name]) => name);
   expect(loops).toContain('reading');
   expect(loops).not.toContain('hymn');

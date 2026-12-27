@@ -1548,6 +1548,7 @@ export function activityLevels(
   clock?: {
     minutes: number;
     weekday: number;
+    classes?: boolean | undefined;
     life?: Pick<CityLifeConfig, 'rhythm' | 'rhythm_days' | 'schedules' | 'parking'> | undefined;
     crop?: CropNow | undefined;
     harvest?: HarvestNow | undefined;

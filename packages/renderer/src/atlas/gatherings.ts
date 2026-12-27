@@ -110,6 +110,13 @@ const dayOf = ({ day, life }: AtlasState) => ({
   at: day.cityMinutes,
   picked: life.season === day.season?.id ? day.season?.gathering : undefined,
 });
+/** Whether schools have classes on the day that is shown; nothing until the city's calendar is here. */
+export const classesNow = (atlas: AtlasState): boolean | undefined => {
+  const { file } = atlas.gatherings;
+  if (!file) return undefined;
+  const { date, picked } = dayOf(atlas);
+  return !!picked || schoolDay(file.calendar, date);
+};
 const ceremonyNow = (atlas: AtlasState, { calendar, ceremony }: CityGatherings) => {
   const { date, at, picked } = dayOf(atlas);
   return !!ceremony && at >= ceremony.at - CEREMONY.before && at < ceremony.at + CEREMONY.after && (picked === 'flag-ceremony' || ceremonyOn(calendar, ceremony, date)); // prettier-ignore
@@ -119,14 +126,9 @@ const meetNow = (atlas: AtlasState, { calendar }: CityGatherings, { meets }: Mee
   return at >= meets.hours[0] && at < meets.hours[1] && (picked === 'sports-meet' || meetsOn(calendar, meets, date)); // prettier-ignore
 };
 /** Who trains at an oval; whoever has picked a school's day has one with classes. */
-const practiceNow = (
-  atlas: AtlasState,
-  { calendar }: CityGatherings,
-  venue: RuntimeVenue,
-): Gathering['practice'] => {
-  const { date, at, picked } = dayOf(atlas);
-  const school = !!picked || schoolDay(calendar, date);
-  return isPracticed(venue.practice, at, school) ? { venue, school } : undefined;
+const practiceNow = (atlas: AtlasState, venue: RuntimeVenue): Gathering['practice'] => {
+  const school = !!classesNow(atlas);
+  return isPracticed(venue.practice, dayOf(atlas).at, school) ? { venue, school } : undefined;
 };
 
 /** Those who climb the mountain, once any of their trail is in view: where they are is for them to say (festive/climb.ts). */
@@ -169,7 +171,7 @@ export const gatheringNow = (atlas: AtlasState): Gathering | undefined => {
       else {
         const [lng, lat] = one.track.center;
         const far = Math.hypot(2 * lng - bounds[0] - bounds[2], 2 * lat - bounds[1] - bounds[3]);
-        const trains = far < nearest && practiceNow(atlas, file, one);
+        const trains = far < nearest && practiceNow(atlas, one);
         if (trains) [practice, nearest] = [trains, far];
       }
     }

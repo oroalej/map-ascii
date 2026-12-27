@@ -26,11 +26,12 @@ const whoOf = (dice: number): ScenePerson => (dice < 0.6 ? 'villager' : dice < 0
 /** Of those who stroll there, how many go home from the rain. */
 const HOME = 0.45;
 
-/** `rushOf`: how much of its rush what they wait for is in, 0-1 (rush.ts). How many have an umbrella. */
+/** `open`: how much of it is open, 0-1. `rushOf`: how much of its rush what they wait for is in, 0-1 (rush.ts). How many have an umbrella. */
 export function crowd(
   stage: Stage,
   lanes: Lanes,
   lines: readonly Line[],
+  open: number,
   frame: FestiveFrame,
   rushOf: (of: Stand) => number,
 ): number {
@@ -39,7 +40,8 @@ export function crowd(
   const { cover, gale } = weather;
   let umbrellas = 0;
   // Where each is a character, there would be nothing but them.
-  const share = (preview ? 1 : busyAt(minutes)) * (isMark(stage) ? clamp(0.75 / stage.wide) : 1);
+  const share =
+    open * (preview ? 1 : busyAt(minutes)) * (isMark(stage) ? clamp(0.75 / stage.wide) : 1);
   lines.forEach(({ of, at, angle }, line) => {
     const counter = of.style === 'booth';
     const rush = rushOf(of);

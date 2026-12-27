@@ -17,7 +17,7 @@ const CHURCH = 'landmark/church';
 const customs: SeasonChristmas = {
   carolers: { hours: [18 * 60, 21 * 60] },
   pastoras: { hours: [16 * 60, 21 * 60] },
-  dawn: { from: { month: 12, day: 16 }, to: { month: 12, day: 24 }, mass: [240, 300], landmarks: [CHURCH] }, // prettier-ignore
+  dawn: { from: { month: 12, day: 16 }, to: { month: 12, day: 24 }, mass: [240, 300], bells: [225], landmarks: [CHURCH] }, // prettier-ignore
   feast: { eve: { month: 12, day: 24 }, hours: [22 * 60, 90] },
 };
 const season = seasonOf('christmas', { christmas: customs });
@@ -228,6 +228,16 @@ it('finds the front of a church at the street, and room before it', () => {
   expect(church!.stalls).toContainEqual([19, -5]);
 });
 
+it('rings for a dawn Mass at the pack’s times only', () => {
+  const part = christmas();
+  const rings = (minutes: number) => {
+    const frame = night({ minutes, day: 20 });
+    drawn(part, frame, wide);
+    return part.sounds!(frame).some(({ of }) => of === 'dawn-bell');
+  };
+  expect([215, 225, 235, 250].map(rings)).toEqual([false, true, false, false]);
+});
+
 it('has the faithful come with lights before dawn, and stalls with steam that a click stirs up', () => {
   const part = christmas();
   const dawn = (time: number) => night({ time, minutes: 235, day: 20 });
@@ -235,7 +245,6 @@ it('has the faithful come with lights before dawn, and stalls with steam that a 
   const calm = steam(40);
   const seen = part.seen!(dawn(40));
   expect(seen).toEqual(expect.arrayContaining(['dawn-mass', 'rice-cakes', 'crib']));
-  expect(part.sounds!(dawn(40)).map(({ of }) => of)).toContain('dawn-bell');
   const stalls: number[] = [];
   for (let east = 40; east < 80; east += 1) if (part.tap!(click(east, 37), dawn(40)) === 'rice-cakes') stalls.push(east); // prettier-ignore
   expect(stalls.length).toBeGreaterThan(3);

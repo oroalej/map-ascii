@@ -23,6 +23,7 @@ import { timelineControls } from '@/state/timeline';
 import { tourControls } from '@/state/tour';
 import { useUiStore } from '@/state/ui';
 import { useCanRain, useMountainRain, useRain } from '@/state/weather';
+import { MenuRow } from './MenuControls';
 import { goToEntry } from './SearchBox';
 import { useCityMinutes, useShownDay } from './SeasonControl';
 import styles from './MenuPanel.module.css';
@@ -30,11 +31,13 @@ import styles from './MenuPanel.module.css';
 /** The river in the city that rain on the mountain raises. */
 export type River = NonNullable<MountainConfig['rain']>['river'];
 
-const MOODS: Record<CloudMood, string> = {
-  gathering: 'Clouds are gathering on its slopes.',
-  covered: 'In the clouds.',
-  thinning: 'The clouds are thinning out.',
-  few: 'Only a few clouds around the top.',
+/** What the row says while it is closed, and the line in it. */
+type State = { short: string; note: string };
+const MOODS: Record<CloudMood, State> = {
+  gathering: { short: 'Clouds gather', note: 'Clouds are gathering on its slopes.' },
+  covered: { short: 'In the clouds', note: 'In the clouds.' },
+  thinning: { short: 'Clouds thin out', note: 'The clouds are thinning out.' },
+  few: { short: 'A few clouds', note: 'Only a few clouds around the top.' },
 };
 /** From this share on they are said to spill over its ridge. */
 const POURS = 0.4;
@@ -47,13 +50,21 @@ export const RAINS: Record<MountainRain, (river: string) => string> = {
   sinking: (river) => `The ${river} is going down again.`,
 };
 
+const RAINS_SHORT: Record<MountainRain, string> = {
+  darkening: 'Clouds get dark',
+  raining: 'Rain on the slopes',
+  rising: 'The river rises',
+  high: 'The river is high',
+  sinking: 'The river goes down',
+};
+
 /** What the clouds on the mountain do at the time that the map shows, in the month it is. */
 function useCloudNote(
   mountain: MountainConfig,
   month: number,
   timezone: string | undefined,
   wind: WindStrength,
-): string {
+): State {
   const time = useLifeStore((s) => s.time);
   const now = useCityMinutes(timezone);
   const rain = useRain();
@@ -64,13 +75,16 @@ function useCloudNote(
   const at = { month, minutes: played ?? (time === 'live' ? now : minutesOf(time)) };
   // Only a wind drives them over it.
   if (wind !== 'calm' && !rain && cloudPours(mountain, at) > POURS)
-    return 'Clouds pour over its ridge.';
+    return { short: 'Clouds pour over', note: 'Clouds pour over its ridge.' };
   const mood = cloudMood(mountain, at);
   if (mood !== 'few') return MOODS[mood];
   // Whoever finds only a few of them learns when to come back.
   const [hour] = mountain.clouds.hours.reduce((a, b) => (b[1] > a[1] ? b : a));
   if (cloudMood(mountain, { month, minutes: hour * 60 }) === 'few') return MOODS.few;
-  return `${MOODS.few} Most come at about ${hour < 10 ? '0' : ''}${Math.floor(hour)}:00.`;
+  return {
+    ...MOODS.few,
+    note: `${MOODS.few.note} Most come at about ${hour < 10 ? '0' : ''}${Math.floor(hour)}:00.`,
+  };
 }
 
 /** Whether the map is close up on that river, where there is nothing left to tell or show of it. */
@@ -226,11 +240,13 @@ export function MountainRow({
     if (small) menuControls.hide();
   };
   return (
-    <div role="group" className={styles.setting} aria-label={place.name} aria-describedby={noteId}>
-      <span className={styles.label} aria-hidden="true">
-        {place.name}
-      </span>
-      <div className={styles.options}>
+    <MenuRow label={place.name} value={river && rain ? RAINS_SHORT[rain] : clouds.short} told>
+      <div
+        role="group"
+        className={styles.options}
+        aria-label={place.name}
+        aria-describedby={noteId}
+      >
         <button
           type="button"
           className={styles.action}
@@ -262,12 +278,12 @@ export function MountainRow({
             See the rivers mix
           </WaterButton>
         )}
-        <p id={noteId} className={`${styles.note} ${styles.steady}`}>
-          {river && rain ? RAINS[rain](river.name.en!) : clouds}
+        <p id={noteId} className={styles.note}>
+          {river && rain ? RAINS[rain](river.name.en!) : clouds.note}
           {/* Touch screens don't show the button's title. */}
           {river && !rain && never ? ` ${never}` : ''}
         </p>
       </div>
-    </div>
+    </MenuRow>
   );
 }

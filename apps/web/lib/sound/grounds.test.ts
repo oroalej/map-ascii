@@ -182,7 +182,7 @@ it('hears the song of the nearest bar through its wall, where people sit outside
   expect(both).toBeCloseTo(Math.max(near.level, loop('videoke', at(0.3, []), { videoke }).level));
 });
 
-it('has no radio, videoke, mall, pots or chimes in a brownout, while the market goes on', () => {
+it('has no radio, videoke, mall or pots in a brownout, while the market goes on', () => {
   const local = {
     videoke: { hours: { from: 16, to: 21 } },
     markets: { sites: [site], hours: { from: 5, to: 21 } },
@@ -193,11 +193,7 @@ it('has no radio, videoke, mall, pots or chimes in a brownout, while the market 
   expect(levels(evening)).toEqual([true, true, true, true]);
   const out = { ...evening, dark: true };
   expect(levels(out)).toEqual([false, false, false, true]);
-  const calls = (s: Surroundings) =>
-    ['pots', 'chime', 'vendorCall'].map((name) => rate(name, s, local) > 0);
-  expect(calls(evening)).toEqual([true, true, true]);
-  expect(calls(out)).toEqual([false, false, true]);
-  const station = scene(ground({ building_station: 0.1 }));
-  expect(rate('chime', station)).toBeGreaterThan(0);
-  expect(rate('chime', { ...station, dark: true })).toBe(0);
+  const calls = (s: Surroundings) => ['pots', 'vendorCall'].map((name) => rate(name, s, local) > 0);
+  expect(calls(evening)).toEqual([true, true]);
+  expect(calls(out)).toEqual([false, true]);
 });

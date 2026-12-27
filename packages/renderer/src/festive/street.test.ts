@@ -184,6 +184,8 @@ describe('a way', () => {
 
 describe('an open-air Mass', () => {
   const frame = (progress: number, night = 1) => frameOf({ time: 20, night, event: event(mass, progress) }); // prettier-ignore
+  const heard = (progress: number) => street().sounds!(frame(progress)).map(({ of }) => of);
+  expect([0.3, 0.485, 0.495, 0.505, 0.525, 0.56].map((at) => heard(at).includes('street-altar'))).toEqual([false, true, false, true, true, false]); // prettier-ignore
 
   it('has an altar outside only where the pack does', () => {
     const part = street();

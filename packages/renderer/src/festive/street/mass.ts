@@ -15,8 +15,13 @@ import { block, from, placed, type Dressed, type Place } from './block';
 import { canvas } from './canvas';
 import { image } from './image';
 
-/** When what happens, as shares of it: peace is given, they walk up, and they wave farewell. */
-export const MASS = { peace: [0.56, 0.6], lines: [0.62, 0.72], farewell: [0.73, 0.775] } as const;
+/** When what happens, as shares of it: the altar bells of the consecration, peace is given, they walk up, and they wave farewell. */
+export const MASS = {
+  bells: [0.48, 0.5, 0.52],
+  peace: [0.56, 0.6],
+  lines: [0.62, 0.72],
+  farewell: [0.73, 0.775],
+} as const;
 export const during = (progress: number, [from, to]: readonly [number, number]) =>
   progress >= from && progress < to;
 

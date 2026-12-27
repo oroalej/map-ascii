@@ -10,8 +10,9 @@
     )
   );
   margin-top: 8px;
-  padding: 2px 10px 10px;
   overflow-y: auto;
+  /* Clear of the tabs, which stay at its top. */
+  scroll-padding: 30px 0 8px;
   overscroll-behavior: contain;
   scrollbar-width: thin;
   background: rgb(4 5 10 / 92%);
@@ -19,37 +20,100 @@
   pointer-events: auto;
 }
 
-.section {
+.tabs {
+  /* In reach however far a part is scrolled. */
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  display: flex;
+  background: rgb(4 5 10);
+  border-bottom: 1px solid #2a2c36;
+}
+
+.tab {
+  flex: 1 1 auto;
+  min-height: 28px;
+  padding: 0 6px;
+  background: transparent;
+  border: 0;
+  color: var(--fg-dim);
+  font: inherit;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.tab + .tab {
+  border-left: 1px solid #2a2c36;
+}
+
+.tab:hover {
+  color: var(--fg);
+}
+
+.tab[aria-selected='true'] {
+  background: var(--fg);
+  color: var(--bg);
+}
+
+.part {
   display: flex;
   flex-direction: column;
-  gap: 6px;
-  margin-top: 10px;
+  gap: 2px;
+  padding: 6px 10px 8px;
 }
 
-.section + .section {
-  padding-top: 8px;
-  border-top: 1px solid #2a2c36;
-}
-
-.section h3 {
-  margin: 0;
-  color: var(--fg-dim);
-  font-size: 11px;
-  font-weight: normal;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-}
-
-.setting {
+/* A name, and beside it what it does. The names fit the longest one, "Mount Isarog". */
+.line,
+.row {
   display: grid;
-  grid-template-columns: 8ch minmax(0, 1fr);
-  align-items: baseline;
+  grid-template-columns: 14ch minmax(0, 1fr);
+  align-items: center;
+  min-height: 26px;
 }
 
 .label {
   color: var(--fg-dim);
-  /* The name of a mountain may be longer than the column. */
   overflow-wrap: anywhere;
+}
+
+.row {
+  grid-template-columns: 14ch minmax(0, 1fr) auto;
+  width: 100%;
+  padding: 0;
+  background: transparent;
+  border: 0;
+  color: var(--fg);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.value {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* What the visitor has set, among what the map does by itself. */
+.changed {
+  color: #ffd35c;
+}
+
+.arrow {
+  color: var(--fg-dim);
+}
+
+.row:hover .label,
+.row:hover .arrow,
+.row[aria-expanded='true'] .label {
+  color: var(--fg);
+}
+
+.inside {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 2px 0 8px;
 }
 
 /* The boxes share their edges. */
@@ -77,8 +141,7 @@
 }
 
 .choice,
-.action,
-.select {
+.action {
   display: flex;
   align-items: center;
   min-height: 24px;
@@ -107,10 +170,16 @@
 
 .option input:focus-visible + .choice,
 .action:focus-visible,
-.toggle:focus-visible,
-.select:focus-visible {
+.toggle:focus-visible {
   outline: 1px solid #ffd35c;
   outline-offset: 2px;
+}
+
+/* Inside, where the edge of the panel would cut it off. */
+.tab:focus-visible,
+.row:focus-visible {
+  outline: 1px solid #ffd35c;
+  outline-offset: -2px;
 }
 
 .option input:disabled {
@@ -129,8 +198,7 @@
   cursor: pointer;
 }
 
-.action:enabled:not([aria-disabled='true']):hover,
-.select:hover {
+.action:enabled:not([aria-disabled='true']):hover {
   border-color: var(--fg-dim);
 }
 
@@ -144,19 +212,10 @@
   cursor: not-allowed;
 }
 
-.select {
-  align-self: flex-start;
-  cursor: pointer;
-}
-
 .toggles {
   display: grid;
   grid-template-columns: 1fr 1fr;
   align-items: center;
-}
-
-.toggles .action {
-  justify-self: start;
 }
 
 .toggle {
@@ -204,11 +263,6 @@
   margin-top: 4px;
 }
 
-/* Two lines, however short the note is: nothing below it moves while it tells how the rain goes on. */
-.steady {
-  min-height: 3em;
-}
-
 .visuallyHidden {
   position: absolute;
   width: 1px;
@@ -249,7 +303,8 @@
 
 /* The chosen one, where the system's colors replace the inverse video. */
 @media (forced-colors: active) {
-  .option input:checked + .choice {
+  .option input:checked + .choice,
+  .tab[aria-selected='true'] {
     forced-color-adjust: none;
     background: Highlight;
     border-color: Highlight;
@@ -275,23 +330,30 @@
       ),
       50dvh
     );
-  }
-
-  .setting {
-    grid-template-columns: minmax(0, 1fr);
-    row-gap: 4px;
+    scroll-padding-top: 46px;
   }
 
   .choice,
   .action,
-  .select,
-  .toggle {
+  .toggle,
+  .tab,
+  .row {
     min-height: 44px;
   }
 
   .choice {
     min-width: 44px;
     justify-content: center;
+  }
+
+  .line {
+    min-height: 44px;
+    align-items: center;
+  }
+
+  /* All four fit the smallest phone. */
+  .tab {
+    padding: 0 4px;
   }
 
   /* Seven of them share the width of the smallest phone. */
