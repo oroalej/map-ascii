@@ -2077,7 +2077,6 @@ const MountainSchema = z.strictObject({
   rain: z
     .strictObject({
       river: z.strictObject({ name: LocalizedText, view: MapView }),
-      meets: z.strictObject({ name: LocalizedText, view: MapView }).optional(),
       source: z.string().min(1),
       notes: z.string().optional(),
     })
@@ -2557,7 +2556,6 @@ export const Climate = z
                 none: z.number().positive(),
               })
               .refine(({ full, none }) => none > full, 'the tide ends before it is weaker'),
-            river: z.strictObject({ name: LocalizedText, view: MapView }),
             source: z.string().min(1),
             notes: z.string().min(1).optional(),
           })

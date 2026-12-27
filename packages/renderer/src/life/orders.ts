@@ -4,11 +4,11 @@
  * the simulation has answered it (`VisitorActs.orders`); what comes of it is up to those who do it.
  */
 import { CalledRepairs } from './called-repairs';
-import { Crashes } from './crashes';
+import { Crashes, type CallAnswer } from './crashes';
 import { GarbageRound } from './garbage-round';
 import type { LngLatBounds } from './procession';
 import type { LifeEnv, VisibleAgent } from './simulate';
-import { callTrain, type CalledTrain } from './world/arrivals';
+import { callTrain } from './world/arrivals';
 import type { LifeWorld } from './world/life-world';
 import { crashWorld } from './world/works';
 
@@ -23,8 +23,8 @@ export type Order = {
   at: LngLat;
 };
 /**
- * What comes of it: it `comes`, to `at`, the nearest place where it can, or later on (`slow`); there is `none` such place; or
- * as many are there already as there may be (`full`).
+ * What comes of it: it `comes`, to `at`, the nearest place where it can, or later on (`slow`); there
+ * is `none` such place; or as many are there already as there may be (`full`).
  */
 export type OrderReceipt = { id: number; state: 'comes' | 'slow' | 'none' | 'full'; at?: LngLat };
 
@@ -32,7 +32,8 @@ export type OrderReceipt = { id: number; state: 'comes' | 'slow' | 'none' | 'ful
 const MOST_TRUCKS = 2;
 
 type Comes = { at: LngLat; slow?: true };
-type Waiting = { train: CalledTrain } | { truck: GarbageRound };
+/** It says what comes of it once there is something to say. */
+type Waiting = () => Comes | 'none' | 'full' | undefined;
 
 export class Orders {
   private readonly answers = new Map<number, OrderReceipt>();
@@ -55,20 +56,20 @@ export class Orders {
     if (!orders?.length) {
       if (this.receipts.length) this.receipts = [];
       this.answers.clear();
+      this.waiting.clear();
       return;
     }
     for (const order of orders)
       if (!this.answers.has(order.id) && !this.waiting.has(order.id)) {
         const answer = env.today === undefined ? 'none' : this.begin(order);
-        if (typeof answer === 'object' && !('at' in answer)) this.waiting.set(order.id, answer);
+        if (typeof answer === 'function') this.waiting.set(order.id, answer);
         else this.answers.set(order.id, receiptOf(order.id, answer));
       }
     for (const [id, one] of this.waiting) {
-      const answer = 'train' in one ? one.train.answer : one.truck.answer;
+      const answer = one();
       if (!answer) continue;
       this.waiting.delete(id);
-      const at = 'train' in one ? one.train.at : typeof answer === 'object' ? answer.at : undefined;
-      this.answers.set(id, receiptOf(id, answer === 'none' || !at ? 'none' : { at }));
+      this.answers.set(id, receiptOf(id, answer));
     }
     for (const id of this.answers.keys())
       if (!orders.some((order) => order.id === id)) this.answers.delete(id);
@@ -76,17 +77,28 @@ export class Orders {
   }
   private begin({ id, kind, at }: Order): Comes | 'none' | 'full' | Waiting {
     const { world } = this;
-    if (kind === 'accident')
-      return (world.crash ??= new Crashes(undefined, crashWorld(world))).call(at);
+    if (kind === 'accident') {
+      const looks = (world.crash ??= new Crashes(undefined, crashWorld(world))).call(at);
+      return () => {
+        const { done, value } = looks.next();
+        return done ? (value as CallAnswer) : undefined;
+      };
+    }
     if (kind === 'repair') return (this.repairs ??= new CalledRepairs(world)).call(at);
     if (kind === 'train') {
-      const train = callTrain(world, at);
-      return train ? { train } : 'none';
+      const called = callTrain(world, at);
+      if (!called) return 'none';
+      const { train, at: there } = called;
+      return () => {
+        const { answer } = train;
+        if (!answer || answer === 'none') return answer;
+        return { at: there, ...(answer === 'slow' && { slow: true as const }) };
+      };
     }
     if (this.trucks.length >= MOST_TRUCKS) return 'full';
     const truck = new GarbageRound(undefined, world, { id: `called/${id}`, at });
     this.trucks.push(truck);
-    return { truck };
+    return () => truck.answer;
   }
 
   step(dt: number, env: Pick<LifeEnv, 'today' | 'minutes'>) {
@@ -105,6 +117,7 @@ export class Orders {
     this.repairs?.clear(all);
     for (const truck of this.trucks) truck.clear();
     this.trucks = [];
+    this.world.calledTrains = [];
     this.waiting.clear();
   }
 }

@@ -564,12 +564,8 @@ export class Crash {
     const shown = new Map<object, VisibleAgent>(),
       { scene } = this;
     if (!scene || bandVisibility(LIFE_ZOOM.vehicle, zoom) < 1) return shown;
-    const [west, south, east, north] = bounds ?? [-180, -90, 180, 90],
-      margin = 12 / METERS_PER_DEGREE;
     for (const { owner, agent } of scene.agents(clock, zoom >= LIFE_ZOOM.person.min)) {
-      const { lng, lat } = agent;
-      if (lng < west - margin || lng > east + margin) continue;
-      if (lat < south - margin || lat > north + margin) continue;
+      if (!near(agent, bounds)) continue;
       const one = agent.kind === 'vehicle' ? present(owner as Mover, agent) : agent;
       if (agent.kind === 'vehicle') scene.seen(owner as Mover, one.inspectionId ?? one.drawSeed);
       shown.set(owner, one);
@@ -605,6 +601,12 @@ export class Crash {
   }
 }
 
+/** Whether one of them may be in the picture. */
+export function near({ lng, lat }: VisibleAgent, bounds: LngLatBounds | undefined): boolean {
+  const [west, south, east, north] = bounds ?? [-180, -90, 180, 90],
+    margin = 12 / METERS_PER_DEGREE;
+  return lng >= west - margin && lng <= east + margin && lat >= south - margin && lat <= north + margin; // prettier-ignore
+}
 /** What people say about it, by what has just happened. */
 export type Lines = ReadonlyMap<DialogueWork, readonly DialogueChoice[]>;
 /** Gives those who can be seen the bubbles they have, the latest first. */

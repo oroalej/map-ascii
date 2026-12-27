@@ -346,8 +346,6 @@ export type TideConfig = {
    * on less, and not at all past `none` m.
    */
   reach: { at: [lng: number, lat: number]; full: number; none: number };
-  /** The river that it turns in the city, and where that is watched. */
-  river: { name: Record<string, string>; view: { lat: number; lng: number; zoom: number } };
   source: string;
   /** What of it is illustrative, for whoever reads the pack. */
   notes?: string;

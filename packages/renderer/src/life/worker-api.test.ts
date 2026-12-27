@@ -166,6 +166,36 @@ it('transports pointer rest, gust and tap activity independently without inventi
     input.step.acts,
   ]);
 });
+it('answers what visitors call for alike in the worker, until they stop asking', () => {
+  const s = makeScenario('sparse', 1, true),
+    api = createLifeWorkerApi(() => 0);
+  api.init({ processions: [] });
+  api.sync(structuredClone(s.tiles));
+  const input: FrameInput = {
+    gust: {
+      camera: { lng: s.center[0], lat: s.center[1], zoom: 18 },
+      size: { width: 800, height: 600 },
+      cssCell: { w: 5, h: 9 },
+      time: 0,
+      wind: { dir: [1, 0], strength: 0 },
+    },
+    step: {
+      dt: 0.1,
+      zoom: 18,
+      bounds: s.bounds,
+      wind: undefined,
+      weather: { rain: 0, minutes: 600, today: 20_000 },
+      cellMeters: 0.9,
+      acts: { orders: [{ id: 4, kind: 'train', at: [0, 0] }] },
+    },
+    visible: [18, s.levels, s.center],
+  };
+  const ask = () => deliver(api.frame(structuredClone(input))).orders;
+  expect(ask()).toEqual([{ id: 4, state: 'none' }]);
+  expect(ask()).toEqual([{ id: 4, state: 'none' }]);
+  delete input.step.acts;
+  expect(ask() ?? []).toEqual([]);
+});
 it('transports independent active folklore identically without detaching observer storage', () => {
   const t = folkloreTile(),
     entry = { key: t.key, tile: t.tile, life: t.geo },

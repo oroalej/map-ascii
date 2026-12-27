@@ -7,7 +7,6 @@ const CITY = [123.18, 13.62] as const;
 const TIDE: TideConfig = {
   lag: 7,
   reach: { at: [...CITY], full: 4000, none: 7500 },
-  river: { name: { en: 'River' }, view: { lat: 13.62, lng: 123.18, zoom: 19 } },
   source: 'Synthetic',
 };
 const HOUR = 3_600_000;

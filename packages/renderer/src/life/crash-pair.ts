@@ -130,6 +130,8 @@ export class CrashPair {
     return this.gates.map(({ out }) => out.car);
   }
   private kept = 0;
+  /** Who came out second, and drives on as fast as it has to. */
+  private second?: Mover | undefined;
   private gates: { name: 'lead' | 'rear'; out: Emerging }[] = [];
   /** Where they come out of, for another go. */
   private readonly garages: CrashPlace['gates'];
@@ -164,7 +166,10 @@ export class CrashPair {
         return false;
       }
       if (name === 'lead') this.lead = this.send('lead', this.tries, { life, mover });
-      else hold.paces.set(mover, PAIR.pace);
+      else {
+        this.second = mover;
+        hold.paces.set(mover, PAIR.pace);
+      }
       return false;
     });
   }
@@ -209,8 +214,9 @@ export class CrashPair {
   }
   /** Whoever was to come second and didn't drives on. */
   parts(rear: Mover) {
-    const { rear: run } = this;
+    const { rear: run, second } = this;
     if (run && run.mover !== rear) this.world.service.cancel(run.id);
+    if (second && second !== rear) this.hold.paces.delete(second);
   }
   /** Whoever was about to run into it doesn't any more. */
   private letsGo() {
@@ -220,7 +226,9 @@ export class CrashPair {
   clear() {
     for (const run of [this.lead, this.rear]) if (run) this.world.service.cancel(run.id);
     if (this.lead?.mover) this.hold.paces.delete(this.lead.mover);
+    if (this.second) this.hold.paces.delete(this.second);
     this.letsGo();
+    delete this.second;
     delete this.lead;
     delete this.rear;
     this.gates = [];

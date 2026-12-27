@@ -755,9 +755,9 @@ export const TRAIN = {
   approach: [20, 40] as const,
   /**
    * One that somebody asks for with a click so near a track, m, sets off nearer, s; and they are told
-   * that none comes after so long, s.
+   * that none comes after so long, s. One that is to run so near to that place, m, is the one.
    */
-  called: { reach: 45, approach: [2, 9], picky: 1.5, patience: 6 } as const,
+  called: { reach: 45, approach: [2, 9], picky: 1.5, patience: 6, by: 12 } as const,
   coaches: [2, 4] as const,
   coupling: 1,
   /** How far from either end of a car it stands on the track, as a share of its length. */

@@ -136,7 +136,10 @@ export class CalledScene extends CrashPlay {
   clear() {
     this.tasks.clear();
     this.gathering?.leave();
-    for (const { mover } of this.cars) this.hold.paces.delete(mover);
+    const { truck } = this;
+    for (const m of [...this.cars.map(({ mover }) => mover), truck?.mover])
+      if (m) this.hold.paces.delete(m);
+    if (this.own) this.world.forget(this.lead.mover);
     for (const how of this.officers) this.world.outings.recall(how);
     for (const { id } of this.runs) this.world.service.cancel(id);
   }
@@ -437,6 +440,7 @@ export class CalledScene extends CrashPlay {
     if (!car) return;
     const seed = m.routing?.seed ?? 0;
     car.dress(agent);
+    this.seen(m, agent.inspectionId ?? agent.drawSeed);
     if (car.hazards) agent.lamps = hazard(clock, seed);
     if (car.off) agent.dim = true;
     if (car.craft === 'towtruck') agent.beacon = beaconOf('towtruck', seed, clock);

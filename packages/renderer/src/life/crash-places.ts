@@ -30,6 +30,8 @@ export const PLACES = {
   truck: 14,
   /** Not so near a corner, m: nobody can be told to stop there (service-roads.ts). */
   corner: 14,
+  /** So many places are looked at in a step. */
+  looks: 6,
 } as const;
 
 /** One way along a street, from where on it something happens. */
@@ -101,8 +103,11 @@ export function gatesFor(
   return second && { lead: first, rear: second };
 }
 
-/** The best place for one round a click; none where no street is near. */
-export function crashPlace(world: PlacesWorld, [lng, lat]: LngLat): CrashPlace | undefined {
+/** The best place for one round a click, a few places in every step; none where no street is near. */
+export function* seekPlace(
+  world: PlacesWorld,
+  [lng, lat]: LngLat,
+): Generator<void, CrashPlace | undefined> {
   const { reach, apart, farther, room, roomless, gateless } = PLACES,
     [behind, ahead] = room;
   const found: { life: TileLife; line: number; along: number; length: number; far: number }[] = [];
@@ -129,9 +134,13 @@ export function crashPlace(world: PlacesWorld, [lng, lat]: LngLat): CrashPlace |
   }
   if (nearest > reach) return;
   let best: CrashPlace | undefined,
-    least = Infinity;
+    least = Infinity,
+    looked = 0;
   for (const { life, line, along, length, far } of found.sort((a, b) => a.far - b.far)) {
     if (far > nearest + farther || far >= least) break;
+    if (++looked % PLACES.looks === 0) yield;
+    // The map may have moved on meanwhile.
+    if (![...world.tiles.values()].includes(life)) continue;
     const oneway = life.geo.oneway?.[line];
     for (const dir of [1, -1] as const) {
       if (oneway && oneway !== dir) continue;
@@ -150,7 +159,8 @@ export function crashPlace(world: PlacesWorld, [lng, lat]: LngLat): CrashPlace |
       best = { ...wayAt(place), gates };
     }
   }
-  if (!best || best.gates) return best;
+  if (!best || ![...world.tiles.values()].includes(best.place.life)) return;
+  if (best.gates) return best;
   // Two who come along by themselves may come from either side.
   const { life, line, dir, at } = best.place,
     length = life.lineLength(line) / life.perMeter,

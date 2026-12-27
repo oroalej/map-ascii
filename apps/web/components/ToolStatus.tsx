@@ -36,6 +36,7 @@ const TEXTS: Record<Tool, { how: string } & Partial<Record<ToolSaid, string>>> =
   train: {
     how: 'the railway, and a train comes by.',
     comes: 'A train is coming.',
+    slow: 'Another train is on that track. Yours comes once it has left.',
     none: 'No railway there. Try closer to the tracks.',
   },
   garbage: {

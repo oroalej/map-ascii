@@ -224,7 +224,7 @@ function TimeTab({ climate, seasons, timezone, streetWorks }: MenuPanelProps) {
   );
 }
 
-/** Where to go, and what to have happen there. */
+/** How the map is drawn. */
 function MapTab() {
   return (
     <>

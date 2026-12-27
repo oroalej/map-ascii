@@ -201,12 +201,15 @@ function arrivalRoutes(world: LifeWorld) {
   return world.railTopology.routes;
 }
 
-/** A train that is asked for: the tracks it may come by, for how long by now, s, and what came of it. */
+/**
+ * A train that is asked for: the tracks it may come by, the place it is to come by, for how long it has
+ * been looked for, s, and what comes of it: `slow` while another one is in its way.
+ */
 export type CalledTrain = {
   readonly ids: ReadonlySet<number>;
   readonly at: readonly [number, number];
   waits: number;
-  answer?: 'comes' | 'none';
+  answer?: 'comes' | 'slow' | 'none';
 };
 /**
  * Has a train come by the track nearest to a place soon, at any hour; or lets the one be it that is
@@ -233,7 +236,11 @@ export function callTrain(world: LifeWorld, [lng, lat]: readonly [number, number
       }
     }
   if (!best) return;
-  return (world.calledTrain = { ids: best.ids, at: best.at, waits: 0 } as CalledTrain);
+  const { ids, at } = best;
+  // Whoever clicks twice means the same one.
+  let train = world.calledTrains.find((one) => [...ids].some((id) => one.ids.has(id)));
+  if (!train) world.calledTrains.push((train = { ids, at, waits: 0 }));
+  return { train, at };
 }
 
 export function stepArrivals(world: LifeWorld, dt: number) {
@@ -265,17 +272,22 @@ export function stepArrivals(world: LifeWorld, dt: number) {
       const left = between(rng, view ? TRAIN.first : TRAIN.arrivals);
       world.arrivals.set(key, (clock = same ? { ...same } : { rng, left, occupied: false }));
     }
-    const wanted = world.calledTrain,
-      called = wanted && !wanted.answer && [...ids].some((id) => wanted.ids.has(id)) ? wanted : undefined; // prettier-ignore
-    let occupied = false;
-    for (const { life, line } of route)
-      for (const m of [...life.movers]) {
-        if (!m.train || m.line !== line || !world.owns(life, m)) continue;
-        // One that is out of sight and stays there makes way for the one that somebody asked for.
-        if (called && view && passesBy(world, lives, life, m, view)) called.answer = 'comes';
-        if (called && !called.answer) life.release(m);
-        else occupied = true;
-      }
+    const called = world.calledTrains.find((one) => [...ids].some((id) => one.ids.has(id)));
+    const running =
+      ({ life, line }: (typeof route)[number]) =>
+      (m: Mover) =>
+        !!m.train && m.line === line && world.owns(life, m);
+    if (called) {
+      for (const one of route)
+        for (const m of one.life.movers.filter(running(one))) {
+          // The one that is about to come by is the one. One that is out of sight and stays there makes
+          // way for it, and whoever is in view goes first.
+          if (passesBy(world, lives, one.life, m, called.at)) meets(world, called, 'comes');
+          else if (view && inSightSoon(world, lives, one.life, m, view)) called.answer = 'slow';
+          else one.life.release(m);
+        }
+    }
+    const occupied = route.some((one) => one.life.movers.some(running(one)));
     if (occupied) {
       clock.occupied = true;
       continue;
@@ -317,14 +329,33 @@ export function stepArrivals(world: LifeWorld, dt: number) {
       : arrives();
     clock.left = arrived ? between(clock.rng, TRAIN.arrivals) : 10;
     clock.occupied = arrived;
-    if (called && (called.waits += dt) > TRAIN.called.patience) called.answer = 'none';
-    if (called && arrived) called.answer = 'comes';
+    if (called && arrived) meets(world, called, 'comes');
+    else if (called && (called.waits += dt) > TRAIN.called.patience) meets(world, called, 'none');
   }
   for (const key of world.arrivals.keys()) if (!keep.has(key)) world.arrivals.delete(key);
 }
 
-/** Whether a train can be seen, or is going to be. */
+/** What comes of one that was called for is settled. */
+function meets(world: LifeWorld, called: CalledTrain, answer: 'comes' | 'none') {
+  // Whoever was told that it takes a while has had an answer.
+  called.answer = answer;
+  world.calledTrains = world.calledTrains.filter((one) => one !== called);
+}
+/** Whether a train is on a place by the track, or comes by there before long. */
 function passesBy(
+  world: LifeWorld,
+  lives: readonly TileLife[],
+  life: TileLife,
+  m: Mover,
+  [lng, lat]: readonly [number, number],
+): boolean {
+  // The place is a view of its own, so small that whatever runs through it runs over it.
+  const by = TRAIN.called.by / 111_320;
+  const bounds: LifeViewContext['bounds'] = [lng - by, lat - by, lng + by, lat + by];
+  return inSightSoon(world, lives, life, m, { bounds, spawnMarginM: 0 });
+}
+/** Whether a train can be seen, or is going to be. */
+function inSightSoon(
   world: LifeWorld,
   lives: readonly TileLife[],
   life: TileLife,

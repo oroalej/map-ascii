@@ -859,8 +859,8 @@ export class LifeWorld {
   preparedRegistered?: WeakSet<TileLife>;
   readonly idleSample: Body[] = [];
   arrivals = new Map<string, { rng: () => number; left: number; occupied: boolean }>();
-  /** The one that somebody asked for with a click (arrivals.ts `callTrain`). */
-  calledTrain?: CalledTrain | undefined;
+  /** Those that somebody asked for with a click, until they come (arrivals.ts `callTrain`). */
+  calledTrains: CalledTrain[] = [];
   readonly tiles = new Map<string, TileLife>();
   readonly retired = new Map<string, { life: TileLife; at: number }>();
   readonly history = new WeakMap<TileLife, LifeHistory>();

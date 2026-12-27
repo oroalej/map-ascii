@@ -396,7 +396,6 @@ City {                           // cities/<slug>/city.json
       // needs `rivers` below, which has the tiles' banks laid.
       rain?: {
         river: { name: LocalizedText; view: { lat: number; lng: number; zoom: number } }; // where to watch it
-        meets?: { name: LocalizedText; view: { lat: number; lng: number; zoom: number } }; // the clearer river it runs into, and where
         source: string; notes?: string;
       };
       // Its waterfalls (SPEC.md §4 "Waterfalls"), each beside a drawing of its own rocks and pool.
@@ -423,14 +422,12 @@ City {                           // cities/<slug>/city.json
     grass?: { dry: Monthly; source: string };
     overgrowth?: { months: Monthly; source: string };  // how far empty lots, moss and vines have grown, 0–1
     // Its `tide`, for a city that the sea reaches by river: hours from the moon's highest or lowest
-    // to high water; how many meters from `at` it gets in full, and where it ends; and the river that
-    // the menu names and flies to.
+    // to high water; and how many meters from `at` it gets in full, and where it ends.
     rivers?: {
       level: Monthly;
       tide?: {
         lag: number;
         reach: { at: LngLat; full: number; none: number };
-        river: { name: LocalizedText; view: MapView };
         source: string;
         notes?: string;
       };

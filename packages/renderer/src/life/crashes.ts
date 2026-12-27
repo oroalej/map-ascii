@@ -4,10 +4,10 @@
  */
 import { bandVisibility, type RuntimeAccidents } from '@atlas/shared';
 import { LIFE_ZOOM } from './config';
-import { ACCIDENT, Crash, sayAll, type CrashWorld, type Lines } from './crash';
+import { ACCIDENT, Crash, near, sayAll, type CrashWorld, type Lines } from './crash';
 import { CalledScene, type CalledWorld } from './crash-called';
 import { CrashPair, type Hold, type PairWorld } from './crash-pair';
-import { crashPlace, type PlacesWorld } from './crash-places';
+import { seekPlace, type PlacesWorld } from './crash-places';
 import type { LngLatBounds } from './procession';
 import { hashString } from './random';
 import type { LifeEnv, Mover, VisibleAgent } from './simulate';
@@ -18,9 +18,12 @@ export const CALLS = {
   most: 3,
   /** One such accident is so far from the next, m. */
   apart: 45,
-  /** It is over once it has been so far out of the view, m, for so long, s. */
-  far: 160,
-  lost: 15,
+  /**
+   * It is over once it has been so far out of the view, m, for so long, s: before those who came to
+   * help would be gone from there (service-vehicles.ts `SERVICE.gone`).
+   */
+  far: 95,
+  lost: 12,
 } as const;
 type LngLat = readonly [number, number];
 /** One that was called: two on their way, or what happened then. */
@@ -32,8 +35,10 @@ type Called = {
   away: number;
 };
 export type CrashesWorld = CrashWorld & Omit<CalledWorld, 'gather'> & PairWorld & PlacesWorld;
-/** What a visitor is told: it comes, there is no street, or there are too many already. */
-/** `slow`: whoever has it has to come by first. */
+/**
+ * What a visitor is told: it comes (`slow`: whoever has it has to come by first), there is no street,
+ * or there are too many already.
+ */
 export type CallAnswer = { id: string; at: LngLat; slow?: true } | 'none' | 'full';
 
 export class Crashes {
@@ -83,9 +88,10 @@ export class Crashes {
     );
   }
 
-  /** Has one come about where somebody clicked on a street, or right beside it. */
-  call(at: LngLat): CallAnswer {
-    const place = crashPlace(this.world, at);
+  /** Has one come about where somebody clicked on a street, or right beside it: it takes some steps to find where. */
+  *call(at: LngLat): Generator<void, CallAnswer> {
+    if (this.called.length >= CALLS.most) return 'full';
+    const place = yield* seekPlace(this.world, at);
     if (!place) return 'none';
     const there = place.stop.at;
     if (this.called.length >= CALLS.most) return 'full';
@@ -115,7 +121,6 @@ export class Crashes {
         cars = [...scene.cars],
         on = scene.step(dt);
       for (const car of cars) if (!scene.cars.includes(car)) this.marked.set(car.mover, car);
-      if (!on) one.scene = undefined;
       return on;
     }
     const what = one.pair!.step(dt);
@@ -159,16 +164,19 @@ export class Crashes {
   ): ReadonlyMap<object, VisibleAgent> {
     const shown = new Map(this.own.show(admitted, zoom, bounds, clock, present));
     if (bandVisibility(LIFE_ZOOM.vehicle, zoom) < 1) return shown;
+    const seen = (owner: object, agent: VisibleAgent) => {
+      if (!near(agent, bounds)) return;
+      const one = agent.kind === 'vehicle' ? present(owner as Mover, agent) : agent;
+      shown.set(owner, one);
+      admitted.push(one);
+      return one;
+    };
     for (const { scene, pair } of this.called) {
       for (const { owner, agent } of scene?.agents(zoom >= LIFE_ZOOM.person.min, clock) ?? []) {
-        shown.set(owner, agent);
-        admitted.push(agent);
+        const one = seen(owner, agent);
+        if (one?.kind === 'vehicle') scene!.seen(owner as Mover, one.inspectionId ?? one.drawSeed);
       }
-      for (const car of pair?.cars ?? []) {
-        const agent = present(car.mover, car.agent(pair!.street, clock));
-        shown.set(car.mover, agent);
-        admitted.push(agent);
-      }
+      for (const car of pair?.cars ?? []) seen(car.mover, car.agent(pair!.street, clock));
     }
     return shown;
   }
