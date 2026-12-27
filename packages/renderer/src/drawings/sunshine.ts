@@ -35,6 +35,8 @@ export const drawSunshine: Drawing = (gl, programs, targets, frame) => {
       u_shade: targets.shadeTex,
       u_afar,
       u_sunny,
+      u_meterOrigin: frame.lighting.u_meterOrigin,
+      u_meterStep: frame.lighting.u_meterStep,
     },
     programs.fullUniforms,
   );
