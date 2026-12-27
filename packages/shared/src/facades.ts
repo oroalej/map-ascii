@@ -63,6 +63,8 @@ export type FacadeLook = {
   style?: FacadeStyle | undefined;
   ground?: FacadeGround | undefined;
   storeys?: number | undefined;
+  /** How high it is in meters, where the tiles have it too low for its floors. */
+  height?: number | undefined;
   /** Which ways its fronts face, in degrees from north: its other walls are bare. Without any, all are fronts. */
   faces?: readonly number[] | undefined;
   /** What is written high up on it, in capitals. */

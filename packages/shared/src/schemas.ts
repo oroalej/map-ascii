@@ -2203,6 +2203,7 @@ export const Facade = z
     style: z.enum(FACADE_STYLES).optional(),
     ground: z.enum(FACADE_GROUNDS).optional(),
     storeys: z.int().min(1).max(60).optional(),
+    height: z.number().min(2).max(255).optional(),
     faces: z.array(z.number().min(0).lt(360)).min(1).max(FACADE_FACES).optional(),
     sign: wallSign.optional(),
     shops: z

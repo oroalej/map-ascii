@@ -1493,6 +1493,7 @@
       "material": "brick",
       "style": "ribbon",
       "storeys": 3,
+      "height": 8.5,
       "faces": [102, 12],
       "shops": [
         {
@@ -2057,6 +2058,7 @@
       "glass": "#8a8f92",
       "style": "balcony",
       "storeys": 8,
+      "height": 25,
       "faces": [126, 182],
       "sign": "JOLLIBEE",
       "shops": [
@@ -2132,6 +2134,7 @@
       "glass": "#5a5650",
       "style": "ribbon",
       "storeys": 4,
+      "height": 13,
       "faces": [93],
       "shops": [
         {
@@ -2164,6 +2167,7 @@
       "base": "#7d8c9a",
       "style": "balcony",
       "storeys": 3,
+      "height": 10,
       "faces": [302, 213],
       "shops": [
         {
@@ -2514,6 +2518,7 @@
       "glass": "#6f88a8",
       "style": "curtain",
       "storeys": 3,
+      "height": 10,
       "faces": [291, 201],
       "shops": [
         {
@@ -2602,6 +2607,7 @@
       "glass": "#6a6a62",
       "style": "block",
       "storeys": 5,
+      "height": 16,
       "ground": "windows",
       "faces": [280, 212, 172, 247],
       "sign": "GSIS",
@@ -2715,6 +2721,7 @@
       "glass": "#6a6a68",
       "style": "balcony",
       "storeys": 3,
+      "height": 10,
       "faces": [302, 213],
       "shops": [
         {
@@ -2855,6 +2862,7 @@
       "glass": "#5c6468",
       "style": "house",
       "storeys": 4,
+      "height": 13,
       "faces": [289],
       "sign": "MANULIFE",
       "shops": [
@@ -2897,6 +2905,7 @@
       "glass": "#8ab0b4",
       "style": "block",
       "storeys": 4,
+      "height": 13,
       "faces": [21, 65, 274],
       "shops": [
         {
@@ -2981,6 +2990,7 @@
       "glass": "#7a8a94",
       "style": "ribbon",
       "storeys": 4,
+      "height": 13,
       "faces": [18, 287],
       "shops": [
         {
@@ -3169,6 +3179,7 @@
       "base": "#c8b890",
       "style": "blank",
       "storeys": 4,
+      "height": 13,
       "faces": [105],
       "shops": [
         {
@@ -3192,6 +3203,7 @@
       "glass": "#7a8890",
       "style": "blank",
       "storeys": 4,
+      "height": 13,
       "faces": [103],
       "shops": [
         {
@@ -3246,6 +3258,7 @@
       "glass": "#6a7278",
       "style": "ribbon",
       "storeys": 4,
+      "height": 13,
       "faces": [106],
       "shops": [
         {
@@ -3285,6 +3298,7 @@
       "glass": "#8a7a58",
       "style": "blank",
       "storeys": 3,
+      "height": 10,
       "faces": [109],
       "shops": [
         {
@@ -3382,6 +3396,7 @@
       "glass": "#5a5a58",
       "style": "balcony",
       "storeys": 4,
+      "height": 13,
       "faces": [192, 109],
       "shops": [
         {
@@ -3443,6 +3458,7 @@
       "glass": "#a0584a",
       "style": "balcony",
       "storeys": 6,
+      "height": 19,
       "faces": [105, 15],
       "shops": [
         {
@@ -3847,6 +3863,7 @@
       "glass": "#6a7278",
       "style": "blank",
       "storeys": 5,
+      "height": 16,
       "faces": [74, 344],
       "sign": "HONG",
       "shops": [
@@ -3877,6 +3894,7 @@
       "glass": "#5a98d0",
       "style": "ribbon",
       "storeys": 4,
+      "height": 13,
       "faces": [348],
       "shops": [
         {
@@ -3933,6 +3951,7 @@
       "glass": "#5c5650",
       "style": "ribbon",
       "storeys": 4,
+      "height": 13,
       "faces": [353, 263, 83],
       "shops": [
         {
@@ -4112,6 +4131,7 @@
       "glass": "#8a7a68",
       "style": "ribbon",
       "storeys": 4,
+      "height": 13,
       "ground": "arcade",
       "faces": [274],
       "source": {
@@ -4288,6 +4308,7 @@
       "glass": "#5a88a8",
       "style": "balcony",
       "storeys": 4,
+      "height": 13,
       "faces": [107],
       "shops": [
         {
@@ -4388,6 +4409,7 @@
       "glass": "#4a4a48",
       "style": "block",
       "storeys": 4,
+      "height": 13,
       "faces": [105],
       "shops": [
         {
@@ -4482,6 +4504,7 @@
       "base": "#989286",
       "style": "blank",
       "storeys": 2,
+      "height": 7,
       "faces": [102],
       "shops": [
         {
@@ -4731,6 +4754,7 @@
       "glass": "#6a8aa0",
       "style": "house",
       "storeys": 3,
+      "height": 10,
       "ground": "windows",
       "faces": [23, 203],
       "source": {
@@ -4747,6 +4771,7 @@
       "glass": "#6a8aa0",
       "style": "house",
       "storeys": 3,
+      "height": 10,
       "ground": "windows",
       "faces": [200, 20],
       "source": {
@@ -4958,6 +4983,7 @@
       "material": "wood",
       "style": "balcony",
       "storeys": 3,
+      "height": 10,
       "faces": [309, 134],
       "shops": [
         {
@@ -4983,6 +5009,7 @@
       "glass": "#4a4a48",
       "style": "block",
       "storeys": 3,
+      "height": 10,
       "faces": [112, 292],
       "shops": [
         {
@@ -5072,6 +5099,7 @@
       "material": "brick",
       "style": "house",
       "storeys": 3,
+      "height": 10,
       "faces": [18, 108],
       "shops": [
         {
@@ -5095,6 +5123,7 @@
       "glass": "#5c6060",
       "style": "house",
       "storeys": 3,
+      "height": 10,
       "ground": "wall",
       "faces": [213, 123],
       "source": {
@@ -5111,6 +5140,7 @@
       "glass": "#6a4a3c",
       "style": "balcony",
       "storeys": 4,
+      "height": 13,
       "ground": "gates",
       "faces": [277],
       "source": {
@@ -5127,6 +5157,7 @@
       "glass": "#6a4a3c",
       "style": "balcony",
       "storeys": 4,
+      "height": 13,
       "ground": "gates",
       "faces": [9, 279],
       "source": {
@@ -5143,6 +5174,7 @@
       "glass": "#6a4a3c",
       "style": "balcony",
       "storeys": 4,
+      "height": 13,
       "ground": "gates",
       "faces": [3],
       "source": {
@@ -5261,6 +5293,7 @@
       "glass": "#565a5c",
       "style": "ribbon",
       "storeys": 4,
+      "height": 13,
       "faces": [198, 108],
       "sign": "ST. PETER",
       "shops": [
@@ -5393,6 +5426,7 @@
       "glass": "#8aa0a8",
       "style": "balcony",
       "storeys": 3,
+      "height": 10,
       "faces": [296, 26],
       "shops": [
         {
@@ -5750,6 +5784,7 @@
       "glass": "#7a5a48",
       "style": "ribbon",
       "storeys": 3,
+      "height": 10,
       "faces": [126],
       "shops": [
         {
@@ -5879,6 +5914,7 @@
       "glass": "#54565a",
       "style": "curtain",
       "storeys": 5,
+      "height": 16,
       "faces": [311],
       "shops": [
         {
@@ -6452,6 +6488,7 @@
       "glass": "#6a7a80",
       "style": "ribbon",
       "storeys": 5,
+      "height": 16,
       "ground": "glass",
       "faces": [29, 120],
       "source": {
@@ -6681,6 +6718,7 @@
       "glass": "#54565a",
       "style": "balcony",
       "storeys": 4,
+      "height": 13,
       "faces": [220, 130],
       "shops": [
         {
@@ -6753,6 +6791,7 @@
       "glass": "#5a5048",
       "style": "house",
       "storeys": 2,
+      "height": 7,
       "faces": [35, 125],
       "shops": [
         {
@@ -6777,6 +6816,7 @@
       "material": "brick",
       "style": "block",
       "storeys": 4,
+      "height": 13,
       "faces": [220, 39, 309],
       "sign": "THE TEAPOT",
       "shops": [
@@ -6926,6 +6966,7 @@
       "glass": "#8ab0d0",
       "style": "balcony",
       "storeys": 4,
+      "height": 13,
       "faces": [32, 303],
       "sign": "5J COMPLEX",
       "shops": [
@@ -6957,6 +6998,7 @@
       "base": "#a8947c",
       "style": "blank",
       "storeys": 4,
+      "height": 13,
       "faces": [294],
       "shops": [
         {
@@ -7169,6 +7211,7 @@
       "glass": "#7a8488",
       "style": "hospital",
       "storeys": 4,
+      "height": 13,
       "ground": "glass",
       "faces": [207],
       "sign": "HOSPITAL",
@@ -7306,6 +7349,7 @@
       "base": "#a0acb8",
       "style": "blank",
       "storeys": 5,
+      "height": 16,
       "ground": "wall",
       "faces": [302],
       "source": {
@@ -7438,6 +7482,7 @@
       "material": "stone",
       "style": "house",
       "storeys": 2,
+      "height": 7,
       "ground": "gates",
       "faces": [194],
       "source": {
@@ -7469,6 +7514,7 @@
       "glass": "#e8e8e4",
       "style": "house",
       "storeys": 2,
+      "height": 7,
       "ground": "windows",
       "faces": [211],
       "source": {
@@ -7485,6 +7531,7 @@
       "glass": "#e8e8e4",
       "style": "house",
       "storeys": 3,
+      "height": 10,
       "ground": "gates",
       "faces": [31, 300],
       "source": {
@@ -7517,6 +7564,7 @@
       "glass": "#5a5450",
       "style": "house",
       "storeys": 3,
+      "height": 10,
       "ground": "gates",
       "faces": [122, 32],
       "source": {
@@ -7611,6 +7659,7 @@
       "glass": "#5c5850",
       "style": "house",
       "storeys": 3,
+      "height": 10,
       "ground": "gates",
       "faces": [126, 306],
       "source": {
@@ -7659,6 +7708,7 @@
       "base": "#b89868",
       "style": "house",
       "storeys": 2,
+      "height": 7,
       "faces": [177, 88],
       "shops": [
         {
@@ -7701,6 +7751,7 @@
       "glass": "#5a6a5c",
       "style": "balcony",
       "storeys": 3,
+      "height": 10,
       "ground": "gates",
       "faces": [212, 32, 302],
       "source": {
@@ -7734,6 +7785,7 @@
       "glass": "#6aa884",
       "style": "house",
       "storeys": 2,
+      "height": 7,
       "faces": [270, 180, 91],
       "shops": [
         {
@@ -7755,6 +7807,7 @@
       "glass": "#5a5c5c",
       "style": "school",
       "storeys": 4,
+      "height": 13,
       "ground": "wall",
       "faces": [223, 42, 164, 257],
       "source": {
@@ -7801,6 +7854,7 @@
       "glass": "#5c6266",
       "style": "balcony",
       "storeys": 5,
+      "height": 16,
       "faces": [268],
       "shops": [
         {
@@ -7989,6 +8043,7 @@
       "glass": "#5a6a68",
       "style": "balcony",
       "storeys": 3,
+      "height": 10,
       "faces": [11],
       "shops": [
         {
@@ -8111,6 +8166,7 @@
       "glass": "#7a5a48",
       "style": "ribbon",
       "storeys": 3,
+      "height": 10,
       "faces": [10],
       "sign": "MIRABELLA",
       "shops": [
@@ -8139,6 +8195,7 @@
       "glass": "#5a605e",
       "style": "house",
       "storeys": 4,
+      "height": 13,
       "faces": [1, 271],
       "sign": "PBCOM",
       "shops": [
@@ -8252,6 +8309,7 @@
       "glass": "#6a6862",
       "style": "ribbon",
       "storeys": 5,
+      "height": 16,
       "faces": [194, 104],
       "shops": [
         {
@@ -8384,6 +8442,7 @@
       "base": "#7a7a78",
       "style": "blank",
       "storeys": 4,
+      "height": 13,
       "faces": [282],
       "sign": "BONING'S",
       "shops": [
@@ -8571,6 +8630,7 @@
       "glass": "#6a6466",
       "style": "balcony",
       "storeys": 2,
+      "height": 7,
       "ground": "gates",
       "faces": [231, 145],
       "source": {
@@ -8754,6 +8814,7 @@
       "glass": "#6a6864",
       "style": "house",
       "storeys": 2,
+      "height": 7,
       "faces": [51],
       "shops": [
         {
@@ -8943,6 +9004,7 @@
       "glass": "#7a5c4c",
       "style": "ribbon",
       "storeys": 4,
+      "height": 13,
       "faces": [231],
       "sign": "FELLOWSHIP",
       "shops": [
@@ -9077,6 +9139,7 @@
       "glass": "#5a5c60",
       "style": "house",
       "storeys": 3,
+      "height": 10,
       "faces": [49],
       "shops": [
         {
@@ -9164,6 +9227,7 @@
       "base": "#989890",
       "style": "house",
       "storeys": 3,
+      "height": 10,
       "faces": [349],
       "source": {
         "title": "Google Street View, August 2025",
@@ -9669,6 +9733,7 @@
       "glass": "#5a5650",
       "style": "balcony",
       "storeys": 2,
+      "height": 7,
       "ground": "gates",
       "faces": [338, 69],
       "source": {
@@ -9791,6 +9856,7 @@
       "glass": "#8aa0a8",
       "style": "curtain",
       "storeys": 2,
+      "height": 7,
       "faces": [270],
       "sign": "RG FASHION",
       "shops": [
@@ -9980,6 +10046,7 @@
       "glass": "#7a7c80",
       "style": "balcony",
       "storeys": 3,
+      "height": 10,
       "faces": [269],
       "shops": [
         {
@@ -10293,6 +10360,7 @@
       "glass": "#6a6058",
       "style": "house",
       "storeys": 3,
+      "height": 10,
       "ground": "gates",
       "faces": [210, 269, 119],
       "source": {
@@ -10308,7 +10376,7 @@
       "base": "#e8a8b0",
       "glass": "#ecece8",
       "style": "house",
-      "storeys": 4,
+      "storeys": 3,
       "faces": [39, 269, 210],
       "sign": "ONE MAGSAYSAY",
       "shops": [
@@ -10345,6 +10413,7 @@
       "glass": "#6a6e6a",
       "style": "house",
       "storeys": 4,
+      "height": 13,
       "faces": [17, 107, 287],
       "shops": [
         {
@@ -10375,6 +10444,7 @@
       "material": "wood",
       "style": "ribbon",
       "storeys": 5,
+      "height": 16,
       "faces": [101],
       "shops": [
         {
@@ -10696,6 +10766,7 @@
       "material": "brick",
       "style": "blank",
       "storeys": 2,
+      "height": 7,
       "faces": [40],
       "shops": [
         {
@@ -10840,6 +10911,7 @@
       "glass": "#5a88c0",
       "style": "house",
       "storeys": 3,
+      "height": 10,
       "ground": "windows",
       "faces": [200, 20],
       "source": {
@@ -10880,6 +10952,7 @@
       "material": "wood",
       "style": "house",
       "storeys": 2,
+      "height": 7,
       "faces": [193, 282],
       "shops": [
         {
@@ -10902,6 +10975,7 @@
       "glass": "#8a8a80",
       "style": "school",
       "storeys": 4,
+      "height": 13,
       "ground": "wall",
       "faces": [206, 117, 297, 26],
       "sign": "SANTA ISABEL",
@@ -10966,6 +11040,7 @@
       "glass": "#a8604c",
       "style": "house",
       "storeys": 2,
+      "height": 7,
       "ground": "wall",
       "faces": [210],
       "source": {
@@ -11120,6 +11195,7 @@
       "glass": "#6a6a68",
       "style": "balcony",
       "storeys": 3,
+      "height": 10,
       "ground": "arcade",
       "faces": [26, 206, 296],
       "source": {
@@ -11387,7 +11463,7 @@
       "at": [123.184637, 13.623954],
       "facing": 190,
       "width": 12.2,
-      "foot": 5.5,
+      "foot": 8.5,
       "low": 8.7,
       "top": 15.1,
       "empty": true,

@@ -283,9 +283,10 @@ City {                           // cities/<slug>/city.json
   // `base` is the wall of the ground floor and `glass` the panes; `faces` which ways its fronts face, degrees from north (its other walls are bare);
   // `shops` are along each front from the left as one stands before it, their boards with `color` and letters in `ink`;
   // a `sign` is up to 15 capitals, digits, spaces and & - ' . ; leave it out where nobody saw it; `source` says who describes it or shows it. What is left out goes by class and height.
+  // `height` is how high the whole building is, m, where the tiles have it too low for its `storeys`: it is put in as a tile is read (raster/heights.ts), so it needs no new tiles.
   facades?: { building: string; name: string; color?: string; trim?: string; base?: string; glass?: string; material?: 'plaster' | 'stone' | 'brick' | 'wood';
     style?: 'house' | 'block' | 'balcony' | 'ribbon' | 'curtain' | 'blank' | 'school' | 'hospital' | 'church' | 'arcade' | 'hall';
-    storeys?: number; ground?: 'shops' | 'arcade' | 'glass' | 'gates' | 'windows' | 'wall'; faces?: number[]; sign?: string;
+    storeys?: number; height?: number; ground?: 'shops' | 'arcade' | 'glass' | 'gates' | 'windows' | 'wall'; faces?: number[]; sign?: string;
     shops?: { sign?: string; color?: string; ink?: string; front?: 'open' | 'glass' | 'shut' }[]; source: Source }[];
   // Big LED screens (SPEC.md §4), at most 12. `at` is the middle of the foot, off the street and clear of houses; `facing` is where
   // it shines, degrees clockwise from north; `high` its middle, m (default 9, as `width`); `tall` how tall it is, m (default 5);
