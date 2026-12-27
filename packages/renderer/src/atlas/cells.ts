@@ -392,13 +392,16 @@ export const layersShown = (atlas: AtlasState) => {
   return cells.shownLayers.layers;
 };
 
+/** Where the names' own cells lie on the screen. */
+export const labelPicking = (atlas: AtlasState) => ({
+  shiftX: atlas.cells.labelGrid.shiftX,
+  shiftY: atlas.cells.labelGrid.shiftY,
+  cellWidth: view(atlas).labelDev.w,
+  cellHeight: view(atlas).labelDev.h,
+});
+
 export const labelOver = (atlas: AtlasState, point: readonly [number, number]) =>
-  labelsCoverPoint(atlas.picture.targets!, point, atlas.dpr, {
-    shiftX: atlas.cells.labelGrid.shiftX,
-    shiftY: atlas.cells.labelGrid.shiftY,
-    cellWidth: view(atlas).labelDev.w,
-    cellHeight: view(atlas).labelDev.h,
-  });
+  labelsCoverPoint(atlas.picture.targets!, point, atlas.dpr, labelPicking(atlas));
 
 /** Whether a name is over what stands in the street at a point, or a building that leans. */
 export const covered = (atlas: AtlasState, point: readonly [number, number]) =>

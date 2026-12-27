@@ -66,7 +66,7 @@ it('has a short one of a lone lamp', () => {
 
 it('has one for each color of a screen, side by side, the way it shines, and none of a dark one', () => {
   const [red, blue] = [[1, 0, 0], [0, 0, 1]]; // prettier-ignore
-  const screen = { at: [100, 100], way: [0, 1], width: 8, high: 9 } as const;
+  const screen = { at: [100, 100], way: [0, 1], width: 8, tall: 5, high: 9, foot: 0 } as const;
   const of = (columns: (typeof red)[] | undefined) =>
     read(new Streaks(VIEW).look(VIEW).screens([{ ...screen, columns: columns }]));
   // Whoever looks at it from the south has its left in the west.

@@ -71,7 +71,8 @@ const HOMES = {
   shows: 3.2,
   /** How far from the last one, so that two bubbles don't cover each other, m. */
   apart: 22,
-  torch: 0.35,
+  /** One of so many in a row is a flashlight, so that every dark block shows both. */
+  torch: 3,
 } as const;
 const WALK = DOORS.inside + DOORS.outside;
 /** How long after the light began to come back the last of them is indoors, s. */
@@ -348,6 +349,8 @@ export class OutageCrowd {
   private homes: readonly LngLat[] | undefined;
   private turn = 0;
   private next = 0;
+  /** So many of them had a bubble. */
+  private shown = 0;
 
   /** `feel` has those in the simulation show a mood or say it, and `show` puts a bubble over a neighbor. */
   constructor(
@@ -405,13 +408,15 @@ export class OutageCrowd {
     const last = homes[(turn + homes.length - 1) % homes.length]!;
     this.turn++;
     if (homes.length > 1 && Math.hypot(...localMetricProjection(at).to(last)) < HOMES.apart) return;
+    const shown = this.shown++;
+    const torch = shown % HOMES.torch === Math.floor(HOMES.torch * sample(id, Math.floor(shown / HOMES.torch), 10)); // prettier-ignore
     this.show({
       at,
       seconds: HOMES.shows,
       layer: 'over',
       key: `home/${id}/${turn}`,
       bubble: {
-        ...{ mood: sample(id, turn, 10) < HOMES.torch ? 'torch' : 'candlelit', wordless: true },
+        ...{ mood: torch ? 'torch' : 'candlelit', wordless: true },
         ...{ from: 0, to: HOMES.shows, up: 2, sign: true },
       },
     });

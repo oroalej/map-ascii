@@ -18,7 +18,7 @@ import { lifeView } from './people';
 import { type AtlasState, lifeActive } from './state';
 import { shownFixtures } from './street';
 import { inPast } from './timeline';
-import { viewBounds } from './view';
+import { groundAt, viewBounds } from './view';
 import { rainIn, storming } from './weather';
 
 /** Processions, parades and feasts: what is under way, and the stage it has. */
@@ -168,6 +168,32 @@ export const shellShare = (atlas: AtlasState) => {
 };
 
 /** Whether a click is on something of theirs; then it is told of. */
+/** How far off a finger may be, CSS px. */
+const FINGER = 12;
+const ROUND = [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]] as const; // prettier-ignore
+
+/** What of theirs that a click answers again and again is under a point (`Festivity.under`); a finger is not as sure as a mouse. */
+export const festiveUnder = (
+  atlas: AtlasState,
+  [x, y]: readonly [number, number],
+  pointerType: string,
+) => {
+  const { festive } = atlas.events;
+  const { touch, tiltRead } = atlas.modules;
+  if (!festive || !touch || !lifeActive(atlas) || atlas.camera.zoom < touch.TOUCH_ZOOM) return;
+  for (const [dx, dy] of pointerType === 'mouse' ? ROUND.slice(0, 1) : ROUND) {
+    const point = [x + FINGER * dx, y + FINGER * dy] as const;
+    const seen = tiltRead?.at(point);
+    const at = groundAt(atlas, point);
+    const under = festive.under(
+      groundAt(atlas, seen?.foot ?? point),
+      seen && { at, high: seen.high, leaves: seen.leaves },
+    );
+    if (under !== undefined) return under;
+  }
+  return undefined;
+};
+
 export const tapFestive = (atlas: AtlasState, click: FestiveClick) => {
   const of = atlas.events.festive?.tap(click);
   if (!of) return undefined;

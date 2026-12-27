@@ -14,7 +14,7 @@ import { sample } from '../life/random';
 import type { LifeTile } from '../life/simulate';
 import { AREA } from '../power/area';
 import { lights, runs, type Generator } from '../power/generators';
-import { orderAt, type Outage } from '../power/outage';
+import { cellAt, orderAt, type Outage } from '../power/outage';
 import {
   EXTENT,
   insidePolygon,
@@ -264,7 +264,7 @@ export function generatorsIn(
       }),
       parts,
       box: [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)],
-      order: orderAt(outage.block, from([x, -y])),
+      cell: cellAt(outage.block, from([x, -y])),
       starts: 0,
       seed,
     });

@@ -6,7 +6,8 @@ import { LifeBuilder } from '../life/geometry';
 import { left as tile, right } from '../life/testing/continuity';
 import { HOLDS_MS, lights, packGenerators, runs, suppliedAt } from '../power/generators';
 import { OWN_MARK } from '../power/mark';
-import { backAfter, type Outage } from '../power/outage';
+import { litAfter, type Outage } from '../power/outage';
+import { sequenceOf } from '../power/sequence';
 import { EXTENT, metersPerUnit, tileToLngLat } from '../raster/tile-space';
 import type { Pen } from '../touch/touches';
 import { GENERATORS, Generators, generatorsIn, holdBack } from './generators';
@@ -23,17 +24,20 @@ const outage = (more: Partial<Outage> = {}, lamp = LAMP): Outage => {
   const [size, meters] = [100, 2];
   const step = meters / metersPerCssPx({ lng: lamp[0], lat: lamp[1], zoom: 0 });
   const [x, y] = project(...lamp, 0);
+  const block = {
+    west: x - (size / 2) * step,
+    north: y - (size / 2) * step,
+    step,
+    size,
+    order: new Uint8Array(size * size).fill(100),
+    far: 110,
+  };
+  const sequence = sequenceOf(block, []);
   return {
     id: 3,
     lamp,
-    block: {
-      west: x - (size / 2) * step,
-      north: y - (size / 2) * step,
-      step,
-      size,
-      order: new Uint8Array(size * size).fill(100),
-      far: 110,
-    },
+    block,
+    sequence: () => sequence,
     since: START,
     ...more,
   };
@@ -181,9 +185,10 @@ describe('its light', () => {
     expect(suppliedAt(dark, first!.at, later)).toBe(false);
     // That is by and by, so far from the lamp.
     const back = { ...dark, back: later };
-    expect(first!.order).toBe(100);
-    expect(runs(first!, back, later + backAfter(dark.block, 100) - 1)).toBe(true);
-    expect(runs(first!, back, later + backAfter(dark.block, 100))).toBe(false);
+    const until = later + litAfter(back, first!.cell);
+    expect(until).toBeGreaterThan(later);
+    expect(runs(first!, back, until - 1)).toBe(true);
+    expect(runs(first!, back, until)).toBe(false);
   });
 
   it('falls out of it all round, a little before its walls', () => {

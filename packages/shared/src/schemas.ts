@@ -43,8 +43,8 @@ import {
   TREE_PLACES,
 } from './climate';
 import { FACADE_MATERIALS, FACADE_SIGN, FACADE_STYLES, MOST_FACADES } from './facades';
-import { MOST_BILLBOARDS } from './billboards';
-import { MOST_SCREENS } from './screens';
+import { BILLBOARD, MOST_BILLBOARDS } from './billboards';
+import { MOST_SCREENS, SCREEN } from './screens';
 import {
   DEFAULT_RHYTHM,
   FLYWAY_SPECIES,
@@ -2193,33 +2193,52 @@ export const Facade = z.strictObject({
   source: Source,
 });
 
-/** A big LED screen beside a street (screens.ts). */
-export const Screen = z.strictObject({
-  id: z.string().regex(/^[a-z0-9]+(-[a-z0-9]+)*$/, 'expected a slug'),
-  /** The middle of its foot: off the street, and clear of the houses. */
-  at: z.tuple([z.number().min(-180).max(180), z.number().min(-90).max(90)]),
-  facing: z.number().min(0).lt(360),
-  width: z.number().min(3).max(20).optional(),
-  high: z.number().min(4).max(25).optional(),
-  hours: z
-    .tuple([z.string().regex(CLOCK_TIME_PATTERN), z.string().regex(CLOCK_TIME_PATTERN)])
-    .refine(([from, to]) => from !== to, { message: 'it is never on' })
-    .optional(),
-  /** Who says that it stands there, or that nobody does: "Illustrative: …". */
-  source: z.string().min(1),
-});
+/** Whether the lower edge of what stands on steel is over where that begins, and under its upper edge. */
+const stands = (foot: number, low: number, top: number) => foot <= low && low < top;
 
-/** A big billboard beside a highway (billboards.ts). */
-export const Billboard = z.strictObject({
-  id: z.string().regex(/^[a-z0-9]+(-[a-z0-9]+)*$/, 'expected a slug'),
-  /** The middle of its foot: off the street, and clear of the houses. */
-  at: z.tuple([z.number().min(-180).max(180), z.number().min(-90).max(90)]),
-  facing: z.number().min(0).lt(360),
-  width: z.number().min(6).max(24).optional(),
-  single: z.boolean().optional(),
-  /** Who says that it stands there, or that nobody does: "Illustrative: …". */
-  source: z.string().min(1),
-});
+/** A big LED screen beside a street or on a roof (screens.ts). */
+export const Screen = z
+  .strictObject({
+    id: z.string().regex(/^[a-z0-9]+(-[a-z0-9]+)*$/, 'expected a slug'),
+    /** The middle of its foot: off the street, and clear of the houses unless it is on the roof of one. */
+    at: z.tuple([z.number().min(-180).max(180), z.number().min(-90).max(90)]),
+    facing: z.number().min(0).lt(360),
+    width: z.number().min(3).max(20).optional(),
+    tall: z.number().min(2).max(12).optional(),
+    high: z.number().min(4).max(25).optional(),
+    foot: z.number().min(0).max(25).optional(),
+    hours: z
+      .tuple([z.string().regex(CLOCK_TIME_PATTERN), z.string().regex(CLOCK_TIME_PATTERN)])
+      .refine(([from, to]) => from !== to, { message: 'it is never on' })
+      .optional(),
+    /** Who says that it stands there, or that nobody does: "Illustrative: …". */
+    source: z.string().min(1),
+  })
+  .refine(
+    ({ tall = SCREEN.tall, high = SCREEN.high, foot = 0 }) =>
+      stands(foot, high - tall / 2, high + tall / 2),
+    { message: 'it reaches below its foot' },
+  );
+
+/** A big billboard beside a street or on a roof (billboards.ts). */
+export const Billboard = z
+  .strictObject({
+    id: z.string().regex(/^[a-z0-9]+(-[a-z0-9]+)*$/, 'expected a slug'),
+    /** The middle of its foot: off the street, and clear of the houses unless it is on the roof of one. */
+    at: z.tuple([z.number().min(-180).max(180), z.number().min(-90).max(90)]),
+    facing: z.number().min(0).lt(360),
+    width: z.number().min(6).max(24).optional(),
+    low: z.number().min(2).max(28).optional(),
+    top: z.number().min(6).max(30).optional(),
+    foot: z.number().min(0).max(28).optional(),
+    single: z.boolean().optional(),
+    empty: z.boolean().optional(),
+    /** Who says that it stands there, or that nobody does: "Illustrative: …". */
+    source: z.string().min(1),
+  })
+  .refine(({ low = BILLBOARD.low, top = BILLBOARD.top, foot = 0 }) => stands(foot, low, top), {
+    message: 'its lower edge has to be over its foot and under its upper edge',
+  });
 
 const treeYear = {
   flowers: z
@@ -4278,7 +4297,7 @@ export const City = z
         message: 'duplicate id',
       })
       .optional(),
-    /** The billboards along its highways, for the tilted map (billboards.ts). */
+    /** The billboards beside its streets and on its roofs, for the tilted map (billboards.ts). */
     billboards: z
       .array(Billboard)
       .max(MOST_BILLBOARDS)

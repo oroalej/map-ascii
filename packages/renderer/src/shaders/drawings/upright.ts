@@ -226,8 +226,10 @@ uniform sampler2D u_stamps;    // drawings/furniture.ts stampSheet
 uniform float u_lamps;         // 0-1: how far the streetlights are on
 uniform float u_day;           // how light it is up there, 0-1, whatever it stands on
 uniform bool u_tells;          // for \`u_shown\`, not to be seen
+uniform bool u_over;           // right on what stands there already
 void main() {
   ivec2 slot = ivec2(gl_FragCoord.xy);
+  float higher = v_kind == ${Upright.line} ? 2.0 : fwidth(v_on.z);
   vec2 foot = v_foot;
   float raised = v_on.z;
   vec4 one = vec4(v_ink, 0.0);
@@ -274,6 +276,8 @@ void main() {
     if (v_kind == ${Upright.sheet}) raised += 0.15;
     if (one.r > 0.99 && one.g == 0.0 && one.b == 1.0) one.rgb = v_ink * (one.r == 1.0 ? 1.0 : 0.6);
   }
+  // Corners are at whole characters, so what it lies on may count as a character higher there.
+  if (u_over) raised += higher;
   if (u_tells) {
     // As a building's (shaders/drawings/tilt.ts): how far off it stands, and how high this is.
     ivec2 by = clamp(slot - ivec2(floor((foot + u_offset) / u_box)), -127, 127);

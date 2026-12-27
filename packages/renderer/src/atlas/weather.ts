@@ -352,12 +352,17 @@ export const stepSky = (atlas: AtlasState, now: number, wind: WindNow, misty: bo
     !atlas.mains.wave?.striking
       ? lightning(atlas)
       : undefined;
-  const seen = strike && now - 1000 * strike.since >= (storm.cuts?.calm ?? 0);
+  const { power } = atlas.mains;
+  const calm = Math.max(storm.cuts?.calm ?? 0, power?.calm ?? 0);
+  const seen = strike && now - 1000 * strike.since >= calm;
   if (!seen) storm.bolts?.clear();
   else if (weather.struck !== strike.id && strike.since < LIGHTNING.over / 2)
     strikeDown(atlas, strike, now);
   weather.flash = seen ? glowOf(strike, atlas.day.daylight, atlas.camera.zoom) : 0;
-  if (weather.flash > 0) weather.struck = strike!.id;
+  if (weather.flash > 0) {
+    weather.struck = strike!.id;
+    if (power) power.flashed = now;
+  }
   stepSights(atlas, now, drying, wind);
   if (atlas.watch.watched() && !atlas.reducedMotion)
     weather.mistOffset = driftClouds(
