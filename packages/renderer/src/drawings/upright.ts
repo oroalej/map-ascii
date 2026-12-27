@@ -78,6 +78,8 @@ export class Uprights<Name extends string = string> {
   constructor(
     readonly pictures: Pictures<Name>,
     readonly over = false,
+    /** Whether they hang so high that from right above they hide whoever goes by under them, as a crown does. */
+    readonly aloft = false,
   ) {}
 
   /** Starts over, for things in and around a tile: any that is near will do. */
@@ -335,7 +337,7 @@ export function drawUprights(
   const own = ready(gl, programs, uprights);
   startAt(gl, own, first);
   const { vao, stamps, places } = own;
-  raise(info, { vao, count, tells }, gl, programs, targets, frame, {
+  raise(info, { vao, count, tells, aloft: uprights.aloft }, gl, programs, targets, frame, {
     u_place,
     u_stamps: stamps,
     u_places: places,
@@ -351,7 +353,14 @@ export function raise(
     count,
     tells,
     bare,
-  }: { vao: WebGLVertexArrayObject; count: number; tells: boolean; bare?: boolean },
+    aloft,
+  }: {
+    vao: WebGLVertexArrayObject;
+    count: number;
+    tells: boolean;
+    bare?: boolean;
+    aloft?: boolean;
+  },
   ...[gl, programs, targets, frame, given]: [
     ...Parameters<Drawing>,
     Parameters<typeof setChangedUniforms>[1],
@@ -387,7 +396,7 @@ export function raise(
   gl.enable(gl.DEPTH_TEST);
   gl.depthFunc(gl.LEQUAL);
   gl.enable(gl.STENCIL_TEST);
-  const mark = frame.shown ? Marked.stands | Marked.leans : Marked.stands;
+  const mark = Marked.stands | (frame.shown ? Marked.leans : aloft ? Marked.trees : 0);
   gl.stencilFunc(gl.ALWAYS, mark, mark);
   gl.stencilOp(gl.KEEP, gl.KEEP, gl.REPLACE);
   draw();

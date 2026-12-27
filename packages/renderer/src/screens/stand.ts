@@ -33,7 +33,7 @@ const PICTURES = pictures<Picture>({
   ...TOP_PICTURES,
 });
 /** For their steel, or for their pictures `over` it. */
-export const screenList = (over = false) => new Uprights(PICTURES, over);
+export const screenList = (over = false) => new Uprights(PICTURES, over, true);
 
 const inkOf = (colors: readonly (readonly number[])[]) =>
   [0, 1, 2].reduce((ink, k) => {

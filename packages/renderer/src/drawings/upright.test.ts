@@ -254,6 +254,15 @@ it('tells where it is seen only if it stays there, and leaves the picks bound', 
   expect(gl.disable.mock.calls.flat()).toEqual(['stencil', 'depth']);
 });
 
+it('hides whoever goes by under what hangs high, from right above, as a crown does', () => {
+  const uprights = new Uprights({}, false, true);
+  uprights.line([0, 0, 8], [9, 0, 8]);
+  draw(uprights, false, { shown: undefined });
+  expect(gl.stencilFunc.mock.lastCall![1]).toBe(Marked.stands | Marked.trees);
+  draw(uprights);
+  expect(gl.stencilFunc.mock.lastCall![1]).toBe(Marked.stands | Marked.leans);
+});
+
 it('is given all that its shaders ask for', () => {
   draw(post());
   const given = Object.keys(vi.mocked(setChangedUniforms).mock.calls[0]![1]);

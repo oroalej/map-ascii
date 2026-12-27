@@ -5,7 +5,7 @@ import { asciiBox } from '../ascii';
 import { holdGrid, type HeldGrid } from '../hold';
 import { gridContains, screenArea, shiftGrid, windowMargin } from '../grid';
 import { AtlasLabels, type LabelSource } from '../label-controller';
-import { nameRules } from '../label-names';
+import { boardGround, nameRules } from '../label-names';
 import { LabelRank } from '../labels';
 import { LIFE_TILE_MIN_ZOOM } from '../life/config';
 import {
@@ -89,11 +89,16 @@ export class CellsState {
 
   constructor(atlas: AtlasState) {
     this.labelGrid = this.grid;
-    const { names } = atlas.options;
+    const { names, billboards, screens } = atlas.options;
     this.names = new AtlasLabels(
       (v) =>
         atlas.modules.tiltRead?.nameLift(tiltOf(atlas.tilt, v), (id) => atlas.source.feature(id)),
-      names && nameRules(names, (id) => atlas.source.feature(id)?.landmarkId),
+      names &&
+        nameRules(
+          names,
+          (id) => atlas.source.feature(id)?.landmarkId,
+          boardGround(billboards, screens),
+        ),
     );
     this.windowTiles = { camera: atlas.camera, size: { width: 1, height: 1 } };
   }

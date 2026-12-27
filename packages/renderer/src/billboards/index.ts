@@ -98,7 +98,7 @@ export class Billboards {
   /** Something of them moves as fast as the wind. */
   lively = false;
   private readonly boards: Board[];
-  private readonly list = new Uprights(BOARD_PICTURES);
+  private readonly list = new Uprights(BOARD_PICTURES, false, true);
   private key = '';
   private shown: readonly Board[] = [];
   /** What those near the view throw on the ground after dark (screens/sources.ts), the same until their tarps change. */
