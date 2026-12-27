@@ -148,7 +148,7 @@ it('says what a click called for, and where that is if it is not right there', (
   tell({ on: 'train', said: 'none' });
   expect(status()).toBe('No railway there. Try closer to the tracks.');
   tell({ on: 'vendor', said: 'comes', place: { from, at: [123.2, 13.6] } });
-  expect(status()).toMatch(/^A vendor is on the way to the marked spot\\.$/);
+  expect(status()).toMatch(/^A vendor is on the way to the marked spot\.$/);
   tell({ on: 'vendor', said: 'here', place: { from, at: [123.2, 13.6] } });
   expect(status()).toMatch(/^The vendor is there and calls/);
   tell({ on: 'kites', said: 'storm' });
