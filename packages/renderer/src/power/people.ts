@@ -7,6 +7,7 @@ import { localMetricProjection, type EmojiMood } from '@atlas/shared';
 import { PEOPLE } from '../life/config';
 import { drawSeedOf, sample } from '../life/exhaust';
 import { placeSeed } from '../life/lights';
+import { boundsOf } from '../life/occupancy';
 import { SHIRT_PAINTS, walkFlap, type PersonLook } from '../life/people';
 import type { LifeTile, VisibleAgent } from '../life/simulate';
 import type { Feel } from '../life/tap';
@@ -59,6 +60,18 @@ const DOORS = {
   again: [0.3, 1.5],
   last: [6, 9],
   bubble: 2.5,
+} as const;
+/** Over a few of the houses in the dark is what their people have found, for so long, s. */
+const HOMES = {
+  reach: 90,
+  /** From when on, once candles burn in some; the next one so much later, and far more so at night. */
+  from: 4,
+  next: [2.2, 4.5],
+  late: 4,
+  shows: 3.2,
+  /** How far from the last one, so that two bubbles don't cover each other, m. */
+  apart: 22,
+  torch: 0.35,
 } as const;
 const WALK = DOORS.inside + DOORS.outside;
 /** How long after the light began to come back the last of them is indoors, s. */
@@ -213,6 +226,25 @@ export function neighborsOf(
   });
 }
 
+/** The middles of the houses in the dark about `lamp`, in no order. */
+function darkHomes(
+  lamp: LngLat,
+  block: Outage['block'],
+  tiles: OutageScene['tiles'],
+  id: number,
+): LngLat[] {
+  const { homes, lngLat } = homesRound(lamp, tiles, HOMES.reach);
+  return homes
+    .map((ring) => {
+      const [west, north, east, south] = boundsOf(ring);
+      const at = lngLat({ x: (west + east) / 2, y: (north + south) / 2 });
+      return { at, turn: sample(placeSeed(at[0] * 1e5, at[1] * 1e5), id, 8) };
+    })
+    .filter(({ at }) => orderAt(block, at) > 0)
+    .sort((a, b) => a.turn - b.turn)
+    .map(({ at }) => at);
+}
+
 /** A neighbor on their way out or in, or standing before their door. */
 type Out = { neighbor: Neighbor; agent: VisibleAgent; stands: boolean };
 /** When a neighbor comes out and when they turn to go in again, ms: each of the times they do. */
@@ -312,6 +344,10 @@ export class OutageCrowd {
   private late = false;
   private took: Reaction | undefined;
   private readonly said = new Map<Neighbor, EmojiMood>();
+  /** The houses it is dark in, in no order, which of them is next, and when, ms. */
+  private homes: readonly LngLat[] | undefined;
+  private turn = 0;
+  private next = 0;
 
   /** `feel` has those in the simulation show a mood or say it, and `show` puts a bubble over a neighbor. */
   constructor(
@@ -351,9 +387,34 @@ export class OutageCrowd {
     }
     const out = steppedOut(this.neighbors ?? [], outage, now, rain, dark);
     for (const { neighbor, agent, stands } of out) if (stands) this.speak(neighbor, agent);
+    if (dark && back === undefined) this.lightHomes(outage, tiles, now);
     const joined = dark ? withLights(agents, outage, now, rain, this.lit) : [...agents];
     this.lights = dark && (out.length > 0 || this.lit.size > 0);
     return [...joined, ...out.map(({ agent }) => agent)];
+  }
+
+  /** A candle or a flashlight over one house after another. */
+  private lightHomes(outage: Outage, tiles: OutageScene['tiles'], now: number) {
+    const { id, lamp, since, block, fault } = outage;
+    if (fault || now < Math.max(this.next, since + 1000 * HOMES.from)) return;
+    this.homes ??= darkHomes(lamp, block, tiles, id);
+    const { homes, turn } = this;
+    this.next = now + 1000 * between(HOMES.next, sample(id, turn, 9)) * (this.late ? HOMES.late : 1); // prettier-ignore
+    const at = homes[turn % homes.length];
+    if (!at) return;
+    const last = homes[(turn + homes.length - 1) % homes.length]!;
+    this.turn++;
+    if (homes.length > 1 && Math.hypot(...localMetricProjection(at).to(last)) < HOMES.apart) return;
+    this.show({
+      at,
+      seconds: HOMES.shows,
+      layer: 'over',
+      key: `home/${id}/${turn}`,
+      bubble: {
+        ...{ mood: sample(id, turn, 10) < HOMES.torch ? 'torch' : 'candlelit', wordless: true },
+        ...{ from: 0, to: HOMES.shows, up: 2, sign: true },
+      },
+    });
   }
 
   private speak(neighbor: Neighbor, { lng, lat }: VisibleAgent) {

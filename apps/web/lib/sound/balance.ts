@@ -171,6 +171,7 @@ const LEADS: ReadonlyMap<string, number> = new Map<ShotName, number>([
   ['bump', 1.5],
   ['limbFall', 2],
   ['timber', 2],
+  ['ignite', 1.6],
   ['sheetClang', 1],
   ['clunk', 1],
   ['relay', 1],

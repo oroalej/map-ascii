@@ -6,7 +6,7 @@
 import { setChangedUniforms, type GL } from '../gpu';
 import type { Programs } from '../gpu-context';
 import { optionalProgram } from '../optional-programs';
-import { firelightFragment } from '../shaders/drawings/firelight';
+import { firelightFragment, MOST_FIRES } from '../shaders/drawings/firelight';
 import { fullscreenVertex } from '../shaders/fullscreen';
 import { lampGlow } from '../trees';
 import { drawingUniforms, type Drawing } from './frame';
@@ -17,31 +17,31 @@ const link = (gl: GL, programs: Programs) =>
 
 /** Changes the picks by their color alone, as a blackout does (blackout.ts). */
 export const drawFirelight: Drawing = (gl, programs, targets, frame) => {
-  const { fire, view, grid, placement, metersPerPx } = frame;
-  if (!fire || frame.focused) return;
+  const { fires, view, grid, placement, metersPerPx } = frame;
+  if (!fires?.length || frame.focused) return;
   const info = link(gl, programs);
-  const strength = fire.strength * lampGlow(frame.lighting);
-  if (!info || !strength) return;
-  const [col, row] = placement.toCell(...fire.at);
+  const glow = lampGlow(frame.lighting);
+  if (!info || !glow) return;
+  const around = new Array<number>(4 * MOST_FIRES).fill(0);
+  let count = 0;
+  for (const { at, reach, strength } of fires) {
+    const [col, row] = placement.toCell(...at);
+    const [x, y] = [col * view.cellDev.w - grid.shiftX, row * view.cellDev.h - grid.shiftY];
+    const far = reach / metersPerPx;
+    if (x < -far || y < -far || x > view.width + far || y > view.height + far) continue;
+    if (count < MOST_FIRES) around.splice(4 * count++, 4, x, y, far, strength * glow);
+  }
+  if (!count) return;
   gl.useProgram(info.program);
-  setChangedUniforms(
-    info,
-    {
-      ...drawingUniforms(targets, frame),
-      ...tiltUniforms(targets, frame),
-      u_fire: [
-        col * view.cellDev.w - grid.shiftX,
-        row * view.cellDev.h - grid.shiftY,
-        fire.reach / metersPerPx,
-        strength,
-      ],
-    },
-    programs.fullUniforms,
-  );
   gl.enable(gl.BLEND);
   // Twice what is there times what it is given: so it can be brighter than it was, too.
   gl.blendFuncSeparate(gl.DST_COLOR, gl.SRC_COLOR, gl.ZERO, gl.ONE);
   gl.bindVertexArray(programs.emptyVao);
+  setChangedUniforms(
+    info,
+    { ...drawingUniforms(targets, frame), ...tiltUniforms(targets, frame), u_fires: around },
+    programs.fullUniforms,
+  );
   gl.drawArrays(gl.TRIANGLES, 0, 3);
   gl.bindVertexArray(null);
   gl.disable(gl.BLEND);
