@@ -7,6 +7,7 @@
  */
 import {
   DISMISSAL,
+  localMetricProjection,
   metersPerUnit,
   TILE_EXTENT,
   tileToLngLat,
@@ -43,6 +44,11 @@ export const DISMISSAL_LIFE = {
   otherPaints: [Paint.blue, Paint.sky, Paint.graphite],
   tricycles: [2, 5],
   tricycleGap: 1.5,
+  /**
+   * At a school that is let out before its time they hear the bell: one after another they drive up from
+   * so far, m, in so many s, wait, and leave the same way after so long, s, one every so many.
+   */
+  called: { near: 60, from: 45, drives: 5, every: 1.7, leaves: 55, apart: 6 },
 } as const;
 
 export const STUDENT_LABEL = 'Student going home (simulated)';
@@ -196,6 +202,8 @@ export type DismissalInput = {
   bounds?: readonly [number, number, number, number] | undefined;
   crowd: number;
   owns?: (tile: DismissalTile, p: TilePoint) => boolean;
+  /** Schools that a visitor has let out, by their gates, and how long ago, s. */
+  called?: readonly { at: readonly [number, number]; age: number }[];
 };
 
 const inBounds = (bounds: DismissalInput['bounds'], lng: number, lat: number) =>
@@ -265,6 +273,17 @@ function students(
   }
 }
 
+/** How far one of them is past its place at the curb, m, `age` s after the bell; undefined while it isn't there. */
+export function calledPast(age: number, nth: number): number | undefined {
+  const { from, drives, every, leaves, apart } = DISMISSAL_LIFE.called;
+  const came = age - 0.5 - nth * every,
+    goes = age - leaves - nth * apart;
+  if (came < 0 || goes >= drives) return undefined;
+  // It slows down to a stop, and drives off again as slowly.
+  if (came < drives) return -from * (1 - came / drives) ** 2;
+  return goes > 0 ? from * (goes / drives) ** 2 : 0;
+}
+
 /** A few tricycles at the curb by the gate, each arriving and leaving at its own time. */
 function tricycles(
   input: DismissalInput,
@@ -272,23 +291,30 @@ function tricycles(
   gate: SchoolGate,
   perMeter: number,
   out: VisibleAgent[],
+  /** So long ago the visitor let the school out, s. */
+  called?: number,
 ) {
   const { after, bounds, crowd } = input;
   const { seed, width } = gate;
-  if (after >= DISMISSAL.tricyclesLeave) return;
+  if (called === undefined && after >= DISMISSAL.tricyclesLeave) return;
   const spec = VEHICLES.tricycle;
   const [few, many] = DISMISSAL_LIFE.tricycles;
   const count = few + Math.floor((many - few + 1) * sample(seed, 0, 11));
   const side = sample(seed, 0, 12) < 0.5 ? 1 : -1;
-  const way = gate.ways[side === 1 ? 0 : 1];
+  const [way, back] = side === 1 ? gate.ways : [gate.ways[1], gate.ways[0]];
   const curb = Math.max(0, width / 2 - spec.width / 2 - ROAD_MARGIN_M) * perMeter * side;
   for (let t = 0; t < count; t++) {
     if (out.length >= DISMISSAL_LIFE.maxOnScreen) return;
     if (sample(seed, t, 15) >= crowd) continue;
     const arrives = -DISMISSAL.tricycleLead + 8 * sample(seed, t, 13);
     const leaves = DISMISSAL.tricyclesLeave - 20 * sample(seed, t, 14);
-    if (after < arrives || after >= leaves) continue;
-    const at = along(way, (t + 1) * (spec.length + DISMISSAL_LIFE.tricycleGap));
+    const past = called === undefined ? 0 : calledPast(called, t);
+    if (past === undefined) continue;
+    if (called === undefined && (after < arrives || after >= leaves)) continue;
+    const stands = (t + 1) * (spec.length + DISMISSAL_LIFE.tricycleGap) + past;
+    // It comes from the other side of the gate.
+    const there = stands < 0 && along(back, -stands),
+      at = there ? { ...there, hx: -there.hx, hy: -there.hy } : along(way, stands);
     if (!at) continue;
     const p = { x: at.x - at.hy * curb, y: at.y + at.hx * curb };
     if (p.x < 0 || p.y < 0 || p.x >= TILE_EXTENT || p.y >= TILE_EXTENT) continue;
@@ -305,7 +331,7 @@ function tricycles(
       side: tileToLngLat(entry.tile, { x: p.x - hy * perMeter, y: p.y + hx * perMeter }),
       vehicle: 'tricycle',
       paint: spec.paints[Math.floor(sample(seed, t, 16) * spec.paints.length)]!,
-      parked: true,
+      ...(!past && { parked: true }),
       flap: 0,
       fieldLabel: TRICYCLE_LABEL,
       drawSeed: drawSeedOf(seed, -2 - t),
@@ -332,6 +358,18 @@ export function dismissalLife(input: DismissalInput): VisibleAgent[] {
     )
     .map((item) => ({ ...item, d: (item.gate.lng - cx) ** 2 + (item.gate.lat - cy) ** 2 }))
     .sort((a, b) => a.d - b.d || a.gate.seed - b.gate.seed);
+  if (input.called) {
+    // Only those by their gates: the students are of the crowd (crowds/let-out.ts).
+    for (const { at, age } of input.called) {
+      const { to } = localMetricProjection(at);
+      const [first] = gates
+        .map((item) => ({ ...item, off: Math.hypot(...to([item.gate.lng, item.gate.lat])) }))
+        .filter(({ off }) => off < DISMISSAL_LIFE.called.near)
+        .sort((a, b) => a.off - b.off);
+      if (first) tricycles(input, first.entry, first.gate, 1 / metersPerUnit(first.entry.tile), out, age); // prettier-ignore
+    }
+    return out;
+  }
   for (const { entry, gate } of gates) {
     if (out.length >= DISMISSAL_LIFE.maxOnScreen) break;
     const perMeter = 1 / metersPerUnit(entry.tile);

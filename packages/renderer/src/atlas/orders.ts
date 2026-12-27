@@ -18,8 +18,8 @@ export class OrdersState {
   waiting: (Order & { asked: number })[] = [];
   private last = 0;
 
-  add(kind: OrderKind, at: Order['at'], now: number) {
-    this.waiting.push({ id: ++this.last, kind, at, asked: now });
+  add(kind: OrderKind, at: Order['at'], now: number, out?: Order['out']) {
+    this.waiting.push({ id: ++this.last, kind, at, asked: now, ...(out && { out }) });
   }
 }
 
@@ -29,6 +29,7 @@ const ORDERS: Record<OrderKind, true> = {
   repair: true,
   train: true,
   garbage: true,
+  letout: true,
 };
 export const isOrder = (tool: Tool): tool is OrderKind => Object.hasOwn(ORDERS, tool);
 

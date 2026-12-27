@@ -4,6 +4,7 @@ import type { Tool, ToolChange, ToolSaid } from '@atlas/renderer';
 import { localMetricProjection } from '@atlas/shared';
 import { useEffect } from 'react';
 import { useMouse } from '@/lib/screen';
+import { useLifeStore, type Jump } from '@/state/life';
 import { useAtlasInstance } from '@/state/store';
 import { useToolStore } from '@/state/tools';
 import { MapNote } from './MapNote';
@@ -44,6 +45,11 @@ const TEXTS: Record<Tool, { how: string } & Partial<Record<ToolSaid, string>>> =
     slow: 'Another train is on that track. Yours comes once it has left.',
     none: 'No railway there. Try closer to the tracks.',
   },
+  letout: {
+    how: 'a school or a church, and everyone comes out.',
+    comes: 'The bell rings, and everyone comes out{off}.',
+    none: 'Nobody to let out there. Try a school or a church.',
+  },
   garbage: {
     how: 'a street, and the garbage truck comes ringing its bell.',
     comes: 'The garbage truck is on its way to the marked spot{off}. It can take a minute or two.',
@@ -52,8 +58,30 @@ const TEXTS: Record<Tool, { how: string } & Partial<Record<ToolSaid, string>>> =
   },
 };
 /** For how long it says that something comes, s: by then that is there. */
-const LASTS: Partial<Record<Tool, number>> = { accident: 25, repair: 25, train: 40, garbage: 120 };
+const LASTS: Partial<Record<Tool, number>> = {
+  accident: 25,
+  repair: 25,
+  train: 40,
+  garbage: 120,
+  letout: 20,
+};
 const SLOW = 180;
+/** Why the map shows another moment than before, for as long as it does. */
+const JUMPS: Partial<Record<Tool, (when: string, of: ToolChange['of']) => string>> = {
+  letout: (when, of) => `${of === 'church' ? 'Church' : 'School'} is out: ${when}`,
+};
+const DAY = new Intl.DateTimeFormat('en', {
+  ...{ weekday: 'long', month: 'long', day: 'numeric', timeZone: 'UTC' },
+});
+const HOUR = new Intl.DateTimeFormat('en', {
+  ...{ hour: 'numeric', minute: '2-digit', timeZone: 'UTC' },
+});
+/** The day, if it is another one, and the hour. */
+const whenOf = ({ day, minutes }: Jump) =>
+  [
+    ...(day === undefined ? [] : [DAY.format(day * 86_400_000)]),
+    HOUR.format(minutes * 60_000),
+  ].join(', ');
 /** So near to the click, m, nobody has to be told where it is. */
 const BESIDE = 25;
 const WAYS = ['north', 'northeast', 'east', 'southeast', 'south', 'southwest', 'west', 'northwest'];
@@ -68,7 +96,8 @@ function offFrom({ from, at }: NonNullable<ToolChange['place']>): string {
 
 /** What a click on the map sets off now, and the way out of that (SPEC.md §4 "Set off"), or that it sends the rain cloud off. */
 export function ToolStatus() {
-  const { on, said, place, cloud } = useToolStore();
+  const { on, said, place, of, cloud } = useToolStore();
+  const jump = useLifeStore((s) => s.jump);
   const atlas = useAtlasInstance((s) => s.atlas);
   const mouse = useMouse();
   useEffect(() => {
@@ -83,7 +112,9 @@ export function ToolStatus() {
       <MapNote text={`${mouse ? 'Click' : 'Tap'} the map to send the rain cloud away.`} />
     ) : null;
   const { how, ...more } = TEXTS[on];
-  const why = said && more[said]?.replace('{off}', place ? offFrom(place) : '');
+  const why =
+    (said && more[said]?.replace('{off}', place ? offFrom(place) : '')) ??
+    (jump && JUMPS[on]?.(whenOf(jump), of));
   return (
     <MapNote
       text={why ?? `${mouse ? 'Click' : 'Tap'} ${how}`}

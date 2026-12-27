@@ -8,6 +8,8 @@ import { characterMeters } from '../characters';
 import { fanning } from './fire';
 import { feelAt } from './answers';
 import { dropHold } from './holds';
+import { stepJump } from './jump';
+import { callLetOut } from './let-out';
 import { parkCloud, sendCloudOff } from './little-cloud';
 import { reportOutage, streetsAround } from './mains';
 import { isOrder, stepOrders } from './orders';
@@ -24,6 +26,7 @@ const TOOLS = {
   zoom: {
     ...{ brownout: 15.5, fire: 16.5, rain: 17, lightning: 17 },
     ...{ accident: 16.5, repair: 16.5, train: 15.5, garbage: 16.5 },
+    letout: 16.5,
   } satisfies Record<Tool, number>,
   /** And so near. */
   near: 17.6,
@@ -41,11 +44,17 @@ export class ToolsState {
 const works = (atlas: AtlasState, tool: Tool) =>
   stormsHere(atlas) && (tool === 'brownout' ? atlas.life.enabled : lifeActive(atlas));
 
-const say = (atlas: AtlasState, said?: ToolSaid, place?: ToolChange['place']) =>
+const say = (
+  atlas: AtlasState,
+  said?: ToolSaid,
+  place?: ToolChange['place'],
+  more?: Pick<ToolChange, 'moment' | 'of'>,
+) =>
   atlas.emit('toolchange', {
     on: atlas.tools.on,
     ...(said && { said }),
     ...(place && { place }),
+    ...more,
   });
 
 export const setTool = (atlas: AtlasState, tool: Tool | null) => {
@@ -55,6 +64,7 @@ export const setTool = (atlas: AtlasState, tool: Tool | null) => {
   if (tools.on === 'brownout' && mains.power?.release(performance.now(), !lifeActive(atlas)))
     atlas.drawDirty = true;
   tools.on = tool;
+  atlas.jumps.clear();
   dropHold(atlas);
   // A click means one thing at a time, and the little cloud would have the first.
   if (tool && !sendCloudOff(atlas)) atlas.answers.clouds?.drop();
@@ -69,8 +79,10 @@ export const stepTools = (atlas: AtlasState) => {
   if (!lifeActive(atlas) || !stormsHere(atlas)) {
     atlas.orders.waiting = [];
     atlas.strikes.clear();
+    atlas.jumps.clear();
   }
   const now = performance.now();
+  stepJump(atlas, now);
   stepOrders(atlas, now, (said, place) => say(atlas, said, place));
   stepStrikes(atlas, now, (said) => atlas.tools.on === 'lightning' && say(atlas, said));
 };
@@ -101,6 +113,8 @@ export const useTool = (
   }
   if (on === 'rain') return say(atlas, parkCloud(atlas, [lng, lat]));
   if (on === 'lightning') return callStrike(atlas, point, pointerType, (said) => say(atlas, said));
+  if (on === 'letout')
+    return callLetOut(atlas, [lng, lat], now, (said, more) => say(atlas, said, undefined, more));
   if (isOrder(on)) {
     atlas.orders.add(on, [lng, lat], now);
     return say(atlas);

@@ -17,8 +17,9 @@ export function useChanged({ seasons, climate, streetWorks }: ChangedProps) {
   const past = usePastShown();
   const reduced = useReducedMotion();
   const preview = past ? undefined : seasons?.find((s) => s.id === season);
+  const jump = useLifeStore((s) => s.jump);
   const labels: string[] = [];
-  const live: Partial<LifePrefs> = {};
+  const live: Partial<LifePrefs> = jump && !past ? { jump: undefined } : {};
   if (time !== 'live') {
     labels.push(timeLabel(time));
     live.time = 'live';

@@ -32,6 +32,8 @@ import type { LegendFocus } from '../focus';
 import type { FollowState } from '../follow';
 import type { ShaderTiming } from '../gpu-context';
 import type { InView } from '../in-view';
+import type { LetOutKind } from '../life/crowds/let-out';
+import type { Moment } from './jump';
 import type { EmojiInView } from '../life/emoji-view';
 import type { FixtureVisibility } from '../life/fixtures';
 import type { GoldenTime } from '../life/golden';
@@ -110,6 +112,8 @@ export type LifeSettings = {
    * month of its own day.
    */
   month?: number | undefined;
+  /** The day, since 1970-01-01, that the map shows instead of today: its sun, seasons and classes. */
+  day?: number | undefined;
 };
 
 export type AtlasOptions = {
@@ -276,15 +280,30 @@ export type Tool = 'brownout' | 'fire' | 'rain' | 'lightning' | OrderKind;
  * What a click with it did: a block went `dark` or is `lit` again; a building `caught` fire, as many burn as
  * can be (`full`), or there was `none` that burns; a cloud was `parked`, or sent off again (`unparked`);
  * what was called for in the streets `comes`, later on if it is `slow`, or there are as many as there may be, or none can; or the map
- * went `nearer` first.
+ * went `nearer` first,
+ * or it makes a `jump` in time to where that can be.
  */
 export type ToolSaid =
-  'dark' | 'lit' | 'caught' | 'parked' | 'unparked' | 'comes' | 'slow' | 'full' | 'none' | 'nearer';
+  | 'dark'
+  | 'lit'
+  | 'caught'
+  | 'parked'
+  | 'unparked'
+  | 'comes'
+  | 'slow'
+  | 'full'
+  | 'none'
+  | 'nearer'
+  | 'jump';
 export type ToolChange = {
   on: Tool | null;
   said?: ToolSaid;
   /** Where somebody clicked, [lng, lat], and where what `comes` will be: the nearest place that it can. */
   place?: { from: readonly [number, number]; at: readonly [number, number] };
+  /** The moment that the map is to `jump` to (`LifeSettings`). */
+  moment?: Moment;
+  /** What was let out: a school or a church. */
+  of?: LetOutKind;
 };
 
 export type AtlasEventMap = {

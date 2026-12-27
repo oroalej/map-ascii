@@ -7,20 +7,22 @@ import { CalledRepairs } from './called-repairs';
 import { Crashes } from './crashes';
 import { GarbageRound } from './garbage-round';
 import type { LngLatBounds } from './procession';
+import type { LetOutKind } from './crowds/let-out';
 import type { LifeEnv, VisibleAgent } from './simulate';
 import { callTrain } from './world/arrivals';
 import type { LifeWorld } from './world/life-world';
 import { crashWorld } from './world/works';
 
-export const ORDER_KINDS = ['accident', 'repair', 'train', 'garbage'] as const;
+export const ORDER_KINDS = ['accident', 'repair', 'train', 'garbage', 'letout'] as const;
 export type OrderKind = (typeof ORDER_KINDS)[number];
 type LngLat = readonly [number, number];
 export type Order = {
   /** New for every one. */
   id: number;
   kind: OrderKind;
-  /** Where somebody clicked, [lng, lat]. */
+  /** Where somebody clicked, [lng, lat]; or about where the school or the church is that lets `out`. */
   at: LngLat;
+  out?: LetOutKind;
 };
 /**
  * What comes of it: it `comes`, to `at`, the nearest place where it can, or later on (`slow`); there
@@ -75,7 +77,7 @@ export class Orders {
       if (!orders.some((order) => order.id === id)) this.answers.delete(id);
     this.receipts = [...this.answers.values()];
   }
-  private begin({ id, kind, at }: Order): Comes | 'none' | 'full' | Waiting {
+  private begin({ id, kind, at, out }: Order): Comes | 'none' | 'full' | Waiting {
     const { world } = this;
     if (kind === 'accident') {
       const looks = (world.crash ??= new Crashes(undefined, crashWorld(world))).call(at);
@@ -93,6 +95,15 @@ export class Orders {
         const { answer } = train;
         if (!answer || answer === 'none') return answer;
         return { at: there, ...(answer === 'slow' && { slow: true as const }) };
+      };
+    }
+    if (kind === 'letout') {
+      const leaving = out && world.crowds?.letOut(out, at);
+      if (!leaving) return 'none';
+      return () => {
+        const { gate, none } = leaving(),
+          there = gate && world.crowds?.placeOf(gate);
+        return there ? { at: there } : none ? 'none' : undefined;
       };
     }
     if (this.trucks.length >= MOST_TRUCKS) return 'full';

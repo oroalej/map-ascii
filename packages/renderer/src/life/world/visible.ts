@@ -939,11 +939,15 @@ function withDismissal(
   maxAgents: number,
 ) {
   const field = weather.field;
-  if (field?.dismissal === undefined || bandVisibility(LIFE_ZOOM.person, zoom) < 1) return admitted;
+  // By then there are some at every school.
+  const called = field?.dismissal === undefined ? world.crowds?.freed : undefined;
+  if (bandVisibility(LIFE_ZOOM.person, zoom) < 1) return admitted;
+  if (field?.dismissal === undefined && !called?.length) return admitted;
   const frame = dismissalLife({
     tiles: [...world.tiles.values()].map((life) => ({ tile: life.tile, geo: life.geo })),
-    after: field.dismissal,
-    time: field.time,
+    after: field?.dismissal ?? 0,
+    time: field?.time ?? 0,
+    ...(called && { called }),
     center,
     bounds,
     crowd,

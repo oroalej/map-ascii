@@ -37,7 +37,8 @@ describe('after Mass', () => {
   it('the streets fill at once and empty slowly', () => {
     const over = 540 + MASS.lasts;
     expect(at(over - 1)).toBe(0);
-    expect(at(over)).toBe(1);
+    expect(at(over)).toBe(0);
+    expect(at(over + 0.1)).toBeGreaterThan(0.95);
     expect(at(over + MASS.leaves / 2)).toBeCloseTo(0.6);
     expect(at(over + MASS.leaves)).toBe(0);
     expect(at(over, 3)).toBe(0);

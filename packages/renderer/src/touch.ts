@@ -19,6 +19,7 @@ import { splash } from './touch/water';
 export { bubbleOf } from './carry';
 export { hutGround } from './touch/building';
 export { calledFor } from './touch/called';
+export { ringBell } from './touch/bell';
 export { ChurchBells } from './church-bells';
 export { Breaking } from './touch/branch';
 export { asAnswered, Glide, sameOrder } from './life/glide';

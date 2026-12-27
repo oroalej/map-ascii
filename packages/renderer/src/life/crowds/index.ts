@@ -33,6 +33,7 @@ import { Waves } from './waves';
 import { figureOf, type Figure } from './afoot';
 import type { CabTraffic } from './cabs';
 import { coversBy, type Aside } from './covers';
+import { LetOut, type LetOutKind, type LettingOut } from './let-out';
 import { Lines, WAITS } from './lines';
 import type { Trail } from './trails';
 import { seedOf, type Rides } from '../rides';
@@ -41,7 +42,7 @@ import type { Activity } from '../config';
 import type { SignalOffsets } from '../signals';
 import type { RunningTrain } from '../train-motion';
 import type { Plan } from './streets';
-import { EXTENT } from '../../raster/tile-space';
+import { EXTENT, lngLatToTile } from '../../raster/tile-space';
 
 export const CROWDS = {
   /** At most so many of them are drawn at once, groups counted as one. */
@@ -87,6 +88,7 @@ export class Crowds {
   private readonly walkers = new CrowdWalkers();
   private readonly tide = new Tide(this.walkers);
   private readonly mass = new Mass(this.walkers);
+  private readonly out = new LetOut(this.walkers);
   private readonly lines: Lines;
   private readonly trains: TrainCrowds;
   private readonly waves: Waves;
@@ -132,8 +134,8 @@ export class Crowds {
   }
 
   private empty() {
-    const { walkers, tide, mass, lines, trains, waves, market } = this;
-    for (const part of [walkers, tide, mass, lines, trains, waves, market]) part.clear();
+    const { walkers, tide, mass, out, lines, trains, waves, market } = this;
+    for (const part of [walkers, tide, mass, out, lines, trains, waves, market]) part.clear();
   }
   clear() {
     this.empty();
@@ -141,6 +143,23 @@ export class Crowds {
     this.net = undefined;
     this.minutes = undefined;
     this.from = undefined;
+  }
+
+  /** Has everyone come out of a school or a church; `undefined` where nobody would be seen doing so. */
+  letOut(kind: LetOutKind, at: readonly [number, number]): (() => LettingOut) | undefined {
+    return this.net && this.out.call(kind, onPlan(this.net.plan, at));
+  }
+  /** The schools that have just been let out, by their gates, [lng, lat], and how long ago, s. */
+  get freed(): { at: [number, number]; age: number }[] {
+    const { net, out } = this;
+    if (!net) return [];
+    return out.on.flatMap(({ kind, gate, age }) =>
+      kind === 'school' && gate ? [{ at: net.plan.lngLat(gate), age }] : [],
+    );
+  }
+  /** Where that is, [lng, lat]. */
+  placeOf(at: Point): [number, number] | undefined {
+    return this.net?.plan.lngLat(at);
   }
 
   /** `near`: people are to be seen at this zoom. */
@@ -194,6 +213,7 @@ export class Crowds {
     const school = classes !== undefined && now.minutes < classes;
     this.tide.step(dt, { level, school, busy }, net, view, fresh);
     this.mass.step(dt, afterMass(this.config.mass, now), net, view, fresh);
+    this.out.step(dt, net, view);
     this.lines.step(dt, { minutes: now.minutes, rush: Math.abs(level), rain }, net, view, traffic);
     this.trains.step(dt, busy, net, view, fresh);
     const { clock, signalOffsets: offsets } = this.world;
@@ -319,6 +339,10 @@ export class Crowds {
     }));
   }
 }
+
+const WORLD = { z: 0, x: 0, y: 0 };
+const onPlan = (plan: Plan, [lng, lat]: readonly [number, number]) =>
+  plan.from(WORLD, lngLatToTile(WORLD, lng, lat));
 
 /** How far two hours are apart, min, round the clock. */
 function apart(a: number, b: number) {

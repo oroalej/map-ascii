@@ -113,6 +113,7 @@ const PLACES: Record<
     | 'gust'
     | 'cloud'
     | 'raincloud'
+    | 'letout'
     | 'falls'
     | 'signal'
     | 'flashlight'
@@ -392,6 +393,14 @@ export function answer(
       return { name: 'drip', after, gain: loud * gain, rate };
     });
     return [{ name: 'waft', gain }, ...(tap.rains ? drops : [])];
+  }
+  // The bell of the school, and the children who have waited for it. Not every church has one.
+  if (tap.kind === 'letout') {
+    if (past) return [];
+    if (tap.of === 'school')
+      return [{ name: 'schoolBell' }, { name: 'cheer', after: 1.6, gain: 0.5, rate: 1.25 }, { name: 'kids', after: 2.8 }]; // prettier-ignore
+    const bell = tap.bell;
+    return bell ? STROKES.map(([after, gain]) => ({ name: 'bell', ...ownBell(bell), after, gain })) : []; // prettier-ignore
   }
   // It comes with a breath of air and its first drops, before the rain itself is heard, and goes
   // with a lighter breath and the last one.

@@ -28,6 +28,7 @@ const MOODS: Record<OrderKind, EmojiMood> = {
   repair: 'roadwork',
   train: 'train',
   garbage: 'garbage',
+  letout: 'bell',
 };
 
 export function calledFor(kind: OrderKind, at: readonly [number, number]): Touch {

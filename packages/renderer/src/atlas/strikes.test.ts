@@ -18,7 +18,11 @@ function map(calm = 0) {
     does = vi.fn();
   const atlas = {
     ...{ strikes: new StrikesState(), storm: { bolts: { land } }, weather: {}, modules: {} },
-    ...{ mains: { power: { calm } }, camera: { lng: 123.2, lat: 13.6, zoom: 18 }, focus: normalizeFocus(null) },
+    ...{
+      mains: { power: { calm } },
+      camera: { lng: 123.2, lat: 13.6, zoom: 18 },
+      focus: normalizeFocus(null),
+    },
   } as unknown as AtlasState;
   const click = (since: number) =>
     (atlas.strikes.waits = { at: AT, point: [600, 300], high: 0, does, since });

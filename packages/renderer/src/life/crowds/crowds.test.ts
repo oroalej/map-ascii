@@ -5,6 +5,7 @@ import { crowdTown, PLACES, type CrowdTown } from '../testing/crowd-town';
 import { at, home } from '../testing/service';
 import { lngLatToTile } from '../../raster/tile-space';
 import { Patience } from '../pokes';
+import { TRICYCLE_LABEL } from '../dismissal';
 import { LINES } from './lines';
 import { spacing } from './stands';
 import type { CrowdWalker } from './walkers';
@@ -187,6 +188,39 @@ describe('after Mass', () => {
     expect(out.every(({ company }) => company.length > 1)).toBe(true);
     const church = spot(t, PLACES.church);
     expect(out.every(({ out: from }) => dist(from, church) < 40)).toBe(true);
+  });
+});
+
+describe('a school or a church that is let out', () => {
+  const near = (t: CrowdTown, p: readonly [number, number]) => (one: CrowdWalker) =>
+    dist(one.out, spot(t, p)) < 60;
+  it('has students pour out at any hour, most of them at once, and tricycles come for them', () => {
+    const t = crowdTown(NOON);
+    t.until(() => false, 2);
+    const tell = t.crowds().letOut('school', at(PLACES.school))!;
+    const freed = () => t.parts().walkers.all.filter(({ scene }) => scene === 'freed');
+    expect(t.until(() => freed().length > 25, 25, 0.1)).toBeLessThan(25);
+    expect(freed().every(near(t, PLACES.school))).toBe(true);
+    expect(tell()).toMatchObject({ kind: 'school', gate: expect.any(Object) });
+    expect(dist(tell().gate!, spot(t, PLACES.school))).toBeLessThan(60);
+    const tricycles = t.sees().filter(({ fieldLabel }) => fieldLabel === TRICYCLE_LABEL);
+    expect(tricycles.length).toBeGreaterThan(1);
+    t.until(() => !t.crowds().freed.length, 120, 0.1);
+    expect(t.sees().some(({ fieldLabel }) => fieldLabel === TRICYCLE_LABEL)).toBe(false);
+  });
+  it('has families leave a church', () => {
+    const t = crowdTown(NOON, 0);
+    t.until(() => false, 2);
+    t.crowds().letOut('church', at(PLACES.church));
+    const out = () => t.parts().walkers.all.filter(({ scene }) => scene === 'mass');
+    expect(t.until(() => out().length > 15, 25, 0.1)).toBeLessThan(25);
+    expect(out().every(near(t, PLACES.church))).toBe(true);
+  });
+  it('is told where there is no such place', () => {
+    const t = crowdTown(NOON);
+    t.until(() => false, 2);
+    const tell = t.crowds().letOut('school', at([420, 420]))!;
+    expect(t.until(() => !!tell().none, 30)).toBeLessThan(30);
   });
 });
 

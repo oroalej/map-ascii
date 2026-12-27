@@ -3,7 +3,7 @@ import { act, createElement, Fragment } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { SMALL_SCREEN } from '@/lib/screen';
-import { useLifeStore } from '@/state/life';
+import { lifeSettings, useLifeStore } from '@/state/life';
 import { useMenuStore } from '@/state/menu';
 import { useAtlasInstance } from '@/state/store';
 import { cloudChanged, toolChanged, useToolStore } from '@/state/tools';
@@ -48,7 +48,7 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 const buttons = () => [...container.querySelectorAll<HTMLButtonElement>('[role=group] button')];
-const NAMES = ['Brownout', 'Fire', 'Rain', 'Accident', 'Road repair', 'Train', 'Garbage truck']; // prettier-ignore
+const NAMES = ['Brownout', 'Fire', 'Lightning', 'Rain', 'Accident', 'Road repair', 'Train', 'Garbage truck', 'Let out']; // prettier-ignore
 const [BROWNOUT, FIRE] = [0, 1] as const;
 const press = (nth: number) => act(() => buttons()[nth]!.click());
 /** Which of them are on. */
@@ -170,4 +170,24 @@ it('says how again once what a click called for is there', () => {
   } finally {
     vi.useRealTimers();
   }
+});
+
+it('jumps to when a school lets out, says so, and goes back once it is off', () => {
+  useLifeStore.setState({ time: 'night', month: undefined, jump: undefined });
+  show();
+  tell({ on: 'letout' });
+  expect(status()).toMatch(/^Click a school or a church/);
+  // Monday, January 4, 2027.
+  const moment = { day: 20_822, minutes: 990, month: 1 };
+  tell({ on: 'letout', said: 'jump', moment, of: 'school' });
+  expect(lifeSettings(useLifeStore.getState())).toMatchObject({ time: 990, day: 20_822, month: 1 });
+  expect(status()).toBe('School is out: Monday, January 4, 4:30 PM');
+  const place = { from: [123.2, 13.6], at: [123.2, 13.6] } as const;
+  tell({ on: 'letout', said: 'comes', place });
+  expect(status()).toBe('The bell rings, and everyone comes out.');
+  tell({ on: 'letout' });
+  expect(status()).toBe('School is out: Monday, January 4, 4:30 PM');
+  stop();
+  const back = lifeSettings(useLifeStore.getState());
+  expect([back.time, back.day, back.month]).toEqual([22 * 60, undefined, undefined]);
 });
