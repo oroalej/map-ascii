@@ -1,4 +1,9 @@
-import { placeSpeech, speechPlacementEnvelope, type SpeechRect } from './speech-layout';
+import {
+  placeSpeech,
+  speechPlacementEnvelope,
+  type SpeechRect,
+  type SpeechSide,
+} from './speech-layout';
 // Matches the 14px extension of .thought::after and its below variant in SpeechBubbles.module.css.
 const THOUGHT_DOT_EXTENT = 14;
 export type BubbleLayout = {
@@ -8,8 +13,10 @@ export type BubbleLayout = {
   point: readonly [number, number];
   under?: number | undefined;
   size: { width: number; height: number };
-  /** It may lie over a map label where nothing else is free (`EmojiCue.event`). */
+  /** It may lie over a map label where nothing else is free (`EmojiCue.event`), as words always may. */
   event?: boolean;
+  /** Where it was the last time. */
+  before?: SpeechSide | undefined;
 };
 /** Shared production layout. Each pair either commits every body and thought dot, or none. */
 export function layoutBubbles(
@@ -41,20 +48,18 @@ export function layoutBubbles(
       const point: [number, number] = [cue.point[0] + origin.left, cue.point[1] + origin.top];
       const size = { ...cue.size, height: cue.size.height + (emoji ? THOUGHT_DOT_EXTENT : 0) };
       const envelope = speechPlacementEnvelope(point, size, viewport, cue.under);
-      const nearby = emoji
-        ? mapLabels.filter(
-            (label) =>
-              label.left < envelope.left + envelope.width &&
-              label.left + label.width > envelope.left &&
-              label.top < envelope.top + envelope.height &&
-              label.top + label.height > envelope.top,
-          )
-        : [];
+      const nearby = mapLabels.filter(
+        (label) =>
+          label.left < envelope.left + envelope.width &&
+          label.left + label.width > envelope.left &&
+          label.top < envelope.top + envelope.height &&
+          label.top + label.height > envelope.top,
+      );
       const place = (taken: readonly SpeechRect[]) =>
-        placeSpeech(point, size, viewport, taken, cue.under);
+        placeSpeech(point, size, viewport, taken, cue.under, cue.before);
       const footprint =
         (nearby.length ? place([...occupied, ...nearby]) : undefined) ??
-        (!nearby.length || cue.event ? place(occupied) : undefined);
+        (!nearby.length || cue.event || !emoji ? place(occupied) : undefined);
       if (!footprint) break;
       occupied.push(footprint);
       placed.push([
