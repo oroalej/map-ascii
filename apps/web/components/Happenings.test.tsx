@@ -185,9 +185,9 @@ it('jumps to when a school lets out, says so, and goes back once it is off', () 
   tell({ on: 'letout', said: 'jump', moment, of: 'school' });
   expect(lifeSettings(useLifeStore.getState())).toMatchObject({ time: 990, day: 20_822, month: 1 });
   expect(status()).toBe('School is out: Monday, January 4, 4:30 PM');
-  const place = { from: [123.2, 13.6], at: [123.2, 13.6] } as const;
-  tell({ on: 'letout', said: 'comes', place });
-  expect(status()).toBe('The bell rings, and everyone comes out.');
+  const place = { from: [123.2, 13.6], at: [123.2, 13.6004] } as const;
+  tell({ on: 'letout', said: 'comes', place, of: 'school' });
+  expect(status()).toBe('School is out, 40 m to the north: Monday, January 4, 4:30 PM');
   tell({ on: 'letout' });
   expect(status()).toBe('School is out: Monday, January 4, 4:30 PM');
   stop();

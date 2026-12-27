@@ -105,10 +105,10 @@ const SLOW = 180;
 /** And that one is there, or got lost, s. */
 const CAME = 20;
 /** Why the map shows another moment than before, for as long as it does. */
-const JUMPS: Partial<Record<Tool, (when: string, of: ToolChange['of']) => string>> = {
+const JUMPS: Partial<Record<Tool, (when: string, of: ToolChange['of'], off: string) => string>> = {
   farm: (when) => `Morning on the farm: ${when}`,
   kites: (when) => `Kites by day: ${when}`,
-  letout: (when, of) => `${of === 'church' ? 'Church' : 'School'} is out: ${when}`,
+  letout: (when, of, off) => `${of === 'church' ? 'Church' : 'School'} is out${off}: ${when}`,
 };
 const DAY = new Intl.DateTimeFormat('en', {
   ...{ weekday: 'long', month: 'long', day: 'numeric', timeZone: 'UTC' },
@@ -153,10 +153,14 @@ export function ToolStatus() {
       <MapNote text={`${mouse ? 'Click' : 'Tap'} the map to send the rain cloud away.`} />
     ) : null;
   const { how, ...more } = TEXTS[on];
+  const off = place ? offFrom(place) : '',
+    jumped = jump && JUMPS[on]?.(whenOf(jump), of, off);
   const why =
-    (said && more[said]?.replace('{off}', place ? offFrom(place) : '')) ??
+    // Why it is another day says enough about who comes out.
+    (on === 'letout' && said === 'comes' ? jumped : undefined) ??
+    (said && more[said]?.replace('{off}', off)) ??
     (on === 'farm' && said === 'comes' && of ? WORK[of] : undefined) ??
-    (jump && JUMPS[on]?.(whenOf(jump), of));
+    jumped;
   return (
     <MapNote
       text={why ?? `${mouse ? 'Click' : 'Tap'} ${how}`}
