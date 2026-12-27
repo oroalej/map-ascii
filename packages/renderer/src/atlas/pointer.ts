@@ -7,7 +7,7 @@ import { LifeHoverController } from '../life/hover';
 import { labelsCoverPoint, type lifeRaster } from '../passes';
 import type { FeatureInfo } from '../raster/geometry';
 import { MAX_HIGHLIGHT, Picker, type PickResult } from '../picking';
-import { awaitClaim, isPlaceItself, namedAt } from './claims';
+import { awaitClaim, isPlaceItself, namedAt, placeLeft } from './claims';
 import { handsOn } from './holds';
 import { lampAt, signalAt } from './mains';
 import { cellDev } from './picture';
@@ -105,7 +105,7 @@ export class PointerState {
         };
         if (click) {
           awaitClaim(atlas, point, (taken, named) => {
-            const feature = taken ? null : placeOf(named ?? hit);
+            const feature = placeLeft(atlas, taken, placeOf(named ?? hit));
             atlas.clicks.tapFactual = !!feature;
             const [lng, lat] = viewportFor(at, size).unproject(foot);
             atlas.emit('click', { featureId: feature?.id ?? null, feature, point, lngLat: [lng, lat] }); // prettier-ignore

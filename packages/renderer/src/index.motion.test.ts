@@ -2735,6 +2735,8 @@ describe('live motion preference', () => {
       const statue = { id: 'feature/7', class: 'monument' };
       type Found = Partial<Parameters<Parameters<typeof TapCapture.captureTap>[6]>[0]>;
       const open = async (more: Partial<AtlasOptions> = {}) => {
+        labelFixture.open = 7;
+        onTestFinished(() => void (labelFixture.open = 0));
         await night({ ...more, interactive: ({ id }) => id === 'feature/7' });
         const clicked = vi.fn();
         atlas.on('click', clicked);
@@ -2816,6 +2818,25 @@ describe('live motion preference', () => {
         festive.mockRestore();
       });
 
+      it('opens a building that the click is found to be on, though what answered is beside it', async () => {
+        const { pick, facts } = await open();
+        const clickOn = (answer: 'flags' | undefined, ground?: { kind: string }) => {
+          finds({}, ground, hut);
+          const festive = vi.spyOn(EventsModule, 'tapFestive').mockReturnValue(answer);
+          tap(beside);
+          pick(beside);
+          festive.mockRestore();
+          return facts().at(-1);
+        };
+        expect(clickOn('flags')).toBe('none');
+        expect(clickOn(undefined, { kind: 'building' })).toBe('none');
+        // Now the place is a building.
+        labelFixture.open = 0;
+        expect(clickOn('flags')).toBe('facts');
+        expect(clickOn(undefined, { kind: 'building' })).toBe('facts');
+        expect(clickOn(undefined, { kind: 'crown' })).toBe('none');
+      });
+
       it('waits until it is known who is there, whichever is known first', async () => {
         const { pick, facts } = await open();
         let answer: (() => void) | undefined;
@@ -2894,8 +2915,6 @@ describe('live motion preference', () => {
 
       it('steps back under the mouse while it is on somebody, or on a lamp', async () => {
         await open();
-        labelFixture.open = 7;
-        onTestFinished(() => void (labelFixture.open = 0));
         let place: string | null | undefined;
         atlas.on('hover', ({ featureId }) => (place = featureId));
         const somebody = vi.spyOn(LifeHoverController.prototype, 'onSomebody', 'get');

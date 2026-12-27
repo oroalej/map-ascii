@@ -28,6 +28,7 @@ import {
   isThing,
   openClaim,
   settleClaim,
+  type Taken,
 } from './claims';
 import { sharedTime } from './day';
 import type { FestiveClick } from '../festive/types';
@@ -193,7 +194,7 @@ const tapGround = (
   // It is gone since the map was resized, and can't be read anymore.
   if (atlas.picture.targets !== target) return false;
   /** Whether somebody or something took the click, or it is the place's round it. */
-  const settle = (taken: boolean) => settleClaim(claim, taken);
+  const settle = (taken: Taken) => settleClaim(claim, taken);
   readTapped(atlas, tap.at, target, (clicked, feature) => {
     // A lamp's own switch is at its head; what the season has hung beside that answers for itself.
     if (
@@ -221,7 +222,7 @@ const tapGround = (
       return;
     }
     if (stands) {
-      settle(!isPlaceItself(atlas, feature));
+      settle(!isPlaceItself(atlas, feature) && 'beside');
       return pressRaised(atlas, stands);
     }
     const [lng, lat] = tap.at;
@@ -246,7 +247,7 @@ const tapGround = (
       ground && ground.kind !== 'flood'
         ? undefined
         : atlas.storm.drains?.tap(tap.at, characterMeters(atlas.camera));
-    settle(!!drain || (!!ground && isThing(atlas, ground)));
+    settle(!!drain || (ground ? isThing(atlas, ground) : false));
     if (drain) return answerDrain(atlas, drain, tap);
     // Rainwater ripples as well, and carries that off. Nothing falls or starts there.
     const stream = ground
@@ -370,7 +371,7 @@ export const tapAt = (atlas: AtlasState, point: [number, number], pointerType: s
     if (thing && target && atlas.modules.touch && cells.placement)
       readTapped(atlas, [at[0], at[1]], target, (_ground, feature) => {
         const lit = lampAnswers(atlas, lamp, feature);
-        settleClaim(claim, lit || (!!stands && !isPlaceItself(atlas, feature)));
+        settleClaim(claim, lit || (!!stands && !isPlaceItself(atlas, feature) && 'beside'));
         if (!lit && stands) pressRaised(atlas, stands);
       });
     else {

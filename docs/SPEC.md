@@ -920,8 +920,8 @@ A "Sound" toggle in the menu, off until the visitor turns it on and remembered i
 **Whose click it is.** Places with facts are full of life, so a click or a tap in one goes to the closest thing first, and opens the facts only if nothing there takes it. The same rule holds by mouse and by touch, with Tilt, and in past years.
 - *They take it, and no facts open:* people, animals, vehicles, crowds and spirits; trees and ponds; streetlights, traffic lights and parols; candles, rides, stalls, flags, Christmas trees and whatever else a season or an event has put there; a building without facts of its own, and walls and roofs that stand up with Tilt; storm drains.
 - *The place keeps it, and its facts open:* its paving, its lawn, a flood on it, and the building or statue itself. Those may answer as well: a church rings, a door is knocked on, and on New Year's Eve a firework goes up from wherever one clicks.
-- A click on the place's **name** always opens its facts, whoever stands under it. So they are in reach however crowded it is.
-- A building, a statue or an eatery's sign with facts is what was clicked, not the lamp beside it or the crowd that fills the street in front of it. In a plaza or on a campus those come first.
+- A click on the place's **name** always opens its facts, whoever stands under it. So they are in reach however crowded it is, and so are those of an eatery that is only a name on the map.
+- A building or a statue with facts is what was clicked, not the lamp beside it, the flags over it or the crowd that fills the street in front of it. In a plaza or on a campus those come first.
 - The mouse shows it beforehand: on somebody, on a lit lamp or on a cloud the place is not lit up and its name doesn't show, and on the rest of it they do. Trees, ponds and what a season has put there don't show it.
 - Brownout, Fire and the rain cloud take every click before all of this.
 

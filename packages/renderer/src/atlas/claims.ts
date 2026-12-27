@@ -10,14 +10,19 @@ import type { TouchedGround } from '../touch/ground';
 import { labelPicking } from './cells';
 import type { AtlasState } from './state';
 
-type Placed = (taken: boolean, named?: number) => void;
+/**
+ * Whether somebody or something took a click. `beside`: something did that leaves it to a building or a
+ * statue with facts (`isPlaceItself`), if the click is found to have been on one.
+ */
+export type Taken = boolean | 'beside';
+type Placed = (taken: Taken, named?: number) => void;
 export type Claim = {
   /** The click, by which its pick is known again. */
   point: readonly [number, number];
   /** The place whose name was clicked, by its feature index. */
   named: number | undefined;
   /** Whether somebody or something answered it, once that is known. */
-  taken?: boolean;
+  taken?: Taken;
   /** What the place does once that is known. */
   place?: Placed | undefined;
 };
@@ -32,7 +37,7 @@ export const dropClaim = ({ clicks }: AtlasState) => {
 };
 
 /** The first answer counts. */
-export const settleClaim = (claim: Claim, taken: boolean) => {
+export const settleClaim = (claim: Claim, taken: Taken) => {
   if (claim.taken !== undefined) return;
   claim.taken = taken;
   claim.place?.(taken, claim.named);
@@ -79,6 +84,10 @@ export const isPlaceItself = (atlas: AtlasState, feature: FeatureInfo | null) =>
   return !!place.height || MARKS.includes(place.class);
 };
 
+/** The place that a click is for after all, if there is one there: none, if something else took it. */
+export const placeLeft = (atlas: AtlasState, taken: Taken, place: FeatureInfo | null) =>
+  taken === true || (taken && !isPlaceItself(atlas, place)) ? null : place;
+
 /** What a click does wherever it is, on nothing in particular (festive/new-year.ts, street.ts, undas.ts, river.ts). */
 const ANYWHERE = /^(new-year-(?!horns)|street-petals|undas-candle|river-candle)/;
 /** What everybody does who has come, all over the ground that they fill, and the flags over a street. */
@@ -87,14 +96,17 @@ const AROUND = /^(flags$|(assembly|climb|meet|new-year|parade|practice|river|str
  * Whether what an event or a season answered was one of its people or things, and not only the place
  * where it goes on. `itself`: the click was on a building or a mark with facts (`isPlaceItself`).
  */
-export const isTheirs = (of: FestiveTapKind | MainsTap, itself: boolean) =>
-  !(itself ? AROUND : ANYWHERE).test(of);
+export const isTheirs = (of: FestiveTapKind | MainsTap, itself: boolean): Taken => {
+  if (ANYWHERE.test(of)) return false;
+  return AROUND.test(of) ? !itself && 'beside' : true;
+};
 
 /**
  * Whether a reaction of the ground is that of a thing on it: of a tree, a pond or a building without
  * facts of its own, but not of a lawn.
  */
-export const isThing = (atlas: AtlasState, { kind, feature }: TouchedGround) =>
-  kind === 'crown' ||
-  (kind === 'water' && !(feature && factual(atlas, feature))) ||
-  (kind === 'building' && !!feature && !factual(atlas, feature));
+export const isThing = (atlas: AtlasState, { kind, feature }: TouchedGround): Taken => {
+  if (kind === 'crown') return true;
+  if (kind === 'water') return !(feature && factual(atlas, feature));
+  return kind === 'building' && !!feature && !factual(atlas, feature) && 'beside';
+};
