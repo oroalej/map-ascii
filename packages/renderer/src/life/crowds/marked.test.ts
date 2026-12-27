@@ -9,7 +9,7 @@ import { onFoot } from './afoot';
 import { alone } from './company';
 import type { Line } from './lines';
 import { MARKED } from './marked';
-import { waitsAt } from './stands';
+import { beside, waitsAt } from './stands';
 
 type Place = readonly [number, number];
 const [NOON, NIGHT] = [12 * 60, 23 * 60 + 30];
@@ -61,6 +61,20 @@ describe('where the pack has public transport wait', () => {
       if (goal.stand === undefined && stand.craft === 'tricycle')
         for (const place of [TRICYCLES, JEEPNEYS])
           expect(dist(stand.at, spot(t, middle(place)))).toBeGreaterThan(MARKED.clears.tricycle);
+  });
+
+  it('nobody else stops for passengers right beside it', () => {
+    const { plan } = t.parts().net,
+      { stand } = line(t, 1),
+      { link, head, side, slots } = stand;
+    const lined = (along: number, off: number) =>
+      t.lives().some((life) => life.scenes.lined!(plan.into(life.tile, beside(link, along, off))));
+    const curb = side * (link.width / 2 + 0.75);
+    t.until(() => false, 3);
+    expect(lined(head, curb)).toBe(true);
+    expect(lined(head - (slots - 1) * 7, curb)).toBe(true);
+    expect(lined(head, -curb)).toBe(false);
+    expect(lined(head - slots * 7 - 20, curb)).toBe(false);
   });
 
   it('only a driver of theirs calls where they are bound for', () => {
