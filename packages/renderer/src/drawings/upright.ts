@@ -22,7 +22,7 @@ import {
 } from '../shaders/drawings/upright';
 import { sunward } from '../sunlight';
 import type { TileId } from '../tiles';
-import { drawingUniforms, Marked, windUniforms, type Drawing } from './frame';
+import { copyPicks, drawingUniforms, Marked, windUniforms, type Drawing } from './frame';
 import { stampSheet, stampSize, type Looks, type Stamp } from './furniture';
 import { shownOf, tiltUniforms } from './tilt';
 
@@ -71,6 +71,8 @@ export class Uprights<Name extends string = string> {
   tile: TileId = { z: 16, x: 0, y: 0 };
   /** Tile units in a meter. */
   meter = 1;
+  /** Whether any of them is a wire that sags. */
+  hangs = false;
   /** Once they are `sorted`: where each begins, from north to south, and how far the longest goes on. */
   private tops?: { from: Float32Array; longest: number } | undefined;
 
@@ -87,6 +89,7 @@ export class Uprights<Name extends string = string> {
     this.tile = tile;
     this.meter = 1 / metersPerUnit(tile);
     this.length = 0;
+    this.hangs = false;
     this.version++;
     this.tops = undefined;
   }
@@ -173,6 +176,7 @@ export class Uprights<Name extends string = string> {
     const drawn = words === undefined ? glyph : 256 + this.named(words);
     const way = apart(from, to);
     const pieces = sag ? PIECES : 1;
+    this.hangs ||= sag > 0;
     for (let i = 0; i < pieces; i++)
       this.add(
         from,
@@ -337,11 +341,15 @@ export function drawUprights(
   const own = ready(gl, programs, uprights);
   startAt(gl, own, first);
   const { vao, stamps, places } = own;
+  // Wires hang before many a wall, and would cut the names on it to pieces.
+  const yields = tells && uprights.hangs;
+  if (yields) copyPicks(gl, frame);
   raise(info, { vao, count, tells, aloft: uprights.aloft }, gl, programs, targets, frame, {
     u_place,
     u_stamps: stamps,
     u_places: places,
     u_over: uprights.over,
+    ...(yields && { u_yields: true, u_flat: frame.picks }),
   });
 }
 
@@ -388,6 +396,8 @@ export function raise(
       u_day: frame.daylight * (1 - 0.4 * (frame.weather.gloom ?? frame.weather.rain)),
       u_tells: false,
       u_over: false,
+      u_yields: false,
+      u_flat: targets.glyphTex,
       ...given,
     },
     programs.fullUniforms,
