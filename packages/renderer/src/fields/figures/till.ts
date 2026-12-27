@@ -8,33 +8,33 @@ import { figuresOf } from '../../drawings/stamps';
 const TEXT = String.raw`
 $ lifts
         :        
- x##-o  :  xppls 
- =##O   :  uppc  
- x##-o  :  xppls 
+ x88-o  :  xppls 
+ =88O   :  uppc  
+ x88-o  :  xppls 
         :        
 -
  o o  :  s s 
  |O|  :  lcl 
-x###x : xpppx
+x888x : xpppx
  " "  :  u u 
       :      
 -
      o  :      s 
-   #O|  :    pcl 
-  ##/-o :   pplls
-  "##   :   upp  
+   8O|  :    pcl 
+  88/-o :   pplls
+  "88   :   upp  
         :        
 =
-  #-  :   pl 
- =#O  :  upc 
-  #-  :   pl 
+  8-  :   pl 
+ =8O  :  upc 
+  8-  :   pl 
 -
  'O'  :  lcl 
-x###x : xpppx
+x888x : xpppx
       :      
 -
    O' :    cl
- x##- :  xppl
+ x88- :  xppl
   '   :   u  
 $ leans
         :        

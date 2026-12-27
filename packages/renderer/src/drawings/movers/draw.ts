@@ -27,6 +27,7 @@ import {
   flagsOf,
   isParked,
   isParkedCar,
+  limbOf,
   lingers,
   list,
   lowest,
@@ -299,6 +300,8 @@ function seat(
       open: opens[one]!,
       stands: stands[one]!,
       mingles: mixes[one]!,
+      self: one,
+      of: limbOf[one]!,
       airy: bare && !!(flagsOf(one) & CellBit.bird),
       whole: !!(flagsOf(one) & Flag.whole),
     };

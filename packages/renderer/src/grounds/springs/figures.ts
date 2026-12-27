@@ -9,74 +9,74 @@ import { figuresOf } from '../../drawings/stamps';
 
 const TEXT = String.raw`
 $ soaks
- #  :  p 
+ 8  :  l 
  @) :  ch
- #  :  p 
+ 8  :  d 
 -
-o#  : sp 
+o8  : sl 
  @) :  ch
-o#  : sp 
+o8  : sd 
 -
- #- :  ps
+ 8- :  ls
  @) :  ch
--#  : sp 
+-8  : sd 
 -
  ~  :  h 
-#@# : pcp
+8@8 : pcp
     :    
 -
  ~  :  h 
-#@# : pcp
+8@8 : pcp
 o o : s s
 -
 |~  : sh 
-#@# : pcp
+8@8 : pcp
   | :   s
 -
-#   : p  
+8 . : l s
  @) :  ch
-  # :   p
+  8 :   d
 -
-#   : p  
+8 . : l s
 o@) : sch
- o# :  sp
+ o8 :  sd
 -
-#/  : ps 
+8/. : lss
  @) :  ch
- /# :  sp
+ /8 :  sd
 =
- #  :  p 
+ 8  :  l 
  @) :  ch
- #  :  p 
+ 8  :  d 
 -
- #  :  p 
+ 8  :  l 
 -@) : sch
- #  :  p 
+ 8  :  d 
 -
- #- :  ps
+ 8- :  ls
  @) :  ch
- #  :  p 
+ 8  :  d 
 -
-#@# : pcp
+8@8 : pcp
 -
-#@# : pcp
+8@8 : pcp
 o o : s s
 -
-|   : s  
-#@# : pcp
+|_  : ss 
+8@8 : pcp
     :    
 -
-#   : p  
+8 . : l s
  @) :  ch
-  # :   p
+  8 :   d
 -
-#   : p  
+8 . : l s
  @) :  ch
-  # :   p
+  8 :   d
 -
-#/  : ps 
+8/. : lss
  @) :  ch
-  # :   p
+  8 :   d
 =
 @) : ph
 -
@@ -98,36 +98,36 @@ o o : s s
 =
 o : p
 $ kid
-#o) : pch
+(@) : pch
 -
  '* :  FF
-#o  : pc 
+(@) : pcs
   . :   F
 -
   . :   F
-#o  : pc 
+(@) : pcs
  '* :  FF
 -
  ~  :  h 
-#o# : pcp
+d@b : pcp
     :    
 -
-' * : F F
-#o# : pcp
+'_* : FsF
+d@b : pcp
     :    
 -
-* ' : F F
-#o# : pcp
+*_' : FsF
+d@b : pcp
     :    
 -
-#   : p  
- o) :  ch
+8 . : l s
+ @) :  ch
 -
-# * : p F
- o' :  cF
+8 * : l F
+ @' :  cF
 -
-#'. : pFF
- o  :  c 
+8'. : lFF
+ @  :  c 
 =
 o) : ph
 -

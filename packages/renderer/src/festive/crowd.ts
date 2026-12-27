@@ -689,7 +689,7 @@ function painter(
           glyph = toX * toY < 0 ? '/' : '\\';
           ink = SKIN;
         } else {
-          glyph = '#';
+          glyph = '8';
           ink = part === Part.left ? mix(shirt, CLOTH, 0.12) : mix(shirt, 0, 0.3);
         }
       } else {

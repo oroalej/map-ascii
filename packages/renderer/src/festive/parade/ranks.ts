@@ -184,7 +184,7 @@ function rankOf(
         // Their shoulders lie along the row, a cap between two of them.
         const capped = each < 3 ? k % 2 === 0 : file === 1;
         const blank = each > 3 && file === 3;
-        if (!blank) dot = capped ? ['@', head] : ['#', body];
+        if (!blank) dot = capped ? ['@', head] : ['8', body];
       } else if (r === 1) {
         const steps = each < 3 ? ((k + step) & 1) === 0 : file === (odd ? 0 : 2);
         if (steps) dot = [odd ? '/' : '\\', dimmed(mix(coat, swing, 0.5), 0.25)];
@@ -192,9 +192,9 @@ function rankOf(
     } else if (each > 2 ? file < 3 : file === 0) {
       const middle = each < 3 || file === 1;
       const lead = rows > 3 ? 1 : 0;
-      if (r === lead && rows === 1) dot = rank & 1 ? ['#', body] : ['@', head];
-      else if (r === lead) dot = middle ? ['@', head] : ['#', body];
-      else if (r === lead + 1) dot = middle ? ['#', body] : undefined;
+      if (r === lead && rows === 1) dot = rank & 1 ? ['8', body] : ['@', head];
+      else if (r === lead) dot = middle ? ['@', head] : ['8', body];
+      else if (r === lead + 1) dot = middle ? ['8', body] : undefined;
       else if (middle && ((r < lead && odd) || (r === lead + 2 && (rows < 4 ? odd : !odd))))
         dot = ['-', dimmed(mix(coat, swing, 0.5), 0.2)];
     }
