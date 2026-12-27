@@ -7,8 +7,6 @@ import { characterMeters, ramp } from './characters';
 import { metersPerCssPx, type View } from './grid';
 
 export const TILT = {
-  /** What the menu offers: how far from straight down (0) to level (100) the corners are seen, %. */
-  choices: [0, 15, 30],
   /** It goes as a character comes to cover this much ground, m: houses are blocks by then. */
   fades: [1.6, 3.2],
   /** A meter counts as so many, as on a relief map. */
@@ -23,7 +21,8 @@ export const TILT = {
   /** Nothing goes farther out than this share of the way it is seen at, as on a phone from close by. */
   most: 0.6,
 } as const;
-export type TiltChoice = (typeof TILT.choices)[number];
+/** Off or on: how far from straight down (0) to level (100) the corners are seen, %. */
+export type TiltChoice = 0 | 15;
 
 export type Tilt = {
   /** The middle of the screen, canvas px. */

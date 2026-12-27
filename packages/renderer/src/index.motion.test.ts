@@ -5764,7 +5764,7 @@ describe('label focus in the renderer frame', () => {
     /** Draws the ground, whose roofs lean only once all that takes has linked. */
     const ground = () =>
       vi.mocked(asciiPass).mock.lastCall![4].drawGround!({ box: [5, 9], slots: [4, 4], base: [0, 0], offset: [0, 0] } as never); // prettier-ignore
-    atlas.setTilt(30);
+    atlas.setTilt(15);
     draw(20);
     ground();
     draw(25);

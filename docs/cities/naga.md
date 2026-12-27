@@ -133,13 +133,13 @@ Fields through the year (2026-12-25): what else there is on the farmland beside 
 | Below Isarog | the bright green farm, with waves in the wind | `/naga?lat=13.6545&lng=123.3165&z=16.8` |
 | Below Isarog | the open plain, and cattle in its green middle | `/naga?lat=13.664&lng=123.324&z=16.5` |
 | San Isidro-Carolina Road | the cornfield with its palms, and the large fields across the road | `/naga?lat=13.6466&lng=123.2895&z=16.5` |
-| San Isidro-Carolina Road | full-grown corn beside the road, tilted; and as it dries | `/naga?lat=13.6449&lng=123.28955&z=20.4&tilt=30&cropDate=02-20` and `&cropDate=10-05` |
+| San Isidro-Carolina Road | full-grown corn beside the road, tilted; and as it dries | `/naga?lat=13.6449&lng=123.28955&z=20.4&tilt=15&cropDate=02-20` and `&cropDate=10-05` |
 | Pacol | the leaf-shaped field; its gullies run brown in rain | `/naga?lat=13.65&lng=123.2425&z=16.5` |
 | San Felipe | cattle on a pasture | `/naga?lat=13.64625&lng=123.21965&z=19.6` |
-| Balatas | rice that stands, cut row by row, and a thresher at the corner | `/naga?lat=13.62950&lng=123.20635&z=20.2&tilt=30&cropDate=03-20` |
-| Fields north of Cararayan | ripe corn that comes down strip by strip | `/naga?lat=13.63578&lng=123.24635&z=20&tilt=30&cropDate=02-14` |
-| Fields north of Cararayan | a farmer and a carabao between the rows of corn | `/naga?lat=13.63585&lng=123.24650&z=20.3&tilt=30&cropDate=01-28` |
-| Panicuason | cane and corn, with cassava, abaca and coconuts | `/naga?lat=13.65500&lng=123.29000&z=19.4&tilt=30&cropDate=01-05` |
+| Balatas | rice that stands, cut row by row, and a thresher at the corner | `/naga?lat=13.62950&lng=123.20635&z=20.2&tilt=15&cropDate=03-20` |
+| Fields north of Cararayan | ripe corn that comes down strip by strip | `/naga?lat=13.63578&lng=123.24635&z=20&tilt=15&cropDate=02-14` |
+| Fields north of Cararayan | a farmer and a carabao between the rows of corn | `/naga?lat=13.63585&lng=123.24650&z=20.3&tilt=15&cropDate=01-28` |
+| Panicuason | cane and corn, with cassava, abaca and coconuts | `/naga?lat=13.65500&lng=123.29000&z=19.4&tilt=15&cropDate=01-05` |
 
 Clouds on Mount Isarog (2026-12-24): the owner asked for clouds that gather on the slopes in the afternoon and thin out in the morning. `climate.mountain` has them.
 
@@ -787,7 +787,7 @@ What is illustrative: which fronts have tables, how many are taken at each hour,
 
 One night photo from above was found, in [CoverStory](https://coverstory.ph/2025/11/24/under-nagas-carless-sunday-program-magsaysay-avenue-becomes-a-playground/) (24 November 2025, opened 2026-12-26): a dark street of four lanes with few, white streetlights, warm light only in front of the open places, a pub with rows of small lamps on its front, and wooden tables on the lawn between it and the curb. The map's look agrees with it. The same article is about car-free Sunday nights, 5 to 11 PM in November 2025, which the map does not have.
 
-For owner review, at 8:30 PM: `/naga?lat=13.6306&lng=123.1975&z=20` and `/naga?lat=13.6297&lng=123.1984&z=20.2&tilt=30`, and from farther up `/naga?lat=13.6308&lng=123.197&z=18.8`. Then at 1 AM, and with Rain set to Downpour.
+For owner review, at 8:30 PM: `/naga?lat=13.6306&lng=123.1975&z=20` and `/naga?lat=13.6297&lng=123.1984&z=20.2&tilt=15`, and from farther up `/naga?lat=13.6308&lng=123.197&z=18.8`. Then at 1 AM, and with Rain set to Downpour.
 
 ## Bicol River Esplanade
 
@@ -801,7 +801,7 @@ What the sources say (the city's pages read as search excerpts on 2026-12-26):
 
 What is illustrative: what the lanterns look like, their number and places (a pair about every 15 m), the vendors' side (away from the river), number, goods and first hour, and how many people come at which hour. The guidelines also close a part of General Luna Street to vehicles from 7 PM; the map doesn't. No night photo of the place could be opened.
 
-For owner review, at 8:30 PM: `/naga?lat=13.6133&lng=123.1862&z=18.2`, `/naga?lat=13.6133&lng=123.1859&z=19` and `/naga?lat=13.6133&lng=123.1857&z=20&tilt=30`. Then with Rain set to Downpour, and at sunset, when the lamps come on.
+For owner review, at 8:30 PM: `/naga?lat=13.6133&lng=123.1862&z=18.2`, `/naga?lat=13.6133&lng=123.1859&z=19` and `/naga?lat=13.6133&lng=123.1857&z=20&tilt=15`. Then with Rain set to Downpour, and at sunset, when the lamps come on.
 
 ## Street peddlers
 
@@ -873,7 +873,7 @@ For owner review in `pnpm dev`:
 | A subdivision with hipped roofs and lawns (Naga City Subdivision) | `/naga?lat=13.6196&lng=123.1964&z=19` |
 | Rust and patches by the river | `/naga?lat=13.6185&lng=123.1812&z=19.4` |
 | SM City white and the Coliseum blue | `/naga?lat=13.6203&lng=123.1896&z=17.6` |
-| The Coliseum with Tilt | `/naga?lat=13.6200&lng=123.1886&z=19.3&tilt=30` |
+| The Coliseum with Tilt | `/naga?lat=13.6200&lng=123.1886&z=19.3&tilt=15` |
 | City Hall and the houses round it | `/naga?lat=13.6263&lng=123.2000&z=18.6` |
 | Large roofs and concrete downtown | `/naga?lat=13.6235&lng=123.1862&z=18.8` |
 | Swept yards in an older barangay | `/naga?lat=13.6300&lng=123.1880&z=20.6` |
@@ -1043,9 +1043,9 @@ For owner review in `pnpm dev`:
 | Rapids below Isarog | `/naga?lat=13.65693&lng=123.32247&z=19` |
 | A creek on the plain | `/naga?lat=13.6170&lng=123.2017&z=19.2` |
 | A still pond | `/naga?lat=13.61685&lng=123.22684&z=19.5` |
-| With Tilt: banks' faces, the side and posts of Magsaysay Bridge | `/naga?lat=13.63252&lng=123.19492&z=19.5&tilt=30` |
-| The same up the river, with stones and boats | `/naga?lat=13.63306&lng=123.1959&z=19.7&tilt=30` |
-| The water climbs: pick Downpour, wait a few minutes | `/naga?lat=13.63276&lng=123.1952&z=19.2&tilt=30&month=11` |
+| With Tilt: banks' faces, the side and posts of Magsaysay Bridge | `/naga?lat=13.63252&lng=123.19492&z=19.5&tilt=15` |
+| The same up the river, with stones and boats | `/naga?lat=13.63306&lng=123.1959&z=19.7&tilt=15` |
+| The water climbs: pick Downpour, wait a few minutes | `/naga?lat=13.63276&lng=123.1952&z=19.2&tilt=15&month=11` |
 | A creek that pours into the Bicol River: pick Downpour and wait three minutes | `/naga?lat=13.6112&lng=123.1858&z=18.3` |
 | Banks that give way: pick Downpour, wait two minutes | `/naga?lat=13.6313&lng=123.2122&z=19.5&month=8` |
 
@@ -1088,7 +1088,7 @@ Picked by the owner on 2026-12-26 (SPEC §4 "Roads being built", "A power statio
 | In 2022, before the bridge | `/naga?lat=13.6065&lng=123.1866&z=17.5&year=2022` |
 | The station's frames | `/naga?lat=13.6135&lng=123.2382&z=18` |
 | Its transformers and wires | `/naga?lat=13.6139&lng=123.2389&z=19.6` |
-| The same with Tilt | `/naga?lat=13.6132&lng=123.2373&z=18.8&tilt=30` |
+| The same with Tilt | `/naga?lat=13.6132&lng=123.2373&z=18.8&tilt=15` |
 | The lines from afar | `/naga?lat=13.6124&lng=123.2383&z=16.4` |
 
 ## The Ecology Park's maze and the forest on the old dump
@@ -1106,7 +1106,7 @@ Picked by the owner on 2026-12-26 (SPEC §4 "A garden with a maze", "A young for
 | The maze and the gardens, by day | `/naga?lat=13.6419&lng=123.2115&z=18` |
 | Families in the maze | `/naga?lat=13.64193&lng=123.2108&z=19.6` |
 | The playground | `/naga?lat=13.6417&lng=123.2124&z=20.4` |
-| The hedges with Tilt | `/naga?lat=13.6418&lng=123.2109&z=19&tilt=30` |
+| The hedges with Tilt | `/naga?lat=13.6418&lng=123.2109&z=19&tilt=15` |
 | The young forest | `/naga?lat=13.6313&lng=123.2101&z=18.2` |
 | Its caretakers: pick Sunrise or Sunset | `/naga?lat=13.6313&lng=123.2100&z=18.9` |
 | In 2016, still a dump | `/naga?lat=13.6313&lng=123.2101&z=18.2&year=2016` |
