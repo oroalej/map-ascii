@@ -1490,6 +1490,18 @@ describe('buildTileGeometry', () => {
       expect(build(tree({ id: 'osm:node/41' })).trees![4]).not.toBe(trees![4]);
     });
 
+    it('has no tree right by a billboard that only a satellite saw', () => {
+      const at = tileToLngLat(tile, { x: 2000, y: 2000 + units(3) });
+      const by = (id: string, facing = 0) => {
+        const planting = { hoardings: [{ at, facing, width: 15 }] };
+        return buildTileGeometry({ poi: layer([tree({ id })]) }, createIdRegistry(), tile, 16, false, false, false, false, false, false, 0, false, undefined, undefined, undefined, undefined, true, false, planting).trees; // prettier-ignore
+      };
+      expect(by('canopy:abc')).toBeUndefined();
+      expect(by('canopy:abc', 90)).toBeUndefined();
+      expect(by('osm:node/40')).toHaveLength(TREE_STRIDE);
+      expect(build(tree({ id: 'canopy:abc' })).trees).toHaveLength(TREE_STRIDE);
+    });
+
     it('plants what the city has along its creeks and streets, for no map has it', () => {
       const plant = (planting: Planting, letter = 't', at = tile) => {
         const layers = {

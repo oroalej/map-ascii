@@ -151,7 +151,14 @@ import {
   type RaisedRecord,
 } from './raised-records';
 import { isEmpty, isHome } from './homes';
-import { placedSeed, streetTrees, vergeOf, type Hoarding, type TreePlaces } from './street-trees';
+import {
+  hidesOf,
+  placedSeed,
+  streetTrees,
+  vergeOf,
+  type Hoarding,
+  type TreePlaces,
+} from './street-trees';
 import { GlowBuilder, litBy, Lit } from './glow';
 import { giantsAmong } from './old-trees';
 import { quietPlaces, shoreTrees, type Shore } from './shore-trees';
@@ -899,9 +906,11 @@ function oldTreesIn(
 export type Planting = {
   creeks?: number;
   places?: TreePlaces;
-  /** What its trees must not hide. */
+  /** What neither its trees nor those that a satellite saw may hide. */
   hoardings?: readonly Hoarding[];
 };
+/** How the ids begin of the trees that a satellite saw (packages/data), and nobody mapped. */
+const SEEN_TREE = 'canopy:';
 /** What the bands along the creeks are to whoever points at them. */
 const CREEK_TREES = 'creek-trees';
 /** The streets that a city's highways are, for what grows along them. */
@@ -1332,6 +1341,20 @@ export function buildTileGeometry(
   if (parking && finest && unitMeters) {
     const all = [...read.values()].flat();
     for (const own of read.values()) own.push(...lotAisles(own, all, unitMeters));
+  }
+  if (tile && unitMeters && planting.hoardings?.length) {
+    // What a satellite took for a tree right by a billboard may be the billboard, which a height map can't tell.
+    const hides = hidesOf(planting.hoardings, tile);
+    const isTree = ({ feature: { type, properties: p }, rings }: TileFeature) =>
+      type === 1 &&
+      p.class === 'tree' &&
+      String(p.id).startsWith(SEEN_TREE) &&
+      rings.flat().some((at) => hides(at, Number(p.crown ?? 0) / 2 / unitMeters));
+    for (const [name, own] of read)
+      read.set(
+        name,
+        own.filter((one) => !isTree(one)),
+      );
   }
   const features = [...read.values()].flat();
   const buildings = unitMeters ? buildingsNear(standing(features), unitMeters) : undefined;

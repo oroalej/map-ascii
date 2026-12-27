@@ -82,11 +82,32 @@ export const STREET_TREES = {
   view: [-1.5, 14],
 } as const;
 
-/** A billboard or a screen that a planted tree must not hide: where, which way it faces, and how wide it is, m. */
+/** A billboard or a screen that a tree nobody mapped must not hide: where, which way it faces, and how wide it is, m. */
 export type Hoarding = { at: readonly [number, number]; facing: number; width: number };
 
 type Street = { line: readonly TilePoint[]; half: number };
 export type PlantedTree = TilePoint & { radius: number; high: number; seed: number };
+
+/** Whether a crown at a place in a tile, so wide in tile units, would hang before one of them. */
+export function hidesOf(
+  hoardings: readonly Hoarding[],
+  tile: TileId,
+): (p: TilePoint, radius: number) => boolean {
+  const m = 1 / metersPerUnit(tile);
+  const [back, front] = STREET_TREES.view;
+  const near = hoardings.flatMap(({ at, facing, width }) => {
+    const { x, y } = lngLatToTile(tile, ...at);
+    if (x < -EXTENT || y < -EXTENT || x > 2 * EXTENT || y > 2 * EXTENT) return [];
+    const turn = (facing * Math.PI) / 180;
+    return [{ x, y, east: Math.sin(turn), south: -Math.cos(turn), half: (width / 2) * m }];
+  });
+  return (p, radius) =>
+    near.some(({ x, y, east, south, half }) => {
+      const before = (p.x - x) * east + (p.y - y) * south;
+      const aside = Math.max(0, Math.abs((p.x - x) * south - (p.y - y) * east) - half);
+      return Math.hypot(aside, Math.max(back * m - before, 0, before - front * m)) < radius;
+    });
+}
 
 /** What a planted tree keeps clear of, tile units. */
 export type PlantingGround = {
@@ -124,22 +145,11 @@ export function streetTrees(
 ): PlantedTree[] {
   const unitMeters = metersPerUnit(tile);
   const m = 1 / unitMeters;
-  const { crowns, palm, least, over, trunk, kerb, apart, stretch, high, view } = STREET_TREES;
+  const { crowns, palm, least, over, trunk, kerb, apart, stretch, high } = STREET_TREES;
   const reach = (crowns.highway[0] + crowns.highway[1]) * m;
   const ways = ground.ways.map((way) => ({ ...way, box: boxOf([way.line], way.half + m) }));
   const creeks = ground.creeks.map((line) => ({ line, box: boxOf([line], 1.5 * m) }));
-  const hoardings = (ground.hoardings ?? []).map(({ at, facing, width }) => {
-    const turn = (facing * Math.PI) / 180;
-    return { at: lngLatToTile(tile, ...at), out: [Math.sin(turn), -Math.cos(turn)] as const, half: (width / 2) * m }; // prettier-ignore
-  });
-  /** A crown there would hang before one of them. */
-  const hides = (p: TilePoint, radius: number) =>
-    hoardings.some(({ at, out, half }) => {
-      const [x, y] = [p.x - at.x, p.y - at.y];
-      const before = x * out[0] + y * out[1];
-      const aside = Math.max(0, Math.abs(x * out[1] - y * out[0]) - half);
-      return Math.hypot(aside, Math.max(view[0] * m - before, 0, before - view[1] * m)) < radius;
-    });
+  const hides = hidesOf(ground.hoardings ?? [], tile);
   const taken = ground.taken.map((area) => ({ area, box: boxOf(area, 0) }));
   // What stands already, by squares as wide as two of the largest crowns.
   const side = 2 * reach;
