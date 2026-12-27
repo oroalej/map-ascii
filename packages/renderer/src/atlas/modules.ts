@@ -171,7 +171,7 @@ export const mapSettled = (atlas: AtlasState, now: number) => {
 /** Gets ready what a closer or farther view is drawn with, while this one is at rest. */
 export const linkAhead = ({ modules, picture, knobs, wild, gl }: AtlasState) => {
   if (!modules.drawings || !knobs.surfaces) return;
-  // Each park's own come with what they draw.
+  // The fields and the rivers bring their own.
   const links = [modules.drawings.AHEAD, wild.fields?.ahead, wild.water?.ahead];
   for (const some of links) if (some && linkNext(gl, picture.programs!, some)) return;
 };
