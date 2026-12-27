@@ -32,19 +32,33 @@ beforeEach(() => {
 
 it('sends a click along until there is an answer, and marks where it will be', () => {
   const { atlas, add, say, step } = map();
-  step(1000);
+  step(100);
   expect(atlas.orders.waiting).toHaveLength(1);
   // That is about another one.
   life.orders = [{ id: 7, state: 'none' }];
-  step(1100);
+  step(200);
   expect(say).not.toHaveBeenCalled();
   const at = [123.501, 13.5] as const;
   answer({ state: 'comes', at });
-  step(1200);
+  step(300);
   expect(atlas.orders.waiting).toEqual([]);
-  expect(add).toHaveBeenCalledExactlyOnceWith([{ kind: 'accident', at }], 1200);
+  expect(add).toHaveBeenCalledExactlyOnceWith([{ kind: 'accident', at }], 300);
   expect(say).toHaveBeenCalledExactlyOnceWith('comes', { from: AT, at });
   expect(flyTo).not.toHaveBeenCalled();
+});
+
+it('says once that a place is looked for where that takes a moment', () => {
+  const { say, step } = map();
+  for (const now of [100, 600, 700, 3000]) step(now);
+  expect(say).toHaveBeenCalledExactlyOnceWith('looks');
+  answer({ state: 'none' });
+  step(3100);
+  expect(say).toHaveBeenLastCalledWith('none', undefined);
+  // Nor to somebody who does something else by then.
+  const other = map('fire');
+  life.orders = [];
+  other.step(2000);
+  expect(other.say).not.toHaveBeenCalled();
 });
 
 it('goes to a place that the view does not show', () => {
@@ -103,9 +117,9 @@ it('says that one is lost of which nothing is heard any more', () => {
 it('says that there is none where nothing answers, and nothing to who does something else', () => {
   const late = map();
   late.step(19_000);
-  expect(late.say).not.toHaveBeenCalled();
+  expect(late.say).toHaveBeenCalledExactlyOnceWith('looks');
   late.step(20_100);
-  expect(late.say).toHaveBeenCalledExactlyOnceWith('none', undefined);
+  expect(late.say).toHaveBeenLastCalledWith('none', undefined);
   const other = map('rain');
   answer({ state: 'comes', at: [124.001, 13.5] });
   other.step(100);
