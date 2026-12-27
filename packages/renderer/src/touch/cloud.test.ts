@@ -1,6 +1,6 @@
-import { expect, it } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import { MOST_BURSTS } from '../life/cloudburst';
-import { LittleClouds, type CloudScene } from './cloud';
+import { LittleClouds, MOST_PARKED, type CloudScene } from './cloud';
 import { characterMeters } from './ink';
 import { marksAt } from './testing';
 
@@ -184,4 +184,73 @@ it('is gone at once when all is cleared', () => {
   sky.run(3);
   sky.clouds.clear();
   expect([sky.clouds.bursts(), sky.clouds.drawn(), sky.clouds.isOut]).toEqual([[], [], false]);
+});
+
+describe('a parked cloud', () => {
+  const far = east(80);
+  function parked(zoom = 20) {
+    const clouds = new LittleClouds();
+    let now = 0;
+    const scene: CloudScene = { aim: undefined, zoom, shows: true, wind };
+    clouds.step(now, scene);
+    return {
+      clouds,
+      scene,
+      run(seconds: number) {
+        for (let i = Math.round(seconds * 20); i > 0; i--) clouds.step((now += 50), scene);
+      },
+    };
+  }
+
+  it('stays where it is and rains there, wherever the pointer goes and however far out the map', () => {
+    const sky = parked();
+    expect(sky.clouds.park(at, 20)).toBe('parked');
+    sky.scene.aim = far;
+    sky.run(5);
+    const [falls, ...more] = sky.clouds.bursts();
+    expect(more).toEqual([]);
+    expect(falls).toMatchObject({ at, rain: 1, wet: 1 });
+    // Wide enough for a house.
+    expect(falls!.radiusM).toBeGreaterThanOrEqual(14);
+    // It is none that a click anywhere sends off.
+    expect([sky.clouds.isOut, sky.clouds.shown]).toEqual([false, false]);
+    Object.assign(sky.scene, { shows: false, zoom: 15 });
+    sky.run(2);
+    expect(sky.clouds.drawn()).toEqual([]);
+    expect(sky.clouds.isParked(at)).toBe(false);
+    expect(sky.clouds.bursts()[0]).toMatchObject({ at, rain: 1, radiusM: falls!.radiusM });
+  });
+
+  it('is sent off by a click on its rain or on the cloud, and by none beside it', () => {
+    const sky = parked();
+    sky.clouds.park(at, 20);
+    sky.run(2);
+    const { radiusM } = sky.clouds.bursts()[0]!;
+    /** On the cloud, which lies north of its rain. */
+    const above: At = [at[0], at[1] + (1.2 * radiusM) / 111_320];
+    expect(sky.clouds.isParked(above)).toBe(true);
+    expect(sky.clouds.unpark(far)).toBeUndefined();
+    expect(sky.clouds.unpark(above)).toEqual(at);
+    expect(sky.clouds.unpark(above)).toBeUndefined();
+    sky.run(2);
+    expect(sky.clouds.bursts().every(({ rain }) => rain === 0)).toBe(true);
+    expect(sky.clouds.drawn()).toEqual([]);
+  });
+
+  it('leaves room for the one at the pointer, however many there are', () => {
+    const sky = parked();
+    for (let i = 0; i < MOST_PARKED; i++) expect(sky.clouds.park(east(100 * i), 20)).toBe('parked');
+    expect(sky.clouds.park(east(-100), 20)).toBe('full');
+    sky.clouds.start(east(-50), 20);
+    sky.scene.aim = east(-50);
+    sky.run(5);
+    const bursts = sky.clouds.bursts();
+    expect(bursts.length).toBeLessThanOrEqual(MOST_BURSTS);
+    expect(bursts.filter(({ rain }) => rain === 1)).toHaveLength(MOST_PARKED + 1);
+    sky.clouds.drop();
+    expect(sky.clouds.isOut).toBe(false);
+    expect(sky.clouds.isParked(at)).toBe(true);
+    sky.clouds.unparkAll();
+    expect(sky.clouds.park(at, 20)).toBe('parked');
+  });
 });

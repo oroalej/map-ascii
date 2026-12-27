@@ -13,7 +13,9 @@ const CALLED = {
   /** How far from the middle they are at first and then, m; and never nearer than so many characters. */
   from: 16,
   to: 5,
-  least: [3, 2],
+  least: [5, 3],
+  /** So many characters each corner is long, across and down. */
+  arms: [3, 1],
   /** Once every so many s they are dimmer for a while. */
   beats: 1.4,
   colors: [0xffd166, 0x8f7434],
@@ -38,8 +40,8 @@ export function calledFor(at: readonly [number, number]): Touch {
         [1, 1],
       ] as const) {
         mark('+', across * x, down * y, color, true);
-        mark('-', across * (x - 1), down * y, color, true);
-        mark('|', across * x, down * (y - 1), color, true);
+        for (let i = 1; i <= CALLED.arms[0]; i++) mark('-', across * (x - i), down * y, color, true);
+        for (let i = 1; i <= CALLED.arms[1]; i++) mark('|', across * x, down * (y - i), color, true);
       }
     },
   };

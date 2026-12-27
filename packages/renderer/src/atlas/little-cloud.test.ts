@@ -1,6 +1,6 @@
 import { beforeEach, expect, it, vi } from 'vitest';
 import { LittleClouds } from '../touch/cloud';
-import { holdCloud, sendCloudOff, stepCloud } from './little-cloud';
+import { holdCloud, parkCloud, sendCloudOff, stepCloud, unparkCloud } from './little-cloud';
 import type { AtlasState } from './state';
 
 vi.mock('./view', () => ({
@@ -28,6 +28,7 @@ function mapWith() {
     pointer: { mouseAt: null as readonly [number, number] | null },
     travel: { flight: null as object | null },
     life: { enabled: true },
+    timeline: { playbill: {} },
     modules: { touch: { TOUCH_ZOOM: 17 } },
     start: 0,
     emit,
@@ -101,4 +102,21 @@ it('hides on a flight and from afar, where a click is one like any other', () =>
   expect(told()).toEqual([true, false, true]);
   // Whatever the mouse rested on meanwhile is no longer pointed out.
   expect(cleared).toHaveBeenCalledTimes(2);
+});
+
+it('parks clouds that another click sends off, and all of them leave with today', () => {
+  const { atlas, answers, run } = mapWith();
+  expect(parkCloud(atlas, [123, 13])).toBe('parked');
+  expect(parkCloud(atlas, [123.01, 13])).toBe('parked');
+  run(3);
+  expect(answers.showers.filter(({ rain }) => rain === 1)).toHaveLength(2);
+  expect(told()).toEqual([]);
+  expect(unparkCloud(atlas, [123.02, 13])).toBe(false);
+  expect(parkCloud(atlas, [123, 13])).toBe('unparked');
+  expect(heard()).toMatchObject([{ comes: true }, { comes: true }, { comes: false, lng: 123 }]);
+  run(3);
+  expect(answers.showers.filter(({ rain }) => rain === 1)).toHaveLength(1);
+  atlas.timeline.playbill.story = {} as never;
+  run(3);
+  expect(answers.showers.filter(({ rain }) => rain > 0)).toEqual([]);
 });

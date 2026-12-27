@@ -309,8 +309,11 @@ export function stepArrivals(world: LifeWorld, dt: number) {
           comes ||= seconds < Infinity;
           return seconds >= soonest && seconds <= latest;
         }) ||
-        // Or whichever comes through it at all: nobody needs one that doesn't.
-        (comes && arrives((life, m) => secondsToView(lives, life, m, view, owns) < Infinity))
+        // Or whichever comes through it at all: nobody needs one that doesn't. One that was called looks
+        // round for a while first, so as to be there soon.
+        (comes &&
+          !(called && called.waits < TRAIN.called.picky) &&
+          arrives((life, m) => secondsToView(lives, life, m, view, owns) < Infinity))
       : arrives();
     clock.left = arrived ? between(clock.rng, TRAIN.arrivals) : 10;
     clock.occupied = arrived;
