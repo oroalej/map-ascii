@@ -247,7 +247,7 @@ export class Moorings implements Troop {
     const [cos, sin] = [-Math.cos(lies), -Math.sin(lies)];
     const [lng, lat] = boat.from(middle);
     const agent: VisibleAgent = {
-      ...{ kind: 'boat', vehicle, lng, lat, flap: 0, fieldLabel: LABEL },
+      ...{ kind: 'boat', vehicle, lng, lat, flap: 0, empty: true, fieldLabel: LABEL },
       ahead: boat.from({ x: middle.x + cos, y: middle.y + sin }),
       side: boat.from({ x: middle.x + sin, y: middle.y - cos }),
       paint,

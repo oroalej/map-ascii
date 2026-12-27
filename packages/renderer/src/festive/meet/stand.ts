@@ -101,9 +101,9 @@ export function drawCrowd(
         stage.set(col, row, up ? 'Y' : 'o', up ? mix(coat, 0xffffff, 0.35) : deep, On.roofs);
         continue;
       }
-      stage.set(col - 1, row, up ? '\\' : '#', up ? mix(coat, 0xffffff, 0.3) : deep, On.roofs);
+      stage.set(col - 1, row, up ? '\\' : '8', up ? mix(coat, 0xffffff, 0.3) : deep, On.roofs);
       stage.set(col, row, side > 0 || dice < 0.5 ? '@' : 'o', HAIR[own % HAIR.length]!, On.roofs);
-      stage.set(col + 1, row, up ? '/' : '#', up ? mix(coat, 0xffffff, 0.3) : dimmed(deep, 0.2), On.roofs); // prettier-ignore
+      stage.set(col + 1, row, up ? '/' : '8', up ? mix(coat, 0xffffff, 0.3) : dimmed(deep, 0.2), On.roofs); // prettier-ignore
     }
   return seen;
 }

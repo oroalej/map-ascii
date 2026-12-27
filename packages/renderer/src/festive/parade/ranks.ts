@@ -1,7 +1,10 @@
 /** The contingents of schools: cadet officers, and platoons in uniform who march in step. */
 import type { FormationBlock } from '../../life/formation-layout';
 import type { ReviewingStand } from '../../life/reviewing-stand';
-import { clamp, dimmed, ease, mix, On, type Ink } from '../../scenes/stage';
+import type { Art } from '../../drawings/stamps';
+import { alongside, glides, isMark } from '../../scenes/people';
+import { shouldered } from '../../scenes/ranks';
+import { clamp, dimmed, ease, mix, On, type Ink, type Stage } from '../../scenes/stage';
 import type { WindNow } from '../../life/wind';
 import { DRY, type FestiveWeather } from '../weather';
 import { cadetsOf, caped, colorsOf, isYoung, womenOf, type Uniform } from './schools';
@@ -70,6 +73,8 @@ export function platoon(
   const step = stage.beat(TEMPO);
   const stamps = age !== undefined && age > SALUTE.stamps && age < SALUTE.stamps + 0.35;
   let seen = false;
+  // The map draws each rank whole, between its characters; on the stage is only the road under them.
+  const slides = !!stage.walkers?.takes;
   for (let i = first; i > last; i--) {
     if (!track.sees(i, 12)) continue;
     seen = true;
@@ -86,11 +91,14 @@ export function platoon(
     const s = track.s[i + r] ?? track.s[i]!;
     const hands = Math.max(+looksUp(layout.stand, s), saluted(age, behind / Math.max(1, first - last))); // prettier-ignore
     const drills = isIn(DRILL, layout.stand, s);
-    rankOf(track, i, { rank, r, rows, step, hands, drills, wears, stamps, rain });
+    const of = { rank, r, rows, step, hands, drills, wears, stamps, rain };
+    rankOf(track, i, of, slides);
+    // All of a rank go by its first, wherever between two slices that is.
+    if (slides && r === 0) marchers(track, i, of, front - rank * rows * track.each(i), `${block.back}/${rank}`); // prettier-ignore
   }
   if (young && gale > 0.5) return seen;
   const raised = isRaised(track, front + LEADER, age);
-  return officer(track, front + LEADER, 0, WHITE, raised) || seen;
+  return officer(track, front + LEADER, 0, [WHITE, uniform[1], uniform[2]], raised, `leads${block.back}`) || seen; // prettier-ignore
 }
 
 /** Whether an officer `s` m along has the sword up. */
@@ -98,7 +106,14 @@ export const isRaised = ({ layout }: Track, s: number, age?: number) =>
   looksUp(layout.stand, s) || (age !== undefined && age < SALUTE.lasts - 1);
 
 /** One officer with a sword. */
-function officer(track: Track, s: number, off: number, cap: Ink, raised: boolean) {
+function officer(
+  track: Track,
+  s: number,
+  off: number,
+  wears: Uniform,
+  raised: boolean,
+  who: string,
+) {
   const { stage } = track;
   const at = track.place(s, track.layout.across(s, off));
   if (!at || !stage.sees(at.x, at.y, 12)) return false;
@@ -106,9 +121,35 @@ function officer(track: Track, s: number, off: number, cap: Ink, raised: boolean
   const { x, y, angle } = at;
   const ahead = Math.sign(Math.round(Math.cos(angle))) * stage.wide;
   const down = Math.sign(Math.round(Math.sin(angle))) * stage.tall;
-  stage.mark(x, y, '@', cap, On.land);
-  stage.mark(x + ahead, y + down, raised ? '|' : '/', raised ? WHITE : STEEL, On.land);
+  soldier(track, at, wears, who);
+  // Past their shoulder, where there is one.
+  const out = down || isMark(stage) || isSideways(stage, angle) ? 1 : 2;
+  alongside(stage, `sword${who}`, x + ahead * out, y + down, raised ? '|' : '/', raised ? WHITE : STEEL, On.land); // prettier-ignore
   return true;
+}
+/** Up to so many m a character those who march abreast have room for three rows each. */
+export const ROOMY = 0.6;
+/** Whether one who heads to a side of the screen has their shoulders above and below their cap. */
+export const isSideways = ({ wide }: Pick<Stage, 'wide'>, angle: number) =>
+  wide <= ROOMY && Math.abs(Math.cos(angle)) > 0.7;
+const SIDEWAYS: Art = [
+  ['8', 'l'],
+  ['@', 'c'],
+  ['8', 'd'],
+];
+/** Somebody by themselves in it, on their way: a cap between two shoulders, and from afar the cap. */
+export function soldier(
+  { stage }: Track,
+  { x, y, angle }: { x: number; y: number; angle: number },
+  [cap, coat, swing]: Uniform,
+  who: string,
+) {
+  if (stage.wide > 1.5) alongside(stage, who, x, y, '@', cap, On.land);
+  else if (isSideways(stage, angle)) {
+    const paints = { paint: coat, crown: cap };
+    if (!glides(stage, who, x, y, SIDEWAYS, paints, On.land))
+      stage.art('soldier-sideways', SIDEWAYS, x, y, paints, { on: On.land, bare: true });
+  } else shouldered(stage, [coat, swing, cap], x, y, stage.beat(TEMPO) & 1, On.land, who);
 }
 
 /** Who leads a contingent, its front `front` m along: its flag, and three cadet officers behind it. */
@@ -128,12 +169,15 @@ export function officers(
   const s = front - 4.4;
   for (const off of [-1.6, 0, 1.6]) {
     const raised = isRaised(track, s, age);
-    seen = officer(track, s, off, off ? cadetsOf(contingent)[0] : WHITE, raised) || seen;
+    const [cap, coat, swing] = cadetsOf(contingent);
+    seen = officer(track, s, off, [off ? cap : WHITE, coat, swing], raised, `${contingent}/${off}`) || seen; // prettier-ignore
   }
   const bearer = track.place(front - 1.2, track.layout.across(front - 1.2, 0));
   if (!bearer || !stage.sees(bearer.x, bearer.y, 8)) return seen;
   const { x, y } = bearer;
-  if (stage.wide < 2.6) stage.mark(x, y, '@', WHITE, On.land);
+  const bears = `bears${contingent}`;
+  const [, coat, swing] = cadetsOf(contingent);
+  if (stage.wide < 2.6) soldier(track, bearer, [WHITE, coat, swing], bears);
   // The school's colors fly back over whoever carries them, one above the other.
   // Wet through they hang from their pole, until a storm tears at them.
   const hangs = cover * (1 - gale);
@@ -143,7 +187,7 @@ export function officers(
   for (const [row, ink] of (stage.wide < 0.9 ? [color, other] : [color]).entries())
     for (let n = 0; n < long; n++) {
       const wave = Math.sin(stage.time * beats - n * 1.1 + contingent);
-      stage.mark(x + stage.wide * (n + 1) * side, y - stage.tall * (1 - row), wave > -0.5 ? '#' : '=', mix(ink, WHITE, clamp(0.15 + 0.25 * wave - 0.2 * hangs)), On.land); // prettier-ignore
+      alongside(stage, `${bears}/${row}/${n}`, x + stage.wide * (n + 1) * side, y - stage.tall * (1 - row), wave > -0.5 ? '#' : '=', mix(ink, WHITE, clamp(0.15 + 0.25 * wave - 0.2 * hangs)), On.land); // prettier-ignore
     }
   return true;
 }
@@ -162,54 +206,91 @@ type Rank = {
   rain: number;
 };
 
-/** A slice of a block: caps, coats, or the legs and arms that swing between two ranks. */
-function rankOf(
+/** A character of a rank: what it is, its color, and which of the colors of a figure that is (drawings/stamps.ts). */
+type Dot = readonly [glyph: string, ink: Ink, role: string];
+/** What there is of a rank in the `k`th character of `count` across one of its slices. */
+function dotsOf(
   track: Track,
   i: number,
-  { rank, r, rows, step, hands, drills, wears, stamps, rain }: Rank,
+  { rank, r, rows, step, hands, drills, wears, stamps }: Rank,
+  steady: boolean,
 ) {
+  // prettier-ignore
   const [cap, coat, swing] = wears;
-  const [from, count] = track.ranks(i, FILES);
   const upright = track.upright[i]!;
   const each = Math.max(1, Math.round((Math.abs(track.out[i]!) * 6.2) / 5.4));
   /** Every other rank has the other foot ahead, so the steps ripple through the block. */
   const odd = (rank + step) & 1;
   const head = mix(cap, WHITE, 0.55 * hands),
-    body = mix(odd ? coat : mix(coat, swing, 0.6), WHITE, 0.55 * hands + (stamps ? 0.35 : 0));
-  for (let k = 0; k < count; k++) {
+    body = mix(odd || steady ? coat : mix(coat, swing, 0.6), WHITE, 0.55 * hands + (stamps ? 0.35 : 0)), // prettier-ignore
+    leg = dimmed(mix(coat, swing, 0.5), 0.25);
+  /** One shoulder has the light on it, the other none. */
+  const shoulder = (file: number): Dot =>
+    each < 3 || file === 1
+      ? ['8', body, 'p']
+      : file ? ['8', dimmed(body, 0.22), 'd'] : ['8', mix(body, WHITE, 0.12), 'l']; // prettier-ignore
+  const dotOf = (k: number): Dot | undefined => {
     const file = k % each;
-    let dot: readonly [string, Ink] | undefined;
     if (upright) {
-      if (r === 0) {
-        // Their shoulders lie along the row, a cap between two of them.
-        const capped = each < 3 ? k % 2 === 0 : file === 1;
-        const blank = each > 3 && file === 3;
-        if (!blank) dot = capped ? ['@', head] : ['8', body];
-      } else if (r === 1) {
-        const steps = each < 3 ? ((k + step) & 1) === 0 : file === (odd ? 0 : 2);
-        if (steps) dot = [odd ? '/' : '\\', dimmed(mix(coat, swing, 0.5), 0.25)];
-      }
-    } else if (each > 2 ? file < 3 : file === 0) {
-      const middle = each < 3 || file === 1;
-      const lead = rows > 3 ? 1 : 0;
-      if (r === lead && rows === 1) dot = rank & 1 ? ['8', body] : ['@', head];
-      else if (r === lead) dot = middle ? ['@', head] : ['8', body];
-      else if (r === lead + 1) dot = middle ? ['8', body] : undefined;
-      else if (middle && ((r < lead && odd) || (r === lead + 2 && (rows < 4 ? odd : !odd))))
-        dot = ['-', dimmed(mix(coat, swing, 0.5), 0.2)];
+      // Their shoulders lie along the row, a cap between two of them.
+      if (r === 0) return each > 3 && file === 3 ? undefined : (each < 3 ? k % 2 === 0 : file === 1) ? ['@', head, 'c'] : shoulder(file); // prettier-ignore
+      const steps = r === 1 && (each < 3 ? ((k + step) & 1) === 0 : file === (odd ? 0 : 2));
+      return steps ? [odd ? '/' : '\\', leg, 'a'] : undefined;
     }
-    // The white gloves at their caps, one rank after the other.
-    if (hands > 0.5 && dot && dot[0] !== '@') dot = [upright ? "'" : '"', WHITE];
-    // Rifles turn before them all along a rank, each a little after the one beside it.
-    if (drills && dot && dot[0] !== '@') dot = [TURNS[(track.stage.beat(8) + Math.floor(k / each) + rank) & 3]!, STEEL]; // prettier-ignore
+    if (each > 2 ? file > 2 : file) return undefined;
+    const middle = each < 3 || file === 1;
+    const lead = rows > 3 ? 1 : 0;
+    if (r === lead && rows === 1) return rank & 1 ? ['8', body, 'p'] : ['@', head, 'c'];
+    if (r === lead) return middle ? ['@', head, 'c'] : shoulder(file);
+    if (r === lead + 1) return middle ? ['8', body, 'p'] : undefined;
+    const steps = middle && ((r < lead && odd) || (r === lead + 2 && (rows < 4 ? odd : !odd)));
+    return steps ? ['-', leg, 'a'] : undefined;
+  };
+  return {
+    colors: { paint: body, accent: leg, crown: head },
+    at: (k: number): Dot | undefined => {
+      const dot = dotOf(k);
+      if (!dot || dot[0] === '@') return dot;
+      // Rifles turn before them all along a rank, each a little after the one beside it.
+      if (drills) return [TURNS[(track.stage.beat(8) + Math.floor(k / each) + rank) & 3]!, STEEL, 'h']; // prettier-ignore
+      // The white gloves at their caps, one rank after the other.
+      return hands > 0.5 ? [upright ? "'" : '"', WHITE, 'h'] : dot;
+    },
+  };
+}
+
+/** A slice of a block: caps, coats, or the legs that swing between two ranks; or only the road they are on. */
+function rankOf(track: Track, i: number, rank: Rank, road: boolean) {
+  const { r, rain, step } = rank;
+  const [from, count] = track.ranks(i, FILES);
+  const dots = dotsOf(track, i, rank, false);
+  for (let k = 0; k < count; k++) {
+    let dot = dots.at(k);
     // Water jumps up round their feet, on the beat.
     if (
       !dot &&
       rain > 0.2 &&
-      track.stage.dice(rank * 61 + k * 7 + r * 3, step & 63) < SPLASHES * rain
+      track.stage.dice(rank.rank * 61 + k * 7 + r * 3, step & 63) < SPLASHES * rain
     )
-      dot = [(k + rank) & 1 ? "'" : ',', SPLASH];
+      dot = [(k + rank.rank) & 1 ? "'" : ',', SPLASH, 'h'];
+    else if (road) dot = undefined;
     // Between them is bare road, whatever hangs over it.
-    track.put(i, from + k, ...(dot ?? BARE));
+    track.put(i, from + k, dot?.[0] ?? BARE[0], dot?.[1] ?? BARE[1]);
   }
+}
+
+/** All of a rank, for the map to draw between its characters: slice `i` is its first, which is `s` m along. */
+function marchers(track: Track, i: number, rank: Rank, s: number, who: string) {
+  const [, count] = track.ranks(i, FILES);
+  const at = track.place(s - ((rank.rows - 1) / 2) * track.each(i), track.layout.across(s, 0));
+  if (!at) return;
+  const slices = Array.from({ length: rank.rows }, (_, r) => dotsOf(track, i, { ...rank, r }, true)); // prettier-ignore
+  const upright = track.upright[i]!;
+  // The first of them is at the end that they are on their way to.
+  if ((upright ? Math.sin(at.angle) : Math.cos(at.angle)) > 0) slices.reverse();
+  const lines = upright
+    ? slices.map((slice) => Array.from({ length: count }, (_, k) => slice.at(k)))
+    : Array.from({ length: count }, (_, k) => slices.map((slice) => slice.at(k)));
+  const drawing: Art = lines.map((line) => [line.map((dot) => dot?.[0] ?? ' ').join(''), line.map((dot) => dot?.[2] ?? ' ').join('')]); // prettier-ignore
+  glides(track.stage, who, at.x, at.y, drawing, slices[0]!.colors, On.land);
 }

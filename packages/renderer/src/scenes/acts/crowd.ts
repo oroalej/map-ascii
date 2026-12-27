@@ -237,7 +237,7 @@ export const crowd = (
       [x, y] = [x + Math.cos(from) * left, y + Math.sin(from) * left];
       const walks = stage.beat(5, stage.dice(own, 2)) & 3;
       if (packed)
-        bust(stage, who, own, Math.floor(x / wide), Math.floor(y / tall), walks & 1 ? '/#' : '##', On.land); // prettier-ignore
+        bust(stage, who, own, Math.floor(x / wide), Math.floor(y / tall), walks & 1 ? '/#' : '##', On.land, [x, y]); // prettier-ignore
       else person(stage, who, own, x, y, from + Math.PI, { walks, on: On.land, ...torch });
       return;
     }

@@ -1,5 +1,5 @@
 import type { Act } from '../act';
-import { isGone, isMark, person, roomOf } from '../people';
+import { alongside, isGone, isMark, person, rod, roomOf } from '../people';
 import { handsOf } from '../ranks';
 import { mix, On, type Ink, type Stage } from '../stage';
 import { marched } from './walk';
@@ -48,13 +48,15 @@ export function instrument(
   y: number,
   angle: number,
   n: number,
+  /** Who walks with it, if they do. */
+  who?: string,
 ) {
   const beat = stage.beat(TEMPO);
   const [cos, sin] = [Math.cos(angle), Math.sin(angle)];
   const glints = (beat + n) % 3 === 0;
   const brass = glints ? mix(BRASS, SHINE, 0.75) : BRASS;
   const hands = handsOf(stage, x, y, angle);
-  const put = (glyph: string, ink: Ink, [px, py] = hands) => stage.mark(px, py, glyph, ink, On.lit);
+  const put = (glyph: string, ink: Ink, [px, py] = hands) => alongside(stage, who, px, py, glyph, ink, On.lit); // prettier-ignore
   switch (plays) {
     case 'baton':
       // To one side on one beat and to the other on the next.
@@ -64,7 +66,7 @@ export function instrument(
       const eighth = (Math.round((angle * 4) / Math.PI) + 16) & 7;
       // Its slide goes out past the bell and back.
       const out = plays === 'slide' && (beat + n) & 1 ? SLIDE : SLIDE / 2;
-      if (plays === 'slide') stage.line(hands, [hands[0] + cos * out, hands[1] + sin * out], BRASS, { on: On.lit }); // prettier-ignore
+      if (plays === 'slide') rod(stage, who, hands, [hands[0] + cos * out, hands[1] + sin * out], BRASS, { on: On.lit }); // prettier-ignore
       return put(MOUTHS[(eighth + 4) & 7]!, glints ? SHINE : brass);
     }
     case 'tuba':
@@ -74,7 +76,10 @@ export function instrument(
       const struck = (stage.time * TEMPO) % 1 < 0.3;
       const half = DRUM / 2;
       const [from, to] = [-1, 1].map((side) => [hands[0] - sin * side * half, hands[1] + cos * side * half] as const); // prettier-ignore
-      stage.line(from!, to!, struck ? 0xff8a70 : HOOP, { glyph: struck ? '@' : '#', on: On.lit });
+      rod(stage, who, from!, to!, struck ? 0xff8a70 : HOOP, {
+        glyph: struck ? '@' : '#',
+        on: On.lit,
+      });
       if (struck) stage.glow(...hands, FLASH, 0xffd890, 0.35);
       return;
     }
@@ -132,6 +137,6 @@ export const band: Act<'band'> = (
     const angle = halted && !n ? at.angle + Math.PI : at.angle;
     const own = seed * 512 + n;
     person(stage, 'musician', own, at.x, at.y, angle, halted ? { stands: 0 } : { walks: stage.beat(TEMPO * STEPS) & 3 }); // prettier-ignore
-    instrument(stage, playsOf(n, count), at.x, at.y, angle, n);
+    instrument(stage, playsOf(n, count), at.x, at.y, angle, n, halted ? undefined : `plays${own}`);
   }
 };

@@ -3,7 +3,7 @@
  * and somebody on every place. Worked out for every character it covers (crafts.ts `carve`).
  */
 import type { SceneCoach } from '@atlas/shared';
-import { carve, seated, type Dot, type Pose, type Size } from './crafts';
+import { carve, hasShoulders, seated, type Dot, type Pose, type Size } from './crafts';
 import { headlamp } from './rails';
 import { dimmed, mix, type Ink, type Stage } from './stage';
 import type { Vehicle } from './wheels';
@@ -47,8 +47,12 @@ function busAt(stage: Stage, n: number, waits: boolean, u: number, v: number): D
   if (back) return ['H', WOOD];
   const place = n * 64 + bench * 8 + Math.floor((v + SIDE) / PLACE);
   if (waits && stage.dice(place, 73) > TAKEN + stage.time / FILLS) return ['=', dimmed(WOOD, 0.2)];
-  const dice = stage.dice(place, 72);
-  return dice < 0.4 ? ['O', 0xffd070] : ['@', mix(0xd09060, SHIRTS[Math.floor(stage.dice(place, 71) * SHIRTS.length)]!, 0.6)]; // prettier-ignore
+  const shirt = SHIRTS[Math.floor(stage.dice(place, 71) * SHIRTS.length)]!;
+  // From close by their shoulders show behind their heads: there is no room for them beside those.
+  const close = hasShoulders(stage);
+  if (close && u - BENCHES - bench * BENCH < (BACK + BENCH) / 2) return ['8', dimmed(shirt, 0.15)];
+  if (stage.dice(place, 72) < 0.4) return ['O', 0xffd070];
+  return ['@', close ? 0xd09060 : mix(0xd09060, shirt, 0.6)];
 }
 
 /** As wheels.ts `VEHICLES` has them. */

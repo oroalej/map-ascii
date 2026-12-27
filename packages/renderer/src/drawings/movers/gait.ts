@@ -4,9 +4,10 @@
  * then swings ahead, together with the hand on the other side. Drawings that take turns can't do that:
  * a whole body that jumps by characters flickers.
  */
+import { FIGURE_HEIGHT_M } from '../../life/people';
 import type { VisibleAgent } from '../../life/simulate';
 import { Flag } from '../../shaders/drawings/agents';
-import { artStamp } from '../stamps';
+import { artStamp, type Walks } from '../stamps';
 import { wayOf } from './facing';
 import { frames, type Gait, gaits, GONE, idOf, ownOf } from './known';
 import { add, count, middleAt } from './list';
@@ -89,13 +90,17 @@ export function limbs(
   paint: number,
   child: boolean,
   busy: boolean,
+  /** Whether they stand up on a map that leans, as all but those on a stage do. */
+  stands = true,
+  /** For whoever is drawn as they stand on a stage that leans. */
+  leans?: Walks['leans'],
 ) {
   // Whoever stands has them under their body.
   if (!gait.far) return;
   const { foot, stance, hand, reach } = LIMBS[pen.size]!;
   const small = child ? CHILD : 1,
     unit = pen.box[0] * small;
-  const way = (((wayOf(pen, 8) + pen.aside + pen.spin) % 8) + 8) % 8;
+  const way = (((leans ? leans.way : wayOf(pen, 8) + pen.aside + pen.spin) % 8) + 8) % 8;
   const [cos, sin] = [Math.cos((way * Math.PI) / 4), Math.sin((way * Math.PI) / 4)];
   // Only to a side is there room for a sleeve between the body and a hand.
   const level = !(way % 4);
@@ -109,8 +114,15 @@ export function limbs(
   const body = count - 1;
   const x = middleAt(body * STRIDE, 0) * pen.box[0] - pen.offset[0]!,
     y = middleAt(body * STRIDE, 1) * pen.box[1] - pen.offset[1]!;
-  const put = ({ key, draw }: ReturnType<typeof part>, ahead: number, aside: number) =>
-    add(pen, key, draw, x + (cos * ahead - sin * aside) * unit, y + (sin * ahead + cos * aside) * unit, paint, paint, paint); // prettier-ignore
+  // On a map that leans a foot is on the ground, and a hand beside their shoulders (stand/people.ts).
+  const stand = stands ? pen.stand : undefined;
+  const up = FIGURE_HEIGHT_M[child ? 'child' : 'adult'];
+  // On a stage that leans their shoulders are so far from their feet.
+  const [over, down] = leans ? leans.head : [0, 0];
+  const put = ({ key, draw }: ReturnType<typeof part>, ahead: number, aside: number, high = 0) => {
+    pen.form = stand?.limbForm(pen, high);
+    add(pen, key, draw, x + (high && over * pen.box[0]) + (cos * ahead - sin * aside) * unit, y + (high && down * pen.box[1]) + (sin * ahead + cos * aside) * unit, paint, paint, paint); // prettier-ignore
+  };
   pen.limbOf = body;
   pen.flags |= Flag.bare;
   for (let side = -1; side <= 1; side += 2) {
@@ -119,8 +131,9 @@ export function limbs(
     if (busy || !hand) continue;
     // It goes with the foot on the other side; their shoulders are drawn a little behind their head.
     const swing = side * Math.cos(2 * Math.PI * at) * far * swings - (level ? 0.2 : 0);
-    put(HAND, swing, side * out);
-    if (level && Math.abs(swing) > 1.5) put(SLEEVES[+(side * cos > 0)]!, swing - Math.sign(swing), side * out); // prettier-ignore
+    put(HAND, swing, side * out, up);
+    // Whoever stands up has arms.
+    if (level && !stand && !leans && Math.abs(swing) > 1.5) put(SLEEVES[+(side * cos > 0)]!, swing - Math.sign(swing), side * out); // prettier-ignore
   }
   pen.limbOf = -1;
   pen.flags = flags;

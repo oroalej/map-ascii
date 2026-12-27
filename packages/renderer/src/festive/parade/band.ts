@@ -1,8 +1,10 @@
 /** The marching bands: majorettes, a drum major, brass that shines, and the drums behind it. */
 import type { FormationBand } from '../../life/formation-layout';
 import { PROCESSION } from '../../life/procession';
+import type { Art } from '../../drawings/stamps';
+import { alongside, glides } from '../../scenes/people';
 import { dimmed, ease, mix, On, type Ink } from '../../scenes/stage';
-import { BARE, TEMPO, TURNS } from './ranks';
+import { BARE, isSideways, ROOMY, soldier, TEMPO, TURNS } from './ranks';
 import { DRY, type FestiveWeather } from '../weather';
 import { CLEAR, colorsOf, isYoung } from './schools';
 import type { Track } from './track';
@@ -61,6 +63,8 @@ export function band(
   const step = stage.beat(TEMPO);
   const deep = Math.round((part.length - bandLead) / bandRank);
   let seen = false;
+  // The map draws the players between its characters, and on the stage is only the road under them.
+  const slides = !!stage.walkers?.takes;
   for (let i = first; i > last; i--) {
     if (!track.sees(i, 12)) continue;
     seen = true;
@@ -74,12 +78,28 @@ export function band(
     const upright = track.upright[i]!;
     /** Where their instruments are, and their caps behind those. */
     const lead = rows > 4 ? 1 : 0;
+    if (slides) {
+      for (let k = 0; k < count; k++) track.put(i, from + k, ...BARE);
+      if (r) continue;
+      const s = front - bandLead - rank * rows * track.each(i);
+      const who = `band${part.index}/${rank}`;
+      players(
+        track,
+        i,
+        s - lead * track.each(i),
+        { who, count, each, coat, cap, step, single: rows === 1 },
+        (file, share) =>
+          // prettier-ignore
+          instrumentOf(plays, file, share, step, stage.beat(9), note, cover),
+      );
+      continue;
+    }
     for (let k = 0; k < count; k++) {
       const middle = each < 3 ? k % each === 0 : k % each === 1;
       const file = Math.floor(k / each);
       let dot: readonly [string, Ink] | undefined;
       if (r === lead) dot = middle ? instrumentOf(plays, file, k / count, step, stage.beat(9), note, cover) : undefined; // prettier-ignore
-      else if (r === lead + 1) dot = middle ? ['@', cap] : ['8', coat];
+      else if (r === lead + 1) dot = middle ? ['@', cap] : ['8', k % each ? dimmed(coat, 0.22) : mix(coat, SHINE, 0.12)];
       else if (r === lead + 2)
         dot = upright
           ? [(k + step) & 1 ? '/' : '\\', dimmed(coat, 0.2)]
@@ -92,6 +112,38 @@ export function band(
   }
   if (age !== undefined && age < FANFARE.lasts) sounds(track, front, part.length, age);
   return ahead(track, part.index, front, age, weather) || seen;
+}
+
+/** A rank of a band: caps between two shoulders, a leg ahead, and what each of them plays before them. */
+function players(
+  track: Track,
+  i: number,
+  s: number,
+  { who, count, each, coat, cap, step, single }: { who: string; count: number; each: number; coat: Ink; cap: Ink; step: number; single: boolean }, // prettier-ignore
+  plays: (file: number, share: number) => readonly [string, Ink],
+) {
+  const { stage, layout } = track;
+  const off = layout.across(s, 0);
+  const [bodies, hands] = [track.place(s - track.each(i) * (single ? 0 : 1.5), off), track.place(s, off)]; // prettier-ignore
+  if (!bodies || !hands) return;
+  const upright = track.upright[i]!;
+  const middle = (k: number) => (each < 3 ? k % each === 0 : k % each === 1);
+  const all = Array.from({ length: count }, (_, k) => k);
+  if (!single) {
+    const caps = all.map((k): readonly [string, string] => (middle(k) ? ['@', 'c'] : ['8', k % each ? 'd' : 'l'])); // prettier-ignore
+    const legs = all.map((k): readonly [string, string] => (upright ? [(k + step) & 1 ? '/' : '\\', 'u'] : middle(k) ? ['8', 'p'] : [' ', ' '])); // prettier-ignore
+    const lines = [caps, legs];
+    if ((upright ? Math.sin(bodies.angle) : Math.cos(bodies.angle)) > 0) lines.reverse();
+    const rows = upright ? lines : all.map((k) => lines.map((line) => line[k]!));
+    const drawing: Art = rows.map((row) => [row.map(([glyph]) => glyph).join(''), row.map(([, role]) => role).join('')]); // prettier-ignore
+    glides(stage, who, bodies.x, bodies.y, drawing, { paint: coat, accent: coat, crown: cap }, On.land); // prettier-ignore
+  }
+  const [wide, tall] = upright ? [stage.wide, 0] : [0, stage.tall];
+  for (const k of all) {
+    const at = k - (count - 1) / 2;
+    const dot = single && k & 1 ? (['@', cap] as const) : middle(k) ? plays(Math.floor(k / each), k / count) : undefined; // prettier-ignore
+    if (dot) alongside(stage, `${who}/${k}`, hands.x + at * wide, hands.y + at * tall, ...dot, On.land | On.lit); // prettier-ignore
+  }
 }
 
 /** What one of them holds before them: brass, a snare drum, or the big drum and the cymbals. */
@@ -145,16 +197,17 @@ function ahead(
   if (major && !home && stage.sees(major.x, major.y, 4)) {
     seen = true;
     const { x, y, angle } = major;
-    stage.mark(x, y, '@', cap, On.land);
     if (stage.wide < 2.6) {
+      const who = `major${index}`;
+      soldier(track, major, [cap, coat, coat], who);
       const up = angle * 2;
       const aside = Math.abs(Math.cos(up)) >= 0 && Math.abs(Math.sin(angle)) < 0.7;
       const [bx, by] = aside ? [Math.sign(Math.cos(angle)) * stage.wide, 0] : [0, Math.sign(Math.sin(angle)) * stage.tall]; // prettier-ignore
-      stage.mark(x - bx, y - by, '#', coat, On.land);
       // The mace goes out and in with the step.
       const beat = stage.beat(TEMPO);
-      stage.mark(x + bx, y + by, beat & 1 ? '/' : '\\', beat % 4 === 0 ? SHINE : GOLD, On.land | On.lit); // prettier-ignore
-    }
+      const out = aside && stage.wide <= 1.5 && !isSideways(stage, angle) ? 2 : 1;
+      alongside(stage, `mace${who}`, x + bx * out, y + by, beat & 1 ? '/' : '\\', beat % 4 === 0 ? SHINE : GOLD, On.land | On.lit); // prettier-ignore
+    } else stage.mark(x, y, '@', cap, On.land);
   }
   if (stage.wide > 4) return seen;
   const files = stage.wide > 1.5 ? [-1, 1] : [-1.5, -0.5, 0.5, 1.5];
@@ -182,18 +235,29 @@ function majorette(
 ) {
   const { wide, tall } = stage;
   const beat = stage.beat(TEMPO);
-  stage.mark(x, y, '@', wide > 1.5 ? skirt : HAIR, On.land);
+  const who = `majorette${own}`;
   const level = Math.abs(Math.cos(angle)) > 0.7;
-  if (wide < 1.5) {
-    if (level)
-      stage.mark(x - Math.sign(Math.cos(angle)) * wide, y, beat & 1 ? '%' : '#', skirt, On.land); // prettier-ignore
-    else stage.mark(x + wide, y, beat & 1 ? '%' : '#', skirt, On.land);
+  if (wide > 1.5) alongside(stage, who, x, y, '@', skirt, On.land);
+  else {
+    // Dark hair between two shoulders, and behind them the skirt, which swings from side to side.
+    const swings = beat & 1 ? '%' : '#';
+    const back = level && Math.cos(angle) > 0;
+    const body: Art = level
+      ? [[' 8 ', ' l '], [back ? `${swings}@ ` : ` @${swings}`, back ? 'pc ' : ' cp'], [' 8 ', ' d ']] // prettier-ignore
+      : Math.sin(angle) > 0
+        ? [[` ${swings} `, ' p '], ['8@8', 'lcd']] // prettier-ignore
+        : [['8@8', 'lcd'], [` ${swings} `, ' p ']]; // prettier-ignore
+    const paints = { paint: skirt, crown: HAIR };
+    // From where a rank has no room for three characters each, they are a head and a skirt.
+    const drawing = wide > ROOMY ? body.filter((_, row) => !level || row === 1).map(([glyphs, roles]) => glyphs.includes('8') && !level ? ([` ${glyphs[1]} `, ` ${roles[1]} `] as const) : ([glyphs, roles] as const)) : body; // prettier-ignore
+    if (!glides(stage, who, x, y, drawing, paints, On.land))
+      stage.art(`majorette${wide > ROOMY}${level}${back}${Math.sin(angle) > 0}${swings}`, drawing, x, y, paints, { on: On.land, bare: true }); // prettier-ignore
   }
   const thrown = THROWS.find((from) => age !== undefined && age > from && age < from + FLIGHT);
   if (thrown === undefined) {
     const glyph = TURNS[(stage.beat(8) + Math.round(own)) & 3]!;
-    const [bx, by] = level ? [Math.sign(Math.cos(angle)) * wide, 0] : [-wide, 0];
-    stage.mark(x + bx, y + by, glyph, mix(GOLD, SHINE, 0.5), On.land | On.lit);
+    const [bx, by] = level ? [Math.sign(Math.cos(angle)) * wide, 0] : [wide > ROOMY ? -wide : -2 * wide, 0]; // prettier-ignore
+    alongside(stage, `baton${who}`, x + bx, y + by, glyph, mix(GOLD, SHINE, 0.5), On.land | On.lit);
     return;
   }
   // High up it is nearer to whoever looks down, so it is longer, and it catches the sun.

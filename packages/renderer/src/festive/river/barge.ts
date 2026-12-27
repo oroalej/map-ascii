@@ -230,5 +230,5 @@ function man(
   if (at === 3) stage.clear(col, row, AFLOAT);
   else if (at === 1)
     stage.set(col, row, coat ? 'o' : '@', coat ? shirt : BANDS[((own % 5) + 5) % 5]!, AFLOAT); // prettier-ignore
-  else stage.set(col, row, up ? (at ? '/' : '\\') : '#', at ? mix(shirt, 0, 0.18) : shirt, AFLOAT);
+  else stage.set(col, row, up ? (at ? '/' : '\\') : '8', at ? mix(shirt, 0, 0.18) : shirt, AFLOAT);
 }
