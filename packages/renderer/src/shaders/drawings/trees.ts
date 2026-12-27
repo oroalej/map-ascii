@@ -208,11 +208,12 @@ void main() {
   v_rise = ivec2(0);
   if (u_grow == ${Grow.walls}) {
     // A row of plants along a wall that has a yard before it: the house is on its right.
-    vec2 span = (a_tree.zw - a_tree.xy) * u_place.xy;
+    vec4 ends = recordOf();
+    vec2 span = (ends.zw - ends.xy) * u_place.xy;
     float long_ = length(span);
     vec2 dir = span / max(long_, 0.001), out_ = vec2(dir.y, -dir.x);
     // The next tile has the same wall, and the same row along it.
-    more = cellHash(ivec2(a_tree.zw - a_tree.xy));
+    more = cellHash(ivec2(ends.zw - ends.xy));
     vec2 along = trunk + out_ * max(u_perMeter, 1.1 * dot(abs(out_), u_box)), mid = along + 0.5 * span;
     if (long_ < ${float(HEDGE.least)} * u_perMeter || (more & 255u) > ${HEDGE.share}u || wooded(mid + out_ * ${float(HEDGE.open)} * u_perMeter) == 0.0) return;
     v_trunk = along + dir * 0.6 * u_perMeter;

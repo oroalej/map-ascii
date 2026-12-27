@@ -38,6 +38,7 @@ import { CellState } from '../../picking';
 import { ROAD_CODE, RoadLine, RoadRank, RoadShape } from '../../raster/road-records';
 import { SCENE } from '../../scene';
 import { bandGlsl } from '../band';
+import { packedGlsl } from '../packed';
 import { asVec3, drawingGlsl, letters } from '../drawings';
 import { BLOCK, housesAroundGlsl } from './blocks';
 import { CONCRETE, concreteGlsl, jointGlsl } from './concrete';
@@ -943,10 +944,33 @@ void palay(float x, float y, float span, vec2 dir, vec2 n, float pace, float nex
 }
 `;
 
+/** What the weather gives the ground, all of it nothing on a fair day. */
+export const WEATHER: Readonly<Record<string, string>> = {
+  u_flood: '0.0',
+  u_mire: 'vec2(0.0)',
+  u_pondCount: '0',
+  u_rain: '0.0',
+  u_wet: '0.0',
+  u_fronted: 'vec4(0.0)',
+  u_showerCount: '0',
+  u_muddy: 'false',
+  u_mist: '0.0',
+};
+
+/**
+ * The same ground without any weather, which takes a compiler half as long: the map has that first,
+ * and the whole one when it rains or once there is nothing else to do (drawings/streets.ts).
+ */
+export const fairGroundFragment = groundFragment.replace(
+  /uniform (\w+) (u_\w+);/g,
+  (uniform, type: string, name: string) =>
+    name in WEATHER ? `const ${type} ${name} = ${WEATHER[name]};` : uniform,
+);
+
 export const markVertex = (stamps: number) => /* glsl */ `#version 300 es
 precision highp float;
 precision highp int;
-layout(location = 0) in vec4 a_ends;   // tile units: from and to, or one point
+layout(location = 0) in vec4 a_ends;   // tile units: from and to, or one point; a line's or a point's as shares (../packed.ts)
 layout(location = 1) in vec4 a_shape;  // a road record's, a stamp's, or a line's or a point's class and variant
 layout(location = 2) in vec3 a_paint;  // a road record's, or a stamp's seed, ${'`Moves`'} and how many looks; a string's seed, and whether it is out
 uniform vec4 u_place;                  // tile units to canvas px: scale, offset
@@ -965,9 +989,12 @@ flat out vec2 v_half;
 flat out vec3 v_paint;
 flat out ivec3 v_stamp;                // its first slot, and its first row of characters
 out vec2 v_press;                      // the air on a string, from end to end of it
+${packedGlsl}
 ${flagGlsl}
 void main() {
-  int code = int(a_shape.z + 0.5), kind = int(a_shape.x + 0.5), variant = int(a_shape.w + 0.5);
+  bool whole = u_from != ${From.records};
+  vec4 ends = whole ? shorts(a_ends) : a_ends, form = whole ? bytes(a_shape) : a_shape;
+  int code = int(form.z + 0.5), kind = int(form.x + 0.5), variant = int(form.w + 0.5);
   int shape = code & 7;
   if (u_from == ${From.lines})
     shape = kind == ${classId('barrier')} ? ${Mark.fence} : kind == ${classId('path')} ? ${Mark.path} : kind == ${classId('water_stream')} || (kind == ${classId('water_river')} && variant == ${RiverPart.brook}) ? ${Mark.stream} : ${RoadShape.corner};
@@ -979,12 +1006,12 @@ void main() {
     shape = variant < 7 ? ${Mark.stamp} : ${RoadShape.corner};
     kind = variant > 4 ? variant - 1 : variant;
   } else if (code >= ${MARK_CODE}) shape = code >> 8;
-  vec2 a = a_ends.xy * u_place.xy + u_place.zw, b = a_ends.zw * u_place.xy + u_place.zw;
+  vec2 a = ends.xy * u_place.xy + u_place.zw, b = ends.zw * u_place.xy + u_place.zw;
   gl_Position = vec4(-9.0, -9.0, 0.0, 1.0);
   vec2 q = vec2(gl_VertexID & 1, gl_VertexID >> 1);
   v_code = ivec2(shape, code);
   v_ends = vec4(a, b);
-  v_half = shape == ${Mark.stamp} ? vec2(u_from == ${From.points} ? 0.0 : a_shape.y) : a_shape.xy * (shape > ${Mark.stamp} ? 1.0 : u_perMeter);
+  v_half = shape == ${Mark.stamp} ? vec2(u_from == ${From.points} ? 0.0 : form.y) : form.xy * (shape > ${Mark.stamp} ? 1.0 : u_perMeter);
   v_paint = a_paint;
   v_stamp = ivec3(shape == ${Mark.stream} ? variant : 0, 0, 0);
   v_press = vec2(0.0);

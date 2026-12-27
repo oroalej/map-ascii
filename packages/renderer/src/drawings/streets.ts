@@ -26,7 +26,7 @@ import { mossiness } from '../life/moss';
 import { muddyUniforms, riverTone } from '../life/river-look';
 import { isSeasonalFixture } from '../life/seasonal';
 import { strawUniforms } from '../life/year';
-import { optionalProgram } from '../optional-programs';
+import { laterProgram, optionalProgram } from '../optional-programs';
 import { ROAD_STRIDE, RoadRank } from '../raster/road-records';
 import { lngLatToTile, metersPerUnit } from '../raster/tile-space';
 import { roadPlace, type RoadTarget } from '../roads';
@@ -34,6 +34,7 @@ import { SCENE } from '../scene';
 import {
   farFragment,
   farVertex,
+  fairGroundFragment,
   From,
   Ground,
   groundFragment,
@@ -43,6 +44,7 @@ import {
   markVertex,
   Moves,
   NEAR,
+  WEATHER,
 } from '../shaders/drawings/streets';
 import { signalPool } from '../fixture-pass';
 import { rippleUniforms } from '../passes';
@@ -283,16 +285,29 @@ function instances(gl: GL, mesh: Mesh, vertices: 1 | 2): Records {
     mesh.buffers.slice(0, 2).forEach((buffer, index) => {
       gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
       gl.enableVertexAttribArray(index);
-      if (index) gl.vertexAttribPointer(index, 4, gl.UNSIGNED_BYTE, false, 4 * vertices, 0);
-      else gl.vertexAttribPointer(index, 2 * vertices, gl.SHORT, false, 4 * vertices, 0);
+      if (index) gl.vertexAttribPointer(index, 4, gl.UNSIGNED_BYTE, true, 4 * vertices, 0);
+      else gl.vertexAttribPointer(index, 2 * vertices, gl.SHORT, true, 4 * vertices, 0);
       gl.vertexAttribDivisor(index, 1);
     });
   }
   return { vao, count: mesh.count / vertices };
 }
 
+/** The ground without any weather, which comes first. */
 export const linkGround = (gl: GL, programs: Programs) =>
-  optionalProgram(gl, programs, 'ascii-ground', fullscreenVertex, groundFragment);
+  optionalProgram(gl, programs, 'ascii-ground', fullscreenVertex, fairGroundFragment);
+/** The whole ground, which a map without weather has no hurry for. */
+const linkWeather = (gl: GL, programs: Programs, foul: boolean) =>
+  (foul ? optionalProgram : laterProgram)(gl, programs, 'ascii-ground-weather', fullscreenVertex, groundFragment); // prettier-ignore
+/** The whole ground in its turn, right after the fair one, while there is weather. */
+export const linkFoul = (gl: GL, programs: Programs) =>
+  !programs.foul || linkWeather(gl, programs, true);
+/** Whether there is any of what the fair ground leaves out. */
+const isFoul = (uniforms: Readonly<Record<string, unknown>>) =>
+  Object.keys(WEATHER).some((name) => {
+    const much = uniforms[name];
+    return Array.isArray(much) ? much[0] > 0 : Number(much ?? 0) > 0;
+  });
 export const linkMarks = (gl: GL, programs: Programs) =>
   optionalProgram(gl, programs, 'ascii-marks', stampVertex, markFragment);
 
@@ -344,32 +359,37 @@ export const drawStreets: Drawing = (gl, programs, targets, frame) => {
   const { view, layers, weather, metersPerPx, box } = frame;
   // From farther away a street is one line of the ground's own.
   if (isFar(view.camera) || !programs.roads) return;
-  const ground = linkGround(gl, programs);
-  if (!ground) return;
+  const falls = {
+    ...floodUniforms(weather.flood),
+    u_rain: weather.rain,
+    u_wet: weather.wet ?? 0,
+    ...muddyUniforms(frame.mud, frame.scene.texture),
+    ...showerUniforms(frame),
+    ...mistUniforms(weather, frame.daylight, weather.mist ? fogLight(frame) : undefined),
+  };
+  programs.foul = isFoul(falls);
+  const fair = linkGround(gl, programs);
+  if (!fair) return;
   castShelter(gl, programs, targets, frame);
   castShore(gl, programs, targets, frame);
   const place = placeUniforms(programs.roads, targets, frame);
+  const ground = linkWeather(gl, programs, programs.foul) ?? fair;
   gl.useProgram(ground.program);
   setChangedUniforms(
     ground,
     {
       ...place,
-      ...floodUniforms(frame.weather.flood),
+      ...falls,
       ...windUniforms(frame),
       u_decked: !!frame.decked,
       ...poolUniforms(targets, frame),
-      u_rain: weather.rain,
-      u_wet: weather.wet ?? 0,
       u_riverTone: riverTone(weather.year),
-      ...muddyUniforms(frame.mud, frame.scene.texture),
       u_band: bandOf(view.camera),
       u_mirrors: 1 - (frame.waterLit ?? 0),
       u_fish: !!weather.fish && frame.time > 0,
-      ...showerUniforms(frame),
       ...shelterUniforms(programs, frame, programs.roads.texture),
       ...shoreUniforms(programs, frame, programs.roads.texture),
       u_ripples: rippleUniforms(weather.ripples),
-      ...mistUniforms(weather, frame.daylight, weather.mist ? fogLight(frame) : undefined),
       ...strawUniforms(weather.year),
       u_moss: mossiness(weather.year, metersPerPx * box[0]),
       ...dustUniforms(frame),

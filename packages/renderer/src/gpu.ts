@@ -574,7 +574,7 @@ function uploadBeside(gl: GL, records: Float32Array): RecordBuffer {
   return { vao: roadRecords(gl), buffer, count: records.length / ROAD_STRIDE };
 }
 
-/** Records of a vec4, then a vec2, an instance each. */
+/** Records of a vec4, then a vec2, an instance each; whole numbers go as shares (shaders/packed.ts). */
 function uploadRecords(gl: GL, records: Float32Array | Int16Array, stride: number): RecordBuffer {
   const vao = gl.createVertexArray();
   gl.bindVertexArray(vao);
@@ -588,7 +588,7 @@ function uploadRecords(gl: GL, records: Float32Array | Int16Array, stride: numbe
     [1, 2, 4],
   ] as const) {
     gl.enableVertexAttribArray(index);
-    gl.vertexAttribPointer(index, size, type, false, stride * bytes, at * bytes);
+    gl.vertexAttribPointer(index, size, type, type === gl.SHORT, stride * bytes, at * bytes);
     gl.vertexAttribDivisor(index, 1);
   }
   gl.bindVertexArray(null);
@@ -617,6 +617,7 @@ function uploadShore(gl: GL, banks: Float32Array): RecordBuffer {
   return { vao, buffer, count: Math.max(0, banks.length / BANK_STRIDE - 1) };
 }
 
+/** Its whole numbers go to the shaders as shares (shaders/packed.ts). */
 function uploadMesh(gl: GL, arrays: GeometryArrays, indices?: Uint32Array): Mesh {
   const count = indices ? indices.length : arrays.ids.length;
   if (count === 0) return { vao: null, buffers: [], count };
@@ -636,16 +637,16 @@ function uploadMesh(gl: GL, arrays: GeometryArrays, indices?: Uint32Array): Mesh
   ];
   gl.bindBuffer(gl.ARRAY_BUFFER, buffers[0]!);
   gl.enableVertexAttribArray(0);
-  gl.vertexAttribPointer(0, 2, gl.SHORT, false, 0, 0);
+  gl.vertexAttribPointer(0, 2, gl.SHORT, true, 0, 0);
   gl.bindBuffer(gl.ARRAY_BUFFER, buffers[1]!);
   gl.enableVertexAttribArray(1);
-  gl.vertexAttribPointer(1, 4, gl.UNSIGNED_BYTE, false, 0, 0);
+  gl.vertexAttribPointer(1, 4, gl.UNSIGNED_BYTE, true, 0, 0);
   gl.bindBuffer(gl.ARRAY_BUFFER, buffers[2]!);
   gl.enableVertexAttribArray(2);
   gl.vertexAttribIPointer(2, 1, gl.UNSIGNED_INT, 0, 0);
   gl.bindBuffer(gl.ARRAY_BUFFER, buffers[3]!);
   gl.enableVertexAttribArray(3);
-  gl.vertexAttribPointer(3, 1, gl.SHORT, false, 0, 0);
+  gl.vertexAttribPointer(3, 1, gl.SHORT, true, 0, 0);
   if (arrays.surface) {
     buffers.push(buffer(gl.ARRAY_BUFFER, arrays.surface));
     gl.enableVertexAttribArray(4);
@@ -653,7 +654,7 @@ function uploadMesh(gl: GL, arrays: GeometryArrays, indices?: Uint32Array): Mesh
       4,
       arrays.surfaceSize ?? 2,
       arrays.surface instanceof Int16Array ? gl.SHORT : gl.FLOAT,
-      false,
+      arrays.surface instanceof Int16Array,
       0,
       0,
     );

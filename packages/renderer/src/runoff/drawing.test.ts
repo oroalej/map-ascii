@@ -20,7 +20,7 @@ vi.mock('../gpu', async (load) => ({
   ...(await load<typeof GpuModule>()),
   setChangedUniforms: vi.fn(),
 }));
-vi.mock('../optional-programs', () => ({ optionalProgram: vi.fn() }));
+vi.mock('../optional-programs', () => ({ optionalProgram: vi.fn(), laterProgram: vi.fn() }));
 
 const gl = {
   bindBuffer: vi.fn(),

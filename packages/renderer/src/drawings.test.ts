@@ -3,10 +3,14 @@ import { drawGround, drawMoving, linkDrawings } from './drawings';
 import type { DrawingFrame } from './drawings/frame';
 import type { CellTargets, GL } from './gpu';
 import type { Programs } from './gpu-context';
-import { linking, optionalProgram } from './optional-programs';
+import { compilerFull, optionalProgram } from './optional-programs';
 import type { Tilt } from './tilt';
 
-vi.mock('./optional-programs', () => ({ optionalProgram: vi.fn(), linking: vi.fn() }));
+vi.mock('./optional-programs', () => ({
+  optionalProgram: vi.fn(),
+  laterProgram: vi.fn(),
+  compilerFull: vi.fn(),
+}));
 
 const gl = {
   createTexture: vi.fn(),
@@ -22,16 +26,16 @@ const gl = {
 } as unknown as GL;
 const camera = (zoom: number) => ({ lng: 123.19, lat: 13.62, zoom });
 /** What is asked for when all but `failed` have linked, or the compiler is at `pending`. */
-const asked = (zoom: number, { failed = '', pending = '', streets = true } = {}) => {
+const asked = (zoom: number, { failed = '', pending = '', streets = true, foul = false } = {}) => {
   const names: string[] = [];
   let compiling = false;
-  vi.mocked(linking).mockImplementation(() => compiling);
+  vi.mocked(compilerFull).mockImplementation(() => compiling);
   vi.mocked(optionalProgram).mockImplementation((_gl, _programs, name) => {
     names.push(name);
     compiling ||= name === pending;
     return name === failed || compiling ? undefined : ({} as never);
   });
-  linkDrawings(gl, {} as Programs, camera(zoom), streets);
+  linkDrawings(gl, { foul } as Programs, camera(zoom), streets);
   return names;
 };
 const LEANING = ['ascii-tilt', 'ascii-leans', 'ascii-roofs-tilted', 'ascii-walls-tilted', 'ascii-facades', 'ascii-uprights']; // prettier-ignore
@@ -54,6 +58,10 @@ it('asks for the streets, the trees, the roofs and whoever moves, in that order'
   // Farther still no tree has a drawing of its own.
   expect(asked(15)).toEqual(['ascii-lines', 'ascii-blocks', 'ascii-roofs', 'ascii-handover']);
   expect(asked(20, { streets: false })[0]).toBe('ink-trees');
+});
+
+it('asks for the whole ground right after the fair one while there is weather', () => {
+  expect(asked(20, { foul: true }).slice(0, 4)).toEqual(['road-strips', 'ascii-ground', 'ascii-ground-weather', 'ink-trees']); // prettier-ignore
 });
 
 it('waits for the one that compiles, but not for one that failed', () => {
@@ -91,7 +99,7 @@ it('lays the fog over what grows in the fields, and under roofs and all that sta
   const drawn = (fog: number) => {
     names.length = 0;
     const weather = { rain: 0, wind: null, fog };
-    const frame = { view: { camera: camera(19) }, box: [7, 12], metersPerPx: 0.1, weather, crowned: true }; // prettier-ignore
+    const frame = { view: { camera: camera(19) }, box: [7, 12], metersPerPx: 0.1, weather, crowned: true, scene: {} }; // prettier-ignore
     const programs = { roads: {} } as unknown as Programs;
     drawGround(gl, programs, {} as CellTargets, frame as unknown as DrawingFrame);
     return [...names];
@@ -143,7 +151,7 @@ it('lays the low sun’s light over all of it once the trees are there', () => {
       { rain: 0, wind: null },
       { azimuth: 245, altitude },
     ];
-    const frame = { view: { camera: camera(19) }, box: [7, 12], metersPerPx: 0.1, weather, crowned: true, sunAt }; // prettier-ignore
+    const frame = { view: { camera: camera(19) }, box: [7, 12], metersPerPx: 0.1, weather, crowned: true, sunAt, scene: {} }; // prettier-ignore
     const programs = { roads: {} } as unknown as Programs;
     drawGround(gl, programs, {} as CellTargets, frame as unknown as DrawingFrame);
     return [...names];

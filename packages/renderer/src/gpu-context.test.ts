@@ -79,7 +79,9 @@ let done: Set<string>;
 const order = () => [...made.keys()];
 
 beforeAll(loadLate);
+const cores = (hardwareConcurrency: number) => vi.stubGlobal('navigator', { hardwareConcurrency });
 beforeEach(() => {
+  cores(4);
   vi.clearAllMocks();
   gl.getExtension.mockReturnValue({ COMPLETION_STATUS_KHR: 123 });
   gl.isContextLost.mockReturnValue(false);
@@ -159,6 +161,17 @@ describe('boot shaders', () => {
     expect(gl.deleteProgram).toHaveBeenCalledTimes(2);
   });
 
+  it('compiles the two large ones side by side with cores to spare', () => {
+    cores(8);
+    const programs = createPrograms(context);
+    programs.boot!.poll(performance.now() + 1);
+    expect(order().slice(SMALL.length)).toEqual(['glyph', 'select']);
+    done.add('select');
+    expect(programs.boot!.poll(performance.now() + 2)).not.toBe('full');
+    done.add('glyph');
+    expect(programs.boot!.poll(performance.now() + BOOT_GRACE_MS + 3)).toBe('full');
+  });
+
   it('draws the boot shaders until the large ones are downloaded, which says nothing of the machine', () => {
     vi.mocked(late).mockReturnValue(undefined);
     const programs = createPrograms(context);
@@ -173,7 +186,7 @@ describe('boot shaders', () => {
     expect(programs.weak).toBe(false);
   });
 
-  it("starts the cells' light only when it is wanted and nothing else compiles", () => {
+  it("starts the cells' light only when it is wanted", () => {
     const programs = createPrograms(context);
     const later = performance.now() + BOOT_GRACE_MS + 1;
     done.add('glyph').add('select');
@@ -181,11 +194,8 @@ describe('boot shaders', () => {
     programs.boot!.commit();
     expect(programs.upgrade!()).toBe(false);
     expect(made.has('light')).toBe(false);
-    // The focus variant is compiling: the light waits its turn.
+    // The focus variant is compiling, which the light needn't wait for.
     glyphProgram(context, programs, true, false);
-    expect(programs.upgrade!(true)).toBe(false);
-    expect(made.has('light')).toBe(false);
-    done.add(order().at(-1)!);
     expect(programs.upgrade!(true)).toBe(false);
     expect(made.has('light')).toBe(true);
     expect(programs.light).toBeUndefined();

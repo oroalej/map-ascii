@@ -317,12 +317,13 @@ export const skyNoiseGlsl = once(
   'SKY_NOISE',
   /* glsl */ `
 float skyNoise(vec2 meters, ivec2 size, uint seed) {
-  vec2 p = mod(meters, ${SKY.wrap}.0) / ${SKY.wrap}.0 * vec2(size);
-  ivec2 c = ivec2(floor(p));
+  vec2 p = fract(meters / ${SKY.wrap}.0) * vec2(size);
+  ivec2 c = ivec2(floor(p)), e = c + 1;
   vec2 f = fract(p); f = f * f * (3.0 - 2.0 * f);
-  ivec4 x = (c.x + ivec4(0, 1, 0, 1) + size.x) % size.x;
-  ivec4 y = (c.y + ivec4(0, 0, 1, 1) + size.y) % size.y;
-  vec4 corner = cornerHash(x, ivec4(uvec4(y) ^ seed));
+  // Round again at the end. A division would do, but takes the shader compiler twice as long.
+  c -= size * ivec2(greaterThanEqual(c, size));
+  e -= size * ivec2(greaterThanEqual(e, size));
+  vec4 corner = cornerHash(ivec4(c.x, e.x, c.x, e.x), ivec4(uvec4(c.yy, e.yy) ^ seed));
   vec2 row = mix(corner.xz, corner.yw, f.x);
   return mix(row.x, row.y, f.y);
 }
