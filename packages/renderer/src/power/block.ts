@@ -19,13 +19,15 @@ export type StreetTile = {
 
 /**
  * A cell's side, m, and how many of them a side of the grid has. A block smaller than `least`, m²,
- * takes in the next one, and none is larger than `most`. It ends `reach` m from the lamp where no
+ * takes in the next one, and of a block that somebody clicked, which is to be that one alone, one
+ * smaller than `clicked`; none is larger than `most`. It ends `reach` m from the lamp where no
  * street does it, less up to `ragged` m, or the dark would have a round edge.
  */
 export const BLOCK = {
   cell: 2.5,
   size: 128,
   least: 6000,
+  clicked: 1500,
   most: 30_000,
   reach: 110,
   ragged: 20,
@@ -122,8 +124,26 @@ export function besideStreet({ at, center }: BlockLamp, size: number, far = 1.5)
 /** The block on the lamp's side of its street. */
 export function blockAround(lamp: BlockLamp, tiles: readonly StreetTile[]): Block {
   const block = gridRound(lamp.at, SIZE);
-  const { order } = block;
+  return filled(block, streetLines(tiles, block), besideStreet(lamp, SIZE), BLOCK.least);
+}
+
+/** The block a place is in; of one in the street the nearest beside it. */
+export function blockAt(at: LngLat, tiles: readonly StreetTile[]): Block {
+  const block = gridRound(at, SIZE);
   const lines = streetLines(tiles, block);
+  for (let far = 0; far < 4; far++)
+    for (let row = -far; row <= far; row++)
+      for (let col = -far; col <= far; col++) {
+        const cell = HERE + row * SIZE + col;
+        if (Math.max(Math.abs(row), Math.abs(col)) === far && !lines[cell])
+          return filled(block, lines, cell, BLOCK.clicked);
+      }
+  return filled(block, lines, HERE, BLOCK.clicked);
+}
+
+/** All that is reached `from` a cell, and on across small streets while it is less than `least`, m². */
+function filled(block: Block, lines: Uint8Array, begins: number, least: number): Block {
+  const { order } = block;
 
   const inside = new Uint8Array(CELLS);
   /** Where a small street was in the way, the nearest first. */
@@ -146,10 +166,10 @@ export function blockAround(lamp: BlockLamp, tiles: readonly StreetTile[]): Bloc
         }
       }
   };
-  fill(besideStreet(lamp, SIZE));
+  fill(begins);
   // This one grows as it goes.
   for (const gate of gates) {
-    if (count * CELL * CELL >= BLOCK.least) break;
+    if (count * CELL * CELL >= least) break;
     if (!inside[gate]) fill(gate);
   }
 

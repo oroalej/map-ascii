@@ -1,11 +1,10 @@
-import type { CameraState } from '@atlas/shared';
 import { asciiBox } from '../ascii';
 import { viewportFor } from '../camera';
 import { LIFE_TILE_MIN_ZOOM } from '../life/config';
 import type { VisibleAgent } from '../life/simulate';
 import { metersPerCssPx } from '../passes';
-import type { LampFixture, LampWave, Mains, Power, Wish } from '../power';
-import { type Outage, outAt } from '../power/outage';
+import type { LampFixture, LampWave, Mains, Power } from '../power';
+import type { Outage } from '../power/outage';
 import type { OutageCrowd } from '../power/people';
 import type { FeatureInfo } from '../raster/geometry';
 import type { LoadedTile } from '../tile-cache';
@@ -17,11 +16,10 @@ import { lampsDay } from './day';
 import { stepFires } from './fire';
 import { cellDev } from './picture';
 import { type AtlasState, lifeActive, lifeRunning } from './state';
-import { stepCuts, stormsHere } from './storm';
+import { stepCuts } from './storm';
 import { wokenFixtures } from './street';
 import { inPast } from './timeline';
-import { flyTo } from './travel';
-import type { FlyOptions } from './types';
+import { stepTools } from './tools';
 import { cssSize, groundAt, viewBounds } from './view';
 import { rainOnLife } from './weather';
 
@@ -30,20 +28,14 @@ const LAMP_REACH_M = 5;
 
 /** Streetlights that are switched, traffic lights, and brownouts. */
 export class MainsState {
-  /** The people of the brownout there is, or was until a moment ago. */
-  outageCrowd: OutageCrowd | undefined;
+  /** The people of each of the brownouts there are, or were until a moment ago. */
+  crowds: OutageCrowd[] = [];
 
   /** The streetlights someone has switched, and the brownout. It comes with them. */
   power: Power | undefined;
 
   /** How they come on and go off, street by street. */
   wave: LampWave | undefined;
-
-  /** What `outagechange` last told. */
-  toldOut = false;
-
-  /** A brownout that is asked for, until it has begun or come to nothing (power/wish.ts). */
-  wish: Wish | undefined;
 
   /** `isDark` for whoever is given it, the same each time. */
   readonly isDark: (at?: readonly [number, number]) => boolean;
@@ -57,16 +49,16 @@ export class MainsState {
   }
 }
 
-/** The brownout there is, if any. */
+/** The brownout there is, if any; a storm's before those a visitor has clicked. */
 export const currentOutage = (atlas: AtlasState): Outage | undefined => atlas.mains.power?.outage;
 
 export const isDark = (
   atlas: AtlasState,
   at: readonly [number, number] = [atlas.camera.lng, atlas.camera.lat],
-) => {
-  const outage = currentOutage(atlas);
-  return !!outage && outAt(outage, at, performance.now());
-};
+) => !!atlas.mains.power?.darkAt(at, performance.now());
+
+/** So many brownouts have people of their own at their doors, the latest of them. */
+const CROWDS = 3;
 
 export const inOutage = (
   atlas: AtlasState,
@@ -74,17 +66,21 @@ export const inOutage = (
   now: number,
 ): VisibleAgent[] => {
   const { modules, mains, day } = atlas;
-  const outage = currentOutage(atlas);
+  const outages = mains.power?.outages ?? [];
+  const of = (crowd: OutageCrowd) => outages.find(({ id }) => id === crowd.id);
   // From farther out nobody on foot is drawn.
   if (!modules.touch || atlas.camera.zoom < modules.touch.TOUCH_ZOOM) {
-    if (mains.outageCrowd?.id !== outage?.id) mains.outageCrowd = undefined;
-    else if (mains.outageCrowd) mains.outageCrowd.lights = false;
+    mains.crowds = mains.crowds.filter(of);
+    for (const crowd of mains.crowds) crowd.lights = false;
     return agents;
   }
-  if (outage && mains.outageCrowd?.id !== outage.id)
-    mains.outageCrowd = new modules.touch.OutageCrowd(outage, atlas.answers.feelAt, (bubble) =>
-      showBubble(atlas, bubble),
-    );
+  for (const outage of outages.slice(-CROWDS))
+    if (!mains.crowds.some(({ id }) => id === outage.id))
+      mains.crowds.push(
+        new modules.touch.OutageCrowd(outage, atlas.answers.feelAt, (bubble) =>
+          showBubble(atlas, bubble),
+        ),
+      );
   const scene = {
     now,
     rain: rainOnLife(atlas),
@@ -92,9 +88,13 @@ export const inOutage = (
     minutes: day.cityMinutes,
     tiles: atlas.people.lifeInputs,
   };
-  const joined = mains.outageCrowd?.join(agents, outage, scene);
-  if (!joined) mains.outageCrowd = undefined;
-  return joined ?? agents;
+  let joined = agents;
+  mains.crowds = mains.crowds.slice(-CROWDS).filter((crowd) => {
+    const more = crowd.join(joined, of(crowd), scene);
+    if (more) joined = more;
+    return !!more;
+  });
+  return joined;
 };
 
 /** What keeps the traffic lights from their cycle; on a map at rest nobody told Life of the power. */
@@ -121,17 +121,15 @@ export const stepPower = (atlas: AtlasState, now: number) => {
   });
   if (mains.wave?.version !== woken) atlas.drawDirty = true;
   mains.power?.dawn(lampsDay(atlas));
+  stepTools(atlas);
   stepCuts(atlas, now);
-  stepWish(atlas, now);
   stepFires(atlas, now);
   if (mains.power?.busy) {
     const { version } = mains.power;
-    if (mains.power.tick(now, !lifeActive(atlas), 1000 * people.lifePause.time))
-      reportOutage(atlas, false);
+    const back = mains.power.tick(now, !lifeActive(atlas), 1000 * people.lifePause.time);
+    if (back) reportOutage(atlas, false, back);
     if (mains.power.version !== version) atlas.drawDirty = true;
   }
-  // It may also have ended without a word.
-  tellOutage(atlas);
 };
 
 /** The streetlight under a point, where it is dark enough for it to burn. */
@@ -208,22 +206,12 @@ export const signalAt = (
   );
 };
 
-export const powerOut = (atlas: AtlasState) =>
-  !!atlas.mains.power?.outage && atlas.mains.power.outage.back === undefined;
-
-const tellOutage = (atlas: AtlasState) => {
-  const { mains } = atlas;
-  if (powerOut(atlas) === mains.toldOut) return;
-  mains.toldOut = !mains.toldOut;
-  atlas.emit('outagechange', mains.toldOut);
-};
-
-export const reportOutage = (atlas: AtlasState, on: boolean) => {
-  const { lamp, fault } = atlas.mains.power!.outage!;
+/** It went out or came back, for whoever listens. */
+export const reportOutage = (atlas: AtlasState, on: boolean, outage: Outage) => {
+  const { lamp, fault } = outage;
   const [lng, lat] = fault?.at ?? lamp;
-  const crowd = atlas.mains.power!.crowd(atlas.people.lifeAgents);
+  const crowd = atlas.mains.power!.crowd(atlas.people.lifeAgents, outage);
   atlas.emit('interact', { kind: 'outage', on, crowd, ...(fault && { cause: 'storm' }), lng, lat });
-  tellOutage(atlas);
 };
 
 /** The streets of the whole window: a block may go on past the screen. */
@@ -236,9 +224,10 @@ export const streetsAround = (atlas: AtlasState) =>
     });
 
 export const cutPower = (atlas: AtlasState, from: Mains) => {
-  atlas.mains.power!.cut(from, streetsAround(atlas), performance.now(), !lifeActive(atlas));
+  const { power } = atlas.mains;
+  power!.cut(from, streetsAround(atlas), performance.now(), !lifeActive(atlas));
   atlas.drawDirty = true;
-  reportOutage(atlas, true);
+  reportOutage(atlas, true, power!.outage!);
 };
 
 /** What a hold there takes the power by: a traffic light at any hour, or a streetlight that burns. */
@@ -255,34 +244,12 @@ export const mainsAt = (
   return lamp && mains.power.mayCut(lamp) ? lamp : undefined;
 };
 
-export const stepWish = (atlas: AtlasState, at: number) => {
-  const { mains } = atlas;
-  if (!mains.wish) return;
-  if (!stormsHere(atlas) || powerOut(atlas)) mains.wish = undefined;
-  // While the light is still on its way back there is no other.
-  else if (mains.power?.whole && !atlas.travel.flight) {
-    const placed = atlas.options.cityLife?.signals?.add?.map(({ position }) => position) ?? [];
-    const scene = {
-      now: at,
-      camera: atlas.camera,
-      bounds: viewBounds(atlas),
-      fixtures: atlas.street.fixtures,
-      placed,
-      fly: (target: Partial<CameraState>, opts?: FlyOptions) => flyTo(atlas, target, opts),
-    };
-    const from = mains.power.beginsAt(mains.wish, scene);
-    if (from === undefined) return;
-    mains.wish = undefined;
-    if (from) cutPower(atlas, from);
-  }
-};
-
 const switchLamp = (atlas: AtlasState, lamp: LampFixture) => {
   const [lng, lat] = lamp.base;
   const went = atlas.mains.power!.press(lamp, performance.now(), !lifeActive(atlas));
   atlas.drawDirty = true;
   if (went === 'cut') return cutPower(atlas, lamp);
-  if (went === 'back') return reportOutage(atlas, false);
+  if (went === 'back') return reportOutage(atlas, false, atlas.mains.power!.revived!);
   if (!went) return;
   atlas.emit('interact', { kind: 'lamp', on: went === 'on', lng, lat });
   // Now and then someone looks up.

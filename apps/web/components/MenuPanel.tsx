@@ -37,6 +37,7 @@ import { MountainRow } from './MountainRow';
 import { SeasonControl, SeasonEvents } from './SeasonControl';
 import { RainControl, TimeControl, WindControl } from './SkyControls';
 import { TideRow } from './TideRow';
+import { ToolStatus } from './ToolStatus';
 import styles from './MenuPanel.module.css';
 
 function QualityControl() {
@@ -319,8 +320,9 @@ export function MenuPanel({ id, ...props }: MenuPanelProps & { id: string }) {
       >
         <Content {...props} />
       </div>
-      {/* On show in every part, and last: starting an event moves nothing above it. */}
+      {/* On show in every part, and last: starting something moves nothing above it. */}
       <EventStatus />
+      <ToolStatus />
     </div>
   );
 }

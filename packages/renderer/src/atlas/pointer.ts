@@ -12,6 +12,7 @@ import { cellDev } from './picture';
 import { cloudAt } from './slopes';
 import { type AtlasState, lifeActive } from './state';
 import { waterInReach, waterNamed } from './storm';
+import { TOOL_CURSOR } from './tools';
 import { drawingReach, footOf, groundAt, view } from './view';
 
 const EMPTY_OWNERS = new Uint32Array(0);
@@ -101,8 +102,11 @@ export class PointerState {
           atlas.emit('hover', { featureId, feature, point });
         }
         if (click || !atlas.pointer.pointerOver) return;
-        const cursor =
-          feature || signalAt(atlas, point, 'mouse') || cloudAt(atlas, point) ? 'pointer' : '';
+        const cursor = atlas.tools.on
+          ? TOOL_CURSOR
+          : feature || signalAt(atlas, point, 'mouse') || cloudAt(atlas, point)
+            ? 'pointer'
+            : '';
         if (cursor !== atlas.pointer.hoverCursor)
           atlas.canvas.style.cursor = atlas.pointer.hoverCursor = cursor;
       },
@@ -221,7 +225,7 @@ export const pointLife = (atlas: AtlasState, raster: ReturnType<typeof lifeRaste
           river: modules.tiltRead?.river,
           // Nothing on the ground is to be pointed at where a building leans over it.
           thing: (point) =>
-            atlas.fire.fireSight?.labelAt(
+            atlas.fire.fires?.labelAt(
               groundAt(atlas, footOf(atlas, point)),
               characterMeters(atlas.camera),
             ) ??

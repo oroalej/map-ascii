@@ -1,0 +1,94 @@
+/**
+ * What the visitor sets off with a click (SPEC.md §4 "Set off"): while the menu's Brownout is on, a click
+ * takes the power of a block or brings it back, and while Fire is on, it sets a building alight. Until
+ * then clicks do what they always do, and only one of them is on at a time.
+ */
+import { characterMeters } from '../characters';
+import { fanning } from './fire';
+import { feelAt } from './answers';
+import { dropHold } from './holds';
+import { reportOutage, streetsAround } from './mains';
+import { type AtlasState, lifeActive } from './state';
+import { stormsHere } from './storm';
+import { flyTo } from './travel';
+import type { Tool, ToolSaid } from './types';
+import { footOf, groundAt } from './view';
+
+export const TOOL_CURSOR = 'crosshair';
+const TOOLS = {
+  /** From farther out than that a click goes nearer first: nobody could tell a block, or a house, from the next one. */
+  zoom: { brownout: 15.5, fire: 16.5 },
+  /** And so near. */
+  near: 17.6,
+  /** A house is still clicked so many characters beside it, and with a finger. */
+  beside: { mouse: 0.8, touch: 2.5 },
+  /** Whoever is so near to a house that catches fire is startled, m, and so many show it. */
+  startles: [26, 3],
+} as const;
+
+export class ToolsState {
+  on: Tool | null = null;
+}
+
+/** Whether a click could set that off now: in today's city, with no story on; and a fire only where life goes on. */
+const works = (atlas: AtlasState, tool: Tool) =>
+  stormsHere(atlas) && (tool === 'fire' ? lifeActive(atlas) : atlas.life.enabled);
+
+const say = (atlas: AtlasState, said?: ToolSaid) =>
+  atlas.emit('toolchange', { on: atlas.tools.on, ...(said && { said }) });
+
+export const setTool = (atlas: AtlasState, tool: Tool | null) => {
+  const { tools, mains, canvas, pointer } = atlas;
+  if (tool === tools.on || (tool && !works(atlas, tool))) return;
+  // The blocks were only dark for as long as somebody was at it. A fire is for its crew.
+  if (tools.on === 'brownout' && mains.power?.release(performance.now(), !lifeActive(atlas)))
+    atlas.drawDirty = true;
+  tools.on = tool;
+  dropHold(atlas);
+  canvas.style.cursor = pointer.hoverCursor = tool ? TOOL_CURSOR : '';
+  say(atlas);
+};
+
+/** Another year, a story or a map without life puts it away. */
+export const stepTools = (atlas: AtlasState) => {
+  const { on } = atlas.tools;
+  if (on && !works(atlas, on)) setTool(atlas, null);
+};
+
+/** A click, or a tap, while one of them is on. */
+export const useTool = (
+  atlas: AtlasState,
+  point: readonly [number, number],
+  pointerType: string,
+) => {
+  const { tools, camera, mains, fire, travel } = atlas;
+  const { on } = tools;
+  if (!on || atlas.lost || travel.flight || !works(atlas, on)) return;
+  const [lng, lat] = groundAt(atlas, footOf(atlas, point));
+  if (camera.zoom < TOOLS.zoom[on]) {
+    flyTo(atlas, { lng, lat, zoom: TOOLS.near });
+    return say(atlas, 'nearer');
+  }
+  const now = performance.now();
+  if (on === 'brownout') {
+    const { power } = mains;
+    const outage = power?.darken([lng, lat], streetsAround(atlas), now, !lifeActive(atlas));
+    if (!outage) return;
+    atlas.drawDirty = true;
+    const dark = outage.back === undefined;
+    reportOutage(atlas, dark, outage);
+    return say(atlas, dark ? 'dark' : 'lit');
+  }
+  const reach = TOOLS.beside[pointerType === 'mouse' ? 'mouse' : 'touch'];
+  const did = fire.fires?.light([lng, lat], reach * characterMeters(camera), {
+    time: atlas.people.lifePause.time,
+    wind: fanning(atlas, now),
+  });
+  if (!did || did === 'burns') return;
+  if (did === 'caught') {
+    atlas.drawDirty = true;
+    atlas.emit('interact', { kind: 'fire', did: 'catches', lng, lat });
+    feelAt(atlas, [lng, lat], ['scared', 'gossip'], ...TOOLS.startles);
+  }
+  say(atlas, did);
+};

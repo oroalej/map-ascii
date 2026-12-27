@@ -255,8 +255,6 @@ beforeEach(() => {
       },
       getStats: () => ({ quality: { choice: 'auto', tier: 0, name: 'high' } }),
       getRain: () => sky.falls,
-      isBurning: () => false,
-      isBrownout: () => false,
       isDark: () => sky.dark,
       getMountainRain: () => sky.rain,
       canRainOnMountain: () => sky.clouds,

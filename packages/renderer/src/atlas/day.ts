@@ -194,7 +194,7 @@ export const updateSeason = (atlas: AtlasState) => {
   if (picture.programs?.fireworks) clearRequestedFireworks(picture.programs.fireworks.display);
   clearFolklore(atlas);
   atlas.pointer.lifeHover.clear();
-  atlas.mains.power?.end();
+  atlas.mains.power?.end(true);
   day.season = next;
   atlas.source.setFireworksActive(
     !!day.season?.fireworks && atlas.camera.zoom < FIREWORKS.hideZoom,

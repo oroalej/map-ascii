@@ -53,7 +53,6 @@ beforeEach(async () => {
   useAtlasInstance.setState({
     atlas: {
       on,
-      isBrownout: () => false,
       getLabelObstacles: () => [] as never[],
     } as unknown as Atlas,
   });
