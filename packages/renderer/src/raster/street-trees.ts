@@ -15,6 +15,7 @@ import {
   boxHolds,
   boxOf,
   EXTENT,
+  lngLatToTile,
   insidePolygon,
   mercatorAt,
   mercatorUnit,
@@ -77,7 +78,12 @@ export const STREET_TREES = {
   stretch: 90,
   /** Its height for so wide a crown. */
   high: { highway: 1.6, estate: 2, yard: 1.7, palm: 2.8 },
+  /** So far before a billboard or a screen no crown hangs, nor right behind it, m: whoever put it up wants it seen. */
+  view: [-1.5, 14],
 } as const;
+
+/** A billboard or a screen that a planted tree must not hide: where, which way it faces, and how wide it is, m. */
+export type Hoarding = { at: readonly [number, number]; facing: number; width: number };
 
 type Street = { line: readonly TilePoint[]; half: number };
 export type PlantedTree = TilePoint & { radius: number; high: number; seed: number };
@@ -92,6 +98,7 @@ export type PlantingGround = {
   houses: readonly (readonly (readonly TilePoint[])[])[];
   near: NearBuildings;
   trees: readonly (TilePoint & { radius: number })[];
+  hoardings?: readonly Hoarding[] | undefined;
 };
 
 /** Whether a place is on the verge of a highway. */
@@ -117,10 +124,22 @@ export function streetTrees(
 ): PlantedTree[] {
   const unitMeters = metersPerUnit(tile);
   const m = 1 / unitMeters;
-  const { crowns, palm, least, over, trunk, kerb, apart, stretch, high } = STREET_TREES;
+  const { crowns, palm, least, over, trunk, kerb, apart, stretch, high, view } = STREET_TREES;
   const reach = (crowns.highway[0] + crowns.highway[1]) * m;
   const ways = ground.ways.map((way) => ({ ...way, box: boxOf([way.line], way.half + m) }));
   const creeks = ground.creeks.map((line) => ({ line, box: boxOf([line], 1.5 * m) }));
+  const hoardings = (ground.hoardings ?? []).map(({ at, facing, width }) => {
+    const turn = (facing * Math.PI) / 180;
+    return { at: lngLatToTile(tile, ...at), out: [Math.sin(turn), -Math.cos(turn)] as const, half: (width / 2) * m }; // prettier-ignore
+  });
+  /** A crown there would hang before one of them. */
+  const hides = (p: TilePoint, radius: number) =>
+    hoardings.some(({ at, out, half }) => {
+      const [x, y] = [p.x - at.x, p.y - at.y];
+      const before = x * out[0] + y * out[1];
+      const aside = Math.max(0, Math.abs(x * out[1] - y * out[0]) - half);
+      return Math.hypot(aside, Math.max(view[0] * m - before, 0, before - view[1] * m)) < radius;
+    });
   const taken = ground.taken.map((area) => ({ area, box: boxOf(area, 0) }));
   // What stands already, by squares as wide as two of the largest crowns.
   const side = 2 * reach;
@@ -157,7 +176,7 @@ export function streetTrees(
       if (off < trunk * m) return false;
       radius = Math.min(radius, off + over[place] * m);
     }
-    if (radius < least * wanted || crowded(p, radius)) return false;
+    if (radius < least * wanted || crowded(p, radius) || hides(p, radius)) return false;
     if (ways.some(({ line, half, box }) => boxHolds(box, p) && toLine(p, line, half + m) < half + m)) return false; // prettier-ignore
     if (creeks.some(({ line, box }) => boxHolds(box, p) && toLine(p, line, 1.5 * m) < 1.5 * m)) return false; // prettier-ignore
     if (taken.some(({ area, box }) => boxHolds(box, p) && insidePolygon(area, p))) return false;

@@ -151,7 +151,7 @@ import {
   type RaisedRecord,
 } from './raised-records';
 import { isEmpty, isHome } from './homes';
-import { placedSeed, streetTrees, vergeOf, type TreePlaces } from './street-trees';
+import { placedSeed, streetTrees, vergeOf, type Hoarding, type TreePlaces } from './street-trees';
 import { GlowBuilder, litBy, Lit } from './glow';
 import { giantsAmong } from './old-trees';
 import { quietPlaces, shoreTrees, type Shore } from './shore-trees';
@@ -896,7 +896,12 @@ function oldTreesIn(
 }
 
 /** What the worker plants besides the bamboo: along which share of the creeks' banks, and by the parts of the city. */
-export type Planting = { creeks?: number; places?: TreePlaces };
+export type Planting = {
+  creeks?: number;
+  places?: TreePlaces;
+  /** What its trees must not hide. */
+  hoardings?: readonly Hoarding[];
+};
 /** What the bands along the creeks are to whoever points at them. */
 const CREEK_TREES = 'creek-trees';
 /** The streets that a city's highways are, for what grows along them. */
@@ -996,7 +1001,7 @@ function streetTreesIn(
   /** The bamboo planted before them. */
   bamboos: readonly TileFeature[],
   giants: ReturnType<typeof oldTreesIn> | undefined,
-  places: TreePlaces,
+  { places = {}, hoardings }: Planting,
   placeAt: (p: TilePoint) => TreePlace | undefined,
   near: NearBuildings,
   tile: TileAddress,
@@ -1024,6 +1029,7 @@ function streetTreesIn(
       houses: standing(features),
       near,
       trees,
+      hoardings,
     },
     places,
     placeAt,
@@ -1378,7 +1384,7 @@ export function buildTileGeometry(
       ? placesIn(features, planting.places, (p) => quarterOn(p).quarter, unitMeters)
       : undefined;
   const culms = bamboos ? bamboosIn(features, bamboo, tile, unitMeters) : [];
-  const street = placeAt ? streetTreesIn(features, culms, giants, planting.places!, placeAt, buildings!, tile!, unitMeters!) : []; // prettier-ignore
+  const street = placeAt ? streetTreesIn(features, culms, giants, planting, placeAt, buildings!, tile!, unitMeters!) : []; // prettier-ignore
   read.set(PLANTED, [...culms, ...street]);
 
   for (const name of [...Object.keys(layers), PLANTED]) {
