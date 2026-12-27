@@ -5,6 +5,7 @@
 import type { CarriedLook } from '../../carry';
 import { SIZES } from '../../characters';
 import type { GL } from '../../gpu';
+import { PLAIN_HEADS } from '../../life/headlight-looks';
 import { PAINT_NONE } from '../../life/people';
 import type { parasolsOn } from '../../life/pointed';
 import { PAINT_COUNT } from '../../life/vehicles';
@@ -76,6 +77,8 @@ export class Pen {
   followed = false;
   /** Whether it turns into a bay of a lot or out of one, right between those that are parked. */
   squeezes = false;
+  /** What its headlights look like (life/headlight-looks.ts `told`). */
+  heads = PLAIN_HEADS;
   /** How long its shadow is in the visitor's flashlight. */
   long = 0;
   /**
