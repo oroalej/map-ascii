@@ -9,16 +9,20 @@ export const useToolStore = create<{
   place?: ToolChange['place'];
   /** What was let out last, or the last work on a farm. */
   of?: ToolChange['of'];
+  /** Something came of a click while it is on. */
+  came?: boolean;
   /** The visitor's little rain cloud is out, and the next click sends it off. */
   cloud: boolean;
 }>()(() => ({ on: null, cloud: false }));
 
 export const cloudChanged = (cloud: boolean) => useToolStore.setState({ cloud });
-/** A jump in time is for as long as the tool is on that asked for it. */
+/** A jump in time is for as long as the tool is on that asked for it, unless nothing came of it. */
 export const toolChanged = ({ on, said, place, moment, of }: ToolChange) => {
-  const { on: before, of: last } = useToolStore.getState();
-  useToolStore.setState({ on, said, place, of: of ?? (on === before ? last : undefined) });
+  const { on: before, of: last, came: did } = useToolStore.getState(),
+    same = on === before,
+    came = (same && did) || said === 'comes';
+  useToolStore.setState({ on, said, place, came, of: of ?? (same ? last : undefined) });
   if (moment) useLifeStore.setState({ jump: moment });
-  else if (on !== before && useLifeStore.getState().jump)
+  else if ((!same || (said === 'none' && !came)) && useLifeStore.getState().jump)
     useLifeStore.setState({ jump: undefined });
 };

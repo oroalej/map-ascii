@@ -218,3 +218,22 @@ it('says that the garbage truck is on its way until it is there or gave up', () 
     vi.useRealTimers();
   }
 });
+
+it('goes back at once from an hour at which nothing came of the click', () => {
+  useLifeStore.setState({ time: 'night', month: undefined, jump: undefined });
+  show();
+  const moment = { minutes: 480 },
+    place = { from: [123.2, 13.6], at: [123.2, 13.6] } as const;
+  tell({ on: 'kites', said: 'jump', moment });
+  expect(useLifeStore.getState().jump).toEqual(moment);
+  tell({ on: 'kites', said: 'none' });
+  expect(useLifeStore.getState().jump).toBeUndefined();
+  expect(status()).toMatch(/^No open field there/);
+  // Not from under those who came for an earlier one.
+  tell({ on: 'kites', said: 'jump', moment });
+  tell({ on: 'kites', said: 'comes', place });
+  tell({ on: 'kites', said: 'none' });
+  expect(useLifeStore.getState().jump).toEqual(moment);
+  tell({ on: null });
+  expect(useLifeStore.getState().jump).toBeUndefined();
+});
