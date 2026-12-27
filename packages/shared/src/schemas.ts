@@ -2192,7 +2192,7 @@ const wallSign = z
 /** What a building's walls look like, for one that somebody described (facades.ts). */
 export const Facade = z
   .strictObject({
-    building: OsmAreaId,
+    building: z.union([OsmAreaId, LandmarkId]),
     /** Whose walls they are, for whoever reads the pack. */
     name: z.string().min(1),
     color: dye.optional(),
@@ -2204,6 +2204,7 @@ export const Facade = z
     ground: z.enum(FACADE_GROUNDS).optional(),
     storeys: z.int().min(1).max(60).optional(),
     height: z.number().min(2).max(255).optional(),
+    old: z.literal(true).optional(),
     faces: z.array(z.number().min(0).lt(360)).min(1).max(FACADE_FACES).optional(),
     sign: wallSign.optional(),
     shops: z

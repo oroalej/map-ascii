@@ -11,7 +11,7 @@ import {
 import { expect, it, vi } from 'vitest';
 import type { GL } from '../gpu';
 import type { Programs } from '../gpu-context';
-import { KNOWN_TEXELS, knownFacades, knownUniforms, packFacade, withoutShops } from './facades';
+import { KNOWN_TEXELS, knownFacades, knownUniforms, packFacade, pastFacades } from './facades';
 import type { DrawingFrame } from './frame';
 
 const indexOf = (building: string) => Number(building.split('/')[1]);
@@ -87,7 +87,9 @@ it('sends them again only once other buildings have loaded', () => {
   expect(texImage2D).toHaveBeenCalledTimes(3);
 });
 
-it("leaves today's shops off a past year's walls, and the rest as it is", () => {
+it('has only the walls in a past year that stood then, without the shops of today', () => {
   const look = { building: 'osm:way/9', color: '#aabbcc', shops: [{ sign: 'PNB' }] };
-  expect(withoutShops([look])).toEqual([{ building: 'osm:way/9', color: '#aabbcc' }]);
+  const looks = [look, { ...look, building: 'osm:way/8', old: true }];
+  expect(pastFacades(looks)).toEqual([{ building: 'osm:way/8', color: '#aabbcc', old: true }]);
+  expect(pastFacades(looks)).toBe(pastFacades(looks));
 });

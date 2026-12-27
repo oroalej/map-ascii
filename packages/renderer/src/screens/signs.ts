@@ -71,7 +71,7 @@ void main() {
   int axis = liesFlat((0.5 * (a + b) - u_tilt.xy) / u_box, abs(v_out) * u_box) ? 0 : 1;
   int length_ = max(int(abs(b[axis] - a[axis]) / u_box[axis] + 0.5), 1);
   v_wall = along[axis] < 0.0 ? vec4(b, a) : vec4(a, b);
-  v_boards = ivec3(length_, boardOf(length_), more >> 1);
+  v_boards = ivec3(length_, boardOf(length_), more >> 1 & 4095);
   int row = rowOf(a, b, v_out), built = knownOf(row, 0).w, ground = built >> 14 & 7;
   bool lit = (more & 1) == 1;
   v_named = ivec3(row, 0, vec2(v_out.y, -v_out.x)[axis] < 0.0);

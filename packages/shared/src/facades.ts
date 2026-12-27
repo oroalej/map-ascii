@@ -51,7 +51,7 @@ export type FacadeShop = {
 };
 
 export type FacadeLook = {
-  /** The building, by its OSM id. */
+  /** The building, by the id it has on the map: its OSM id, or that of the landmark drawn in its place. */
   building: string;
   /** Its walls, and their ledges and frames, as `#rrggbb`. */
   color?: string | undefined;
@@ -67,6 +67,8 @@ export type FacadeLook = {
   height?: number | undefined;
   /** Which ways its fronts face, in degrees from north: its other walls are bare. Without any, all are fronts. */
   faces?: readonly number[] | undefined;
+  /** It has looked so in all the years that the map has it. Without it, in past years it goes by its class. */
+  old?: boolean | undefined;
   /** What is written high up on it, in capitals. */
   sign?: string | undefined;
   /** The shops along its front, from the left as one stands before it. */

@@ -214,7 +214,8 @@ async function handle(request: WorkerRequest) {
   const read: Layers = response
     ? new VectorTile(new PbfReader(new Uint8Array(response.data))).layers
     : {};
-  const own = heights ? withHeights(read, heights) : read;
+  // The houses of long ago stand where today's do, but weren't as high.
+  const own = heights && !past ? withHeights(read, heights) : read;
   const present = added.reduce(overlaid, own);
   const dated =
     era !== undefined && eras && maxZoom !== undefined

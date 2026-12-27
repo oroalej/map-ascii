@@ -16,7 +16,9 @@ const accepts = (over: object) => Facade.safeParse({ ...facade, ...over }).succe
 it('takes the walls of a building that somebody described, and says who', () => {
   expect(accepts({})).toBe(true);
   expect(accepts({ source: undefined })).toBe(false);
-  expect(accepts({ building: 'landmark/church' })).toBe(false);
+  // A landmark that the map draws in the place of a mapped house has walls too.
+  expect(accepts({ building: 'landmark/church' })).toBe(true);
+  expect(accepts({ building: 'dish/laing' })).toBe(false);
   expect(accepts({ color: 'red' })).toBe(false);
   expect(accepts({ style: 'igloo' })).toBe(false);
   // Words the shader can write: capitals, with one space between.

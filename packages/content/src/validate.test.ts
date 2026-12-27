@@ -71,6 +71,34 @@ describe('loadCityPacks', () => {
       }
     },
   );
+  it('reports walls of a building that the map does not have', async () => {
+    const original = (await vi.importActual<typeof fs>('node:fs/promises')).readFile;
+    vi.mocked(fs.readFile).mockImplementation(async (...args: Parameters<typeof fs.readFile>) => {
+      const text = await original(...args);
+      if (
+        typeof args[0] !== 'string' ||
+        !args[0].replaceAll('\\', '/').endsWith('/cities/naga/city.json')
+      )
+        return text;
+      const city = JSON.parse(String(text)) as { facades: object[] };
+      const [facade] = city.facades;
+      const facades = ['osm:way/23671921', 'landmark/nowhere'].map((building) => ({
+        ...facade,
+        building,
+      }));
+      return JSON.stringify({ ...city, facades });
+    });
+    try {
+      const { errors } = await loadCityPacks(contentRoot, { only: 'naga' });
+      expect(errors.map(({ message }) => message)).toEqual([
+        'facades.0.building: the map has "landmark/socorro-abella-building" in the place of "osm:way/23671921"',
+        'facades.1.building: there is no "landmark/nowhere"',
+      ]);
+    } finally {
+      vi.mocked(fs.readFile).mockImplementation(original);
+    }
+  });
+
   it('reports what the demo names and the city does not have', async () => {
     const original = (await vi.importActual<typeof fs>('node:fs/promises')).readFile;
     vi.mocked(fs.readFile).mockImplementation(async (...args: Parameters<typeof fs.readFile>) => {

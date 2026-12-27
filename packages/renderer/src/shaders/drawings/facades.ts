@@ -19,6 +19,7 @@ import { packSign } from '../../drawings/facades';
 import { knownGlsl } from './known';
 import { roomGlsl } from '../../life/rooms';
 import { cutGlsl } from '../../power/mark';
+import { LONGEST } from '../../raster/wall-records';
 import { asVec3, drawingGlsl, letter, letters } from '../drawings';
 import { leaningGlsl, Shown, tiltGlsl } from '../tilt';
 import { float } from '../float';
@@ -180,12 +181,14 @@ const isClass = (...names: Parameters<typeof classId>[0][]) =>
 export const facadeVertex = leaningWallVertex(
   /* glsl */ `
 flat out int v_quarter;               // what kind of place it is in, for the color of its lamps
+flat out int v_longest;               // whether it is the longest that faces its way
 uniform float u_perMeter;
 ${cellHashGlsl}
 ${lampQuarterGlsl}`,
   /* glsl */ `
   // The same for all of a building's walls: by one of its dice, and not by where each stands.
-  v_quarter = lampQuarter(0.5 * (a + b), cellHash(ivec2(v_own.x, 41)));`,
+  v_quarter = lampQuarter(0.5 * (a + b), cellHash(ivec2(v_own.x, 41)));
+  v_longest = int(more.y + 0.5) >> ${LONGEST} & 1;`,
 );
 
 export const facadeFragment = () =>
@@ -197,6 +200,7 @@ ${leaningGlsl}
 ${roomGlsl}
 ${onWallGlsl}
 flat in int v_quarter;
+flat in int v_longest;
 ${homeGlowGlsl}
 ${homeRoomGlsl}
 uniform vec2 u_meterOrigin;
@@ -393,6 +397,8 @@ ${layWallGlsl}
   int each_ = named > 0 ? max(length_ / named, 1) : 0, place_ = named > 0 ? columnOn(storeyOf - 1, here[a] - first, aside) : 0;
   int shop_ = named > 0 ? clamp(place_ / each_, 0, named - 1) : 0, listed = vec2(n.y, -n.x)[a] < 0.0 ? named - 1 - shop_ : shop_;
   ivec4 says = named > 0 ? knownOf(known, 3 + 2 * listed) : ivec4(0), paints = named > 0 ? knownOf(known, 4 + 2 * listed) : ivec4(0);
+  // The other walls of a front in steps have the boards again, but not the names.
+  if (v_longest == 0) says.w = 0;
   // All of a named one's front is shut or none of it.
   uint shopDie = named > 0 ? cellHash(ivec2(listed, int(own & 4095u) + 11)) : die;
   // By day a few shops are shut, and by night as many as the markets' hours say (drawings/roofs.ts).

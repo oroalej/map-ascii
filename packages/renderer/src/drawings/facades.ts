@@ -98,9 +98,17 @@ type Held = { texture: WebGLTexture; count: number; texels: Int32Array; of: obje
 /** Goes with the programs, and so with the context. */
 const held = new WeakMap<Programs, Held>();
 
-/** The looks of a past year: today's shops weren't there yet. */
-export const withoutShops = (looks: readonly FacadeLook[]): FacadeLook[] =>
-  looks.map(({ shops: _shops, ...look }) => look);
+const olds = new WeakMap<readonly FacadeLook[], FacadeLook[]>();
+/**
+ * The looks of a past year: only of what stood then as it does now, without today's shops. All others
+ * are of today's houses, in whose places the map has older ones that nobody has described.
+ */
+export function pastFacades(looks: readonly FacadeLook[]): readonly FacadeLook[] {
+  let old = olds.get(looks);
+  if (!old)
+    olds.set(looks, (old = looks.flatMap(({ shops: _, ...look }) => (look.old ? [look] : []))));
+  return old;
+}
 
 /** What `knownGlsl` asks for. It is worked out once a view, and sent when other buildings have loaded. */
 export function knownUniforms(gl: GL, programs: Programs, frame: DrawingFrame) {
@@ -108,7 +116,7 @@ export function knownUniforms(gl: GL, programs: Programs, frame: DrawingFrame) {
   const past = !!frame.past;
   if (!own || own.of !== frame.layers || own.past !== past) {
     const looks = frame.facades ?? NONE;
-    const { count, texels } = knownFacades(past ? withoutShops(looks) : looks, frame.indexOf ?? (() => 0)); // prettier-ignore
+    const { count, texels } = knownFacades(past ? pastFacades(looks) : looks, frame.indexOf ?? (() => 0)); // prettier-ignore
     if (own?.count === count && texels.every((of, i) => of === own!.texels[i])) {
       Object.assign(own, { of: frame.layers, past });
     } else {
