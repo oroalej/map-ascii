@@ -1,7 +1,7 @@
 /**
  * Vehicles, boats and trains, and the boat that comes to the rescue.
  */
-import { WORKS } from '../../characters';
+import { ASCII, WORKS } from '../../characters';
 import { BirdPose } from '../../life/birds';
 import { CellBit } from '../../life/config';
 import { flashLit } from '../../life/lamps';
@@ -19,7 +19,7 @@ import {
   RESCUE_COLORS,
   smallMarks,
 } from '../rescue-boat';
-import { craftStamp, FACINGS, type FigureName, lamped, type Lamps } from '../stamps';
+import { craftStamp, FACINGS, type FigureName, lamped, type Lamps, trailed } from '../stamps';
 import { CREW, FIRE_CREW } from '../works';
 import { crushed, flashing, TOW_FRAME } from '../wreck';
 import { birdLook } from './animals';
@@ -106,6 +106,9 @@ const HAULS: readonly VisibleAgent['hauls'][] = [undefined, 'gravel', 'soil', 'b
 const HAULED = { gravel: 0xb4b2ac, soil: 0xa8744a, branches: 0x6fae4a, reel: WORKS.reels, crates: 0xc99a62, nothing: 0xb98a58 } as const; // prettier-ignore
 /** The looks of a truck with crates on its bed, and with nothing. */
 const BEDS = { crates: 0, nothing: 2 } as const;
+
+/** One far away trails its color while it moves a hand's width in so long, s. */
+const TRAILS = 0.25;
 
 /** What is in the tank of a harvester. */
 const GRAIN = 0xe8bc50;
@@ -291,6 +294,8 @@ export function craft(pen: Pen, agent: VisibleAgent, name: CraftType, x: number,
                       : id === undefined
                         ? 0
                         : lookOf(id) % (fine?.length ?? 1);
+  // Down the streets of the whole city it hardly moves from one character to the next.
+  const trails = !lit && !!time && wide >= ASCII.far[1] && agent.kind === 'vehicle' && !agent.parked && restOf(agent, time) < TRAILS; // prettier-ignore
   const wake = (agent.wake ?? 0) > 0.25;
   const stroke = name === 'rowboat' && wake ? Math.floor(time * 1.2 + own) & 1 : 0;
   // It is up on the bed of a tow truck, or a wheel of it is up from a pothole.
@@ -313,12 +318,13 @@ export function craft(pen: Pen, agent: VisibleAgent, name: CraftType, x: number,
   pen.form = pen.stand?.craftForm(pen, name, look, lit);
   add(
     pen,
-    `${name}/${(way / ways) * 64}/${look}/${wake}/${stroke}${burning(lit)}${wreck ? wreck.end + dent : ''}${bare || ''}${half ?? ''}`,
+    `${name}/${(way / ways) * 64}/${look}/${wake}/${stroke}${burning(lit)}${wreck ? wreck.end + dent : ''}${bare || ''}${half ?? ''}${trails ? 't' : ''}`,
     () => {
       const [angle, cell] = [(way / ways) * 2 * Math.PI, [wide, tall] as const];
       let plain = craftStamp(name, look, angle, cell, wake, stroke, bare ? TOW_FRAME : undefined);
       if (wreck) plain = crushed(plain, angle, cell, VEHICLES[name], wreck.end, dent!);
       if (half !== undefined) plain = flashing(plain, half, angle, cell);
+      if (trails) return trailed(plain, angle, tall / wide);
       return lit ? lamped(plain, angle, tall / wide, lit) : plain;
     },
     x,
