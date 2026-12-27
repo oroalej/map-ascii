@@ -3,6 +3,10 @@ import { MOST_BILLBOARDS, runtimeBillboards } from './billboards';
 import { Billboard, City } from './schemas';
 
 const board = {
+  low: 8,
+  top: 16,
+  foot: 5,
+  empty: true,
   id: 'main-road',
   at: [123.19, 13.62] as [number, number],
   facing: 90,
@@ -31,4 +35,12 @@ it('takes each once, and only so many', () => {
 it('ships only what the map draws', () => {
   const { source: _source, ...drawn } = board;
   expect(runtimeBillboards([board])).toEqual([drawn]);
+});
+
+it('takes one on a roof, whose lower edge is over it and under its upper one', () => {
+  expect(accepts({ foot: 13, low: 15, top: 24.1 })).toBe(true);
+  expect(accepts({ foot: 13 })).toBe(false);
+  expect(accepts({ foot: 16, low: 15, top: 24 })).toBe(false);
+  expect(accepts({ low: 14, top: 9 })).toBe(false);
+  expect(accepts({ top: 40 })).toBe(false);
 });

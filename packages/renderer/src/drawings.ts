@@ -128,6 +128,7 @@ const GROUND: readonly Drawing[] = [
   under(drawLeafShadows),
   drawFurniture,
   (gl, programs, targets, frame) => frame.shown && frame.billboards?.(gl, programs, targets, frame),
+  (gl, programs, targets, frame) => frame.shown && frame.screenSteel?.(gl, programs, targets, frame), // prettier-ignore
   (gl, programs, targets, frame) => frame.shown && frame.raised?.draw(gl, programs, targets, frame),
   (gl, programs, targets, frame) => frame.shown && frame.steel?.(gl, programs, targets, frame),
   under(drawDrips),
