@@ -74,6 +74,16 @@ export function liftOf(
   return [(x - middle[0]) * out, (y - middle[1]) * out];
 }
 
+/** The other way round: over which place on the ground it is, if what counts as so high is seen there. */
+export function underAt(
+  { middle, each }: Tilt,
+  [x, y]: readonly [number, number],
+  raised: number,
+): [number, number] {
+  const stays = 1 - Math.min(each * raised, TILT.most);
+  return [middle[0] + (x - middle[0]) * stays, middle[1] + (y - middle[1]) * stays];
+}
+
 /** How many times larger what counts as so high is seen: it is as much nearer to the eye. */
 export function growthAt({ each }: Tilt, raised: number): number {
   return 1 + liftOf({ middle: [0, 0], each }, [1, 0], raised)[0];

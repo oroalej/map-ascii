@@ -283,12 +283,15 @@ City {                           // cities/<slug>/city.json
     style?: 'house' | 'block' | 'balcony' | 'ribbon' | 'curtain' | 'blank' | 'school' | 'hospital' | 'church' | 'arcade' | 'hall';
     storeys?: number; sign?: string; source: Source }[];
   // Big LED screens (SPEC.md §4), at most 12. `at` is the middle of the foot, off the street and clear of houses; `facing` is where
-  // it shines, degrees clockwise from north; `high` its middle, m (default 9, as `width`); `hours` from when to when it is on.
+  // it shines, degrees clockwise from north; `high` its middle, m (default 9, as `width`); `tall` how tall it is, m (default 5);
+  // `foot` how high up it stands, m, if on a roof; `hours` from when to when it is on.
   // `source` says who saw it there, or starts with "Illustrative:".
-  screens?: { id: string; at: [number, number]; facing: number; width?: number; high?: number; hours?: [string, string]; source: string }[];
-  // Billboards along the highways, for the tilted map (SPEC.md §3 "Tilt"), at most 32. `at` as for a screen; `facing` is where its
-  // front looks; `width` in m (default 15); `single`: no ad on its back. Those that face within 15 degrees of north or south read best.
-  billboards?: { id: string; at: [number, number]; facing: number; width?: number; single?: boolean; source: string }[];
+  screens?: { id: string; at: [number, number]; facing: number; width?: number; tall?: number; high?: number; foot?: number; hours?: [string, string]; source: string }[];
+  // Billboards beside streets and on roofs, for the tilted map (SPEC.md §3 "Tilt"), at most 32. `at` as for a screen; `facing` is where its
+  // front looks; `width` in m (default 15); `low` and `top` its lower and upper edge, m up (default 6 and 17); `foot` where its
+  // posts begin, m up, if on a roof; `single`: no ad on its back; `empty`: a bare frame. Two at one place stand over each other. Those that face within 15 degrees of north or south read best.
+  billboards?: { id: string; at: [number, number]; facing: number; width?: number; low?: number; top?: number; foot?: number;
+    single?: boolean; empty?: boolean; source: string }[];
   region: { name: string; osm_relation?: string } | { bbox: [number, number, number, number]; include_boundary?: true };
   subdivision: { admin_level: number; label: LocalizedText };        // e.g. 10, "barangay"
   languages: string[];           // extra content languages besides "en", e.g. ["fil", "bcl"]

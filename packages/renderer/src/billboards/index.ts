@@ -1,9 +1,9 @@
 /**
- * The billboards along the highways of a map that leans (SPEC.md §3 "Tilt"): from right above one
+ * The billboards beside the streets and on the roofs of a map that leans (SPEC.md §3 "Tilt"): from right above one
  * is no more than an edge, so a flat map has none. Nobody simulates them. In a storm their tarps are
  * rolled down in time, hold, or tear off at a gust and fly away; which, and where to, is hashed.
  */
-import { BILLBOARD, utilitySeed, type BillboardLook } from '@atlas/shared';
+import { utilitySeed, type BillboardLook } from '@atlas/shared';
 import type { Drawing } from '../drawings/frame';
 import { drawUprights, tileAround, Uprights } from '../drawings/upright';
 import { gustAt } from '../life/gusts';
@@ -13,7 +13,7 @@ import type { Meters } from '../life/sky';
 import type { SightScene } from '../storm/sights';
 import { metersOf, placeOf } from '../storm/below';
 import { ADS, adOf, BOARD_PICTURES } from './ads';
-import { raiseBoard, STEEL, waysOf, type Side, type Tarp } from './raise';
+import { raiseBoard, sizeOf, STEEL, waysOf, type Side, type Tarp, type Tarps } from './raise';
 
 export const TORN = {
   /** Of so many boards in 1 the tarps are rolled down before the worst, and of so many one tears. */
@@ -64,7 +64,8 @@ export type BoardScene = Pick<SightScene, 'time' | 'gustOffset' | 'anchor' | 'ag
 export type BoardSound = 'flaps' | 'tears' | 'lands';
 export type BoardHeard = { did: BoardSound; at: readonly [number, number] };
 
-type Board = Omit<BillboardLook, 'id'> &
+type Board = Omit<BillboardLook, 'id' | 'width' | 'low' | 'top' | 'foot'> &
+  ReturnType<typeof sizeOf> &
   Standing & {
     id: string;
     nth: number;
@@ -103,16 +104,20 @@ export class Billboards {
     looks: readonly BillboardLook[],
     private readonly seed: number,
   ) {
-    this.boards = looks.map((look, nth) => ({
-      ...look,
-      along: waysOf(look).along,
-      half: (look.width ?? BILLBOARD.width) / 2,
-      posts: ((look.width ?? BILLBOARD.width) / 2) * STEEL.posts,
-      nth,
-      pressed: -9,
-      heard: -99,
-      had: [0, 0],
-    }));
+    this.boards = looks.map((look, nth) => {
+      const size = sizeOf(look);
+      return {
+        ...look,
+        ...size,
+        along: waysOf(look).along,
+        half: size.width / 2,
+        posts: (size.width / 2) * STEEL.posts,
+        nth,
+        pressed: -9,
+        heard: -99,
+        had: [0, 0],
+      };
+    });
   }
 
   /** Those that stand in or near the view, for what they shade (drawings/pole-shadows.ts). */
@@ -167,24 +172,25 @@ export class Billboards {
     return this.shown.some(({ at: [lng, lat] }) => lng > west && lng < east && lat > south && lat < north); // prettier-ignore
   }
 
-  /** The one that stands there, or `slack` m beside it. */
+  /** The one with tarps that stands there, or `slack` m beside it: of two over each other, the first. */
   at(place: readonly [number, number], anchor: SightScene['anchor'], slack: number) {
     const [x, y] = metersOf(anchor, place);
     return this.shown.find((board) => {
+      if (board.empty) return false;
       const [bx, by] = metersOf(anchor, board.at);
       const { along, out } = waysOf(board);
       const [dx, dy] = [x - bx, y - by];
       return (
-        Math.abs(dx * along[0] + dy * along[1]) < (board.width ?? BILLBOARD.width) / 2 + slack &&
+        Math.abs(dx * along[0] + dy * along[1]) < board.half + slack &&
         Math.abs(dx * out[0] + dy * out[1]) < 1.5 + slack
       );
     });
   }
 
-  /** It was clicked: its tarps wave for a moment. */
+  /** It was clicked: its tarps wave for a moment, with those of the one over it. */
   press(board: { at: readonly [number, number] }, time: number) {
-    const own = this.shown.find(({ at }) => at === board.at);
-    if (own) own.pressed = time;
+    const [lng, lat] = board.at;
+    for (const own of this.shown) if (own.at[0] === lng && own.at[1] === lat) own.pressed = time;
   }
 
   /** A storm comes or is over; and once it is, long enough, all is as it was, with new ads. */
@@ -206,6 +212,7 @@ export class Billboards {
       this.storm = { since: time };
       this.nth++;
       for (const board of this.boards) {
+        if (board.empty) continue;
         const dice = share(`${this.nth}/${board.id}/${this.seed}`);
         board.fate = dice < TORN.rolled ? 'rolled' : dice < TORN.rolled + TORN.tears ? 'tears' : 'holds'; // prettier-ignore
       }
@@ -264,6 +271,7 @@ export class Billboards {
       heard.push({ did, at: did === 'lands' ? placeOf(anchor, torn.to) : board.at });
     } else if (
       storm &&
+      !board.empty &&
       gust > WAVE.heard &&
       board.seen !== undefined &&
       time > board.heard + WAVE.quiet &&
@@ -284,7 +292,7 @@ export class Billboards {
     return 1 - clamp((time - since - TORN.begins * dice) / TORN.rolls);
   }
 
-  private tarpsOf(board: Board, scene: BoardScene, gust: number): [Tarp, Tarp?] {
+  private tarpsOf(board: Board, scene: BoardScene, gust: number): Tarps {
     const { time, storm, anchor, wind } = scene;
     const up = this.upOf(board, time);
     const waves =
@@ -292,8 +300,8 @@ export class Billboards {
       (storm && gust > WAVE.from) ||
       (!!board.torn && time < board.torn.since + TORN.flaps);
     const wave = waves && !scene.still ? Math.floor(time * WAVE.rate) % 3 : undefined;
-    const sides = (board.single ? [0] : [0, 1]) as Side[];
-    return sides.map((side): Tarp => {
+    const sides: Side[] = board.empty ? [] : board.single ? [0] : [0, 1];
+    const [front, back] = sides.map((side): Tarp => {
       // Its two sides, and its neighbors, have others.
       const ad = adOf(board.nth * 3 + side * 4 + board.had[side] + Math.floor(ADS.length * share(`${this.seed}/ads`))); // prettier-ignore
       if (board.torn?.side !== side)
@@ -313,7 +321,8 @@ export class Billboards {
         ...(age >= TORN.flaps + TORN.hangs && { torn: storm && gust > WAVE.from ? ((flaps % 2) as 0 | 1) : 0 }), // prettier-ignore
         loose,
       };
-    }) as [Tarp, Tarp?];
+    });
+    return [front, back];
   }
 }
 
@@ -323,14 +332,13 @@ const flightOf = (to: Meters, at: Meters) =>
 
 /** Where a tarp is `age` s after one of its sides came loose: it hangs by the other, flies, and lies there. */
 export function looseAt(
-  board: Pick<Board, 'facing' | 'width'>,
+  board: Pick<BillboardLook, 'facing' | 'width' | 'low' | 'top'>,
   at: Meters,
   { to, side }: { to: Meters; side: Side },
   age: number,
   wind: Meters,
 ): { loose: NonNullable<Tarp['loose']>; moves: boolean } {
-  const { low, top } = BILLBOARD;
-  const { width = BILLBOARD.width } = board;
+  const { width, low, top } = sizeOf(board);
   const { along, out: ahead } = waysOf(board);
   const faces: Meters = side ? [-ahead[0], -ahead[1]] : [ahead[0], ahead[1]];
   const tall = top - low;

@@ -1,9 +1,10 @@
 import { characterMeters, isFar } from '../characters';
 import type { Screens, Tune } from '../screens';
+import { raisedOf, underAt } from '../tilt';
 import { feelAt } from './answers';
 import { type AtlasState, lifeActive } from './state';
 import { stormsHere } from './storm';
-import { groundAt, viewBounds } from './view';
+import { groundAt, tiltSeen, viewBounds } from './view';
 
 type Point = readonly [number, number];
 
@@ -58,16 +59,24 @@ export const screensSeen = (atlas: AtlasState) =>
 const slack = (atlas: AtlasState, pointerType: string) =>
   (pointerType === 'mouse' ? 1 : 2) * characterMeters(atlas.camera);
 
+/** What is under a point of the canvas, and what that is over if it is so high up on a map that leans. */
+const under = (atlas: AtlasState, point: Point) => {
+  const tilt = tiltSeen(atlas);
+  return tilt
+    ? (high: number) => groundAt(atlas, underAt(tilt, point, raisedOf(high)))
+    : groundAt(atlas, point);
+};
+
 export const screenAt = (atlas: AtlasState, point: Point, pointerType: string) =>
   !!atlas.screens.all?.any &&
   !isFar(atlas.camera) &&
-  !!atlas.screens.all.at(groundAt(atlas, point), slack(atlas, pointerType));
+  !!atlas.screens.all.at(under(atlas, point), slack(atlas, pointerType));
 
 /** The visitor clicked a screen: it goes on to its next ad, and whoever is before it looks up. */
 export const pressScreen = (atlas: AtlasState, point: Point, pointerType: string) => {
   if (!screenAt(atlas, point, pointerType)) return false;
   const now = performance.now() / 1000;
-  play(atlas, atlas.screens.all!.press(groundAt(atlas, point), slack(atlas, pointerType), now)!, 2);
+  play(atlas, atlas.screens.all!.press(under(atlas, point), slack(atlas, pointerType), now)!, 2);
   atlas.drawDirty = true;
   return true;
 };

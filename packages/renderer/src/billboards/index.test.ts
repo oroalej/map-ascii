@@ -207,3 +207,39 @@ it('has ads whose rows are as long as each other, in every size', () => {
       expect(size[0]).toMatch(/[:.]/);
     }
 });
+
+it('stands on a roof, between the edges it has', () => {
+  const [low, top, foot] = [15, 24, 13];
+  const boards = new Billboards([{ ...looks[0]!, low, top, foot, single: true }], 7);
+  boards.step(scene());
+  const heights = (kind: number) => {
+    drawn.lists = [];
+    boards.draw({} as never, {} as never, {} as never, {} as never);
+    const { list, length } = drawn.lists[0] as List;
+    const all: number[] = [];
+    for (let at = 0; at < length; at += 13)
+      if (list[at + 9]! % KINDS === kind) all.push(list[at + 2]!, list[at + 2]! + list[at + 5]!);
+    return all;
+  };
+  expect(Math.min(...heights(Upright.line))).toBe(foot);
+  expect(Math.min(...heights(Upright.sheet))).toBeGreaterThan(foot);
+  expect(boards.standing[0]).toMatchObject({ low, top, foot });
+});
+
+it('leaves one that nobody rents its frame alone, in a storm and under a click', () => {
+  const boards = new Billboards([{ ...looks[0]!, empty: true }], 7);
+  expect(run(boards, 60, { storm: true })).toEqual([]);
+  const { names } = pictured(boards);
+  expect(names.filter((name) => name === 'frame')).toHaveLength(2);
+  expect(names.filter((name) => /^(ad|shreds|heap)/.test(name))).toEqual([]);
+  expect(boards.at(looks[0]!.at, anchor, 1)).toBeUndefined();
+});
+
+it('waves both of two over each other', () => {
+  const [{ at, facing }] = looks as [BillboardLook];
+  const boards = new Billboards([{ id: 'low', at, facing, single: true, top: 12 }, { id: 'high', at: [...at], facing, single: true, low: 13, top: 20 }], 7); // prettier-ignore
+  boards.step(scene());
+  boards.press(boards.at(at, anchor, 1)!, 0);
+  boards.step(scene({ time: 0.5 }));
+  expect(pictured(boards).names.filter((name) => name.includes('~'))).toHaveLength(2);
+});

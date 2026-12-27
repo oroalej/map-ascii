@@ -77,7 +77,7 @@ export class Screens {
   private scene: ScreenScene | undefined;
 
   constructor(looks: readonly ScreenLook[]) {
-    this.screens = looks.map(({ id, at, facing, width, high, hours }) => {
+    this.screens = looks.map(({ id, at, facing, width, tall, high, foot = 0, hours }) => {
       const way = (facing * Math.PI) / 180;
       const seed = hashString(id);
       return {
@@ -85,7 +85,9 @@ export class Screens {
         at,
         way: [Math.sin(way), -Math.cos(way)],
         width: width ?? SCREEN.width,
+        tall: tall ?? SCREEN.tall,
         high: high ?? SCREEN.high,
+        foot,
         hours: hours && [minutesOf(hours[0]), minutesOf(hours[1])],
         ahead: seed % 997,
         columns: undefined,
@@ -137,15 +139,25 @@ export class Screens {
     return !!this.scene && this.screens.some(({ at }) => inside(at, view));
   }
 
-  /** The one that is on there, or `slack` m beside it. */
-  at(place: LngLat, slack: number): Screen | undefined {
+  /**
+   * The one that is on there, or `slack` m beside it. On a map that leans, a point of the screen is over
+   * another place the higher up what is looked at is: `place` has it for each height, m.
+   */
+  at(place: LngLat | ((high: number) => LngLat), slack: number): Screen | undefined {
     const { scene } = this;
     return (
       scene &&
       this.screens.find((screen) => {
-        const { front, side } = from(screen, place);
-        const near = Math.abs(side) < screen.width / 2 + slack && Math.abs(front) < 1 + slack;
-        return near && this.on(screen, scene);
+        const { high, tall, width } = screen;
+        const near = (place: LngLat) => {
+          const { front, side } = from(screen, place);
+          return Math.abs(side) < width / 2 + slack && Math.abs(front) < 1 + slack;
+        };
+        return (
+          (typeof place === 'function'
+            ? [-0.5, -0.25, 0, 0.25, 0.5].some((up) => near(place(high + up * tall)))
+            : near(place)) && this.on(screen, scene)
+        );
       })
     );
   }
@@ -154,7 +166,7 @@ export class Screens {
    * The visitor clicked there, `now` s by the clock: it goes on to its next ad. `at` is where that is
    * seen from.
    */
-  press(place: LngLat, slack: number, now: number): Tune | undefined {
+  press(place: Parameters<Screens['at']>[0], slack: number, now: number): Tune | undefined {
     const { scene } = this;
     const hit = this.at(place, slack);
     if (!scene || !hit) return undefined;
