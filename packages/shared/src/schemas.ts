@@ -73,6 +73,7 @@ import {
   type SeasonGrounds,
   type SeasonShow,
   type SeasonWindow,
+  NO_SEASON,
 } from './seasons';
 import {
   EMOJI_SUBJECTS,
@@ -2905,7 +2906,7 @@ export const SeasonShowSchema = z
 const SeasonId = z
   .string()
   .regex(/^[a-z0-9]+(-[a-z0-9]+)*$/, 'expected a lowercase slug')
-  .refine((id) => id !== 'auto', 'auto is reserved');
+  .refine((id) => id !== 'auto' && id !== NO_SEASON, 'auto and none are reserved');
 /** From one minute of the day to another, over midnight if the second is the smaller. */
 const DayMinutes = z
   .tuple([z.int().min(0).max(1439), z.int().min(0).max(1439)])
