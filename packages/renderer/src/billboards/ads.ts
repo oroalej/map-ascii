@@ -3,21 +3,25 @@
  * made up: a thing and a word for it, never a brand. Each is as large as it is drawn and what is in its
  * corner goes on over the rest of its board, so its words stay whole.
  */
+import { TOP_PICTURES } from '../drawings/board-top';
 import type { Stamp } from '../drawings/furniture';
 import { pictures } from '../drawings/upright';
 
 /** What is printed in cream, whatever the tarp's own color, and in yellow. */
 const WORDS = [...'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789!&'].map((letter) => `${letter}s`).join('');
 const YELLOW = WORDS.replaceAll('s', 'y');
-type Ad = { ink: number; art: Stamp };
-/** The tarp's color, what else is in which (`furniture.ts` INKS), and its rows in three sizes. */
+type Ad = { ink: number; word: string; art: Stamp };
+/**
+ * The tarp's color, what else is in which (`furniture.ts` INKS), its rows in two sizes, and the word on
+ * its upper edge, which is all that is read of one so small that it has room for a row or two.
+ */
 const ad = (
   ink: number,
   others: string,
   large: readonly string[],
   small: readonly string[],
-  least: string,
-): Ad => ({ ink, art: ['p', others, large.join('\n'), small.join('\n'), least] });
+  word: string,
+): Ad => ({ ink, word, art: ['p', others, large.join('\n'), small.join('\n'), large[0]![0]!.repeat(7)] }); // prettier-ignore
 
 // prettier-ignore
 export const ADS: readonly Ad[] = [
@@ -32,7 +36,7 @@ export const ADS: readonly Ad[] = [
     ':::::::::::::',
     ':(@)::ICE::::',
     ':\\#/::CREAM::',
-  ], ':ICE:::'),
+  ], 'ICE'),
   ad(0xb8743c, `${WORDS})s(s|s_s'sus`, [
     '::::::::::::::::::::',
     '::::(((:::::::::::::',
@@ -44,7 +48,7 @@ export const ADS: readonly Ad[] = [
     ':::::::::::::',
     '::((:::::::::',
     ':|_|)COFFEE::',
-  ], ':COFFEE:'),
+  ], 'COFFEE'),
   ad(0xe04838, YELLOW, [
     '::::::::::::::::::::',
     '::%%::::::::::::%%::',
@@ -56,7 +60,7 @@ export const ADS: readonly Ad[] = [
     ':::::::::::::',
     '::BIG:SALE:::',
     ':::50:OFF::::',
-  ], ':SALE!:'),
+  ], 'SALE!'),
   ad(0x48b060, `${WORDS}/r\\r_r[s]s|s`, [
     '::::::::::::::::::::',
     '::::/\\::::::::::::::',
@@ -68,7 +72,7 @@ export const ADS: readonly Ad[] = [
     ':::::::::::::',
     ':/\\::HOUSE:::',
     ':[]::&:LOT:::',
-  ], ':HOUSE:'),
+  ], 'HOUSE'),
   ad(0x98a0ac, `${YELLOW}(k)k@m#k`, [
     '::::::::::::::::::::',
     ':::(##):::::::::::::',
@@ -80,7 +84,7 @@ export const ADS: readonly Ad[] = [
     ':::::::::::::',
     ':(@)::TIRES::',
     ':::::4:FOR:3:',
-  ], ':TIRES:'),
+  ], 'TIRES'),
   ad(0x3c98e0, `${WORDS}~c@y^s`, [
     '::::::::::::::::::::',
     '::@@:::::::BEACH::::',
@@ -92,7 +96,7 @@ export const ADS: readonly Ad[] = [
     ':@:::::::::::',
     '::::BEACH::::',
     '~^~~~^~~~^~~~',
-  ], ':BEACH:'),
+  ], 'BEACH'),
   ad(0xf0a030, `${WORDS}(r)r_r#r`, [
     '::::::::::::::::::::',
     ':::__:::::::::::::::',
@@ -104,7 +108,7 @@ export const ADS: readonly Ad[] = [
     ':::::::::::::',
     ':(#)=CHICKEN:',
     '::::::BUCKET:',
-  ], ':CHICKEN:'),
+  ], 'CHICKEN'),
   ad(0x7c8690, WORDS, [
     '....................',
     '....................',
@@ -116,7 +120,7 @@ export const ADS: readonly Ad[] = [
     '.............',
     '...YOUR.AD...',
     '.....HERE....',
-  ], '.YOUR.AD.'),
+  ], 'YOUR AD'),
 ];
 /** Which of them is up at the start on the `n`th board, and on its other side. */
 export const adOf = (n: number) => ((n % ADS.length) + ADS.length) % ADS.length;
@@ -140,6 +144,13 @@ const waves = (name: string, [ink, others, ...sizes]: Stamp) =>
     `${name}~${phase}`,
     [ink, others, ...sizes.map((rows) => waved(rows!, phase))] as unknown as Stamp,
   ]);
+/** Its word as it is read on the upper edge of a tarp, whose color is on to either side. */
+const rims = Object.fromEntries(
+  ADS.map(({ word }, i) => {
+    const row = `##${word.replace(' ', '\u00b7')}##`;
+    return [`rim${i}`, ['p', WORDS, row, row, row]];
+  }),
+) as unknown as Record<`rim${number}`, Stamp>;
 export type AdPicture = `ad${number}` | `ad${number}~${number}`;
 const printed = Object.fromEntries(
   ADS.flatMap(({ art }, i) => [[`ad${i}`, art], ...waves(`ad${i}`, art)]),
@@ -159,14 +170,15 @@ const shreds = {
 } satisfies Record<string, Stamp>;
 
 const made = {
-  // The bare frame behind it, which is seen through.
-  frame: ['m', '', '+----\n|\\  /\n| \\/ \n| /\\ \n|/  \\\n+----', '+--\n|\\/\n|/\\\n+--', '+-'],
-  truss: ['m', '', '\\  /\n \\/ \n /\\ \n/  \\', '\\/\n/\\', 'X'],
+  // The bare frame behind it: nothing shows between its bars, or they would be lost in it.
+  frame: ['p', '', '+----\n|\\··/\n|·\\/·\n|·/\\·\n|/··\\\n+----', '+--\n|\\/\n|/\\\n+--', '+-'],
+  legs: ['m', '', '\\  /\n \\/ \n /\\ \n/  \\', '\\/\n/\\', 'X'],
+  ...TOP_PICTURES,
   // A tarp from behind, and lying where it came down.
   blank: ['q', ',p', '::::,::::\n::,::::::\n::::::,::', ':::,:\n:,:::', '::'],
   heap: ['p', '~q,q', ' ~%%~,  \n~%:%%%~,\n %%~%:%~\n  ~%%~  ', ' ~%~,\n~%:%~\n ~%% ', '%~'],
   ...shreds,
   flood: ['k', '^L*L', '^', '^', '*'],
 } satisfies Record<string, Stamp>;
-export type BoardPicture = AdPicture | keyof typeof made;
-export const BOARD_PICTURES = pictures<BoardPicture>({ ...printed, ...made });
+export type BoardPicture = AdPicture | `rim${number}` | keyof typeof made;
+export const BOARD_PICTURES = pictures<BoardPicture>({ ...printed, ...rims, ...made });

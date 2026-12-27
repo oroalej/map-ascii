@@ -29,6 +29,7 @@ const scene = (over: Partial<BoardScene> = {}): BoardScene => ({
   anchor,
   agents: [],
   zoom: 20,
+  character: [0.5, 1],
   bounds: [LNG - 0.001, LAT - 0.002, LNG + 0.006, LAT + 0.001],
   dark: () => false,
   ...over,

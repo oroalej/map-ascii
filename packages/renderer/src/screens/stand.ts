@@ -3,6 +3,14 @@
  * its steel, which is drawn with the still map, and its picture as columns of bright characters. That
  * changes all the time, so it is drawn with whoever moves, right before the steel.
  */
+import {
+  boxOf,
+  steady,
+  STEEL_RIM,
+  TOP_PICTURES,
+  topOf,
+  type Character,
+} from '../drawings/board-top';
 import type { Spot } from '../drawings/upright';
 import { pictures, tileAround, Uprights } from '../drawings/upright';
 import type { LitScreen } from '../life/streaks';
@@ -15,11 +23,14 @@ export const POSTS = 0.6;
 /** How many characters across a column of its picture is seen at least: narrower ones go together. */
 const LEAST = 1;
 
-const PICTURES = pictures({
+type Picture = 'lit' | 'edge' | 'off' | 'back' | keyof typeof TOP_PICTURES;
+const PICTURES = pictures<Picture>({
   // prettier-ignore
   lit: ['p', '', '@#@@\n#@%@\n@@#@\n%@@#', '@#\n#@', '@'],
+  edge: ['p', '', '@', '@', '@'],
   off: ['p', '', '-=--\n--=-\n=---', '-=\n--', '-'],
-  back: ['m', '', '+----\n|\\  /\n| \\/ \n| /\\ \n|/  \\\n+----', '+--\n|\\/\n|/\\\n+--', '+-'],
+  back: ['p', '', '+----\n|\\··/\n|·\\/·\n|·/\\·\n|/··\\\n+----', '+--\n|\\/\n|/\\\n+--', '+-'],
+  ...TOP_PICTURES,
 });
 /** For their steel, or for their pictures `over` it. */
 export const screenList = (over = false) => new Uprights(PICTURES, over);
@@ -56,36 +67,39 @@ export function acrossOf(
   return Math.abs((south / wide) * y + (east / tall) * x) / (Math.hypot(x, y) || 1);
 }
 
-/** Its corners and what is on them: so many m to the right for whoever is before it, and so high up. */
-function spotsOf(list: Uprights<'lit' | 'off' | 'back'>, { at, way }: LitScreen) {
+/** Its corners and what is on them: so many m to the right for whoever is before it, out of its front, and so high up. */
+function spotsOf(list: Uprights<Picture>, { at, way }: LitScreen) {
   const [x, y] = list.at(at);
-  return (right: number, up: number): Spot => [
-    x + way[1] * right * list.meter,
-    y - way[0] * right * list.meter,
+  return (right: number, front: number, up: number): Spot => [
+    x + (way[1] * right + way[0] * front) * list.meter,
+    y + (way[1] * front - way[0] * right) * list.meter,
     up,
   ];
 }
 
-/** Adds what of one stands still: its posts, its frame from behind, and its front without a picture. */
-export function standSteel(list: Uprights<'lit' | 'off' | 'back'>, screen: LitScreen) {
+/** Adds what of one stands still: its posts, its frame from behind and above, and its front without a picture. */
+export function standSteel(list: Uprights<Picture>, screen: LitScreen, character: Character) {
   const { width, high, tall, foot } = screen;
   const spot = spotsOf(list, screen);
-  const [low, top, half] = [high - tall / 2, high + tall / 2, width / 2];
+  const [low, top] = [high - tall / 2, high + tall / 2];
+  const box = boxOf(width / 2, character);
+  const { half, deep } = box;
   for (const right of [-POSTS * half, POSTS * half])
-    list.line(spot(right, foot), spot(right, low), { ink: STEEL.ink, thick: true });
-  list.sheet(spot(-half, low), spot(half, low), spot(-half, top), { front: 'off', back: null, every: 3, ink: STEEL.off }); // prettier-ignore
-  list.sheet(spot(half, low), spot(-half, low), spot(half, top), { front: 'back', back: null, every: 3, ink: STEEL.dim }); // prettier-ignore
+    list.line(spot(right, 0, foot), spot(right, 0, low), { ink: STEEL.ink, thick: true });
+  list.sheet(spot(-half, deep, low), spot(half, deep, low), spot(-half, deep, top), { front: 'off', back: null, every: 3, ink: STEEL.off }); // prettier-ignore
+  list.sheet(spot(half, -deep, low), spot(-half, -deep, low), spot(half, -deep, top), { front: 'back', back: null, every: 3, ink: STEEL_RIM.ink, lit: STEEL_RIM.lit }); // prettier-ignore
+  topOf(list, spot, box, [low, top], [STEEL_RIM, STEEL_RIM], character);
 }
 
 /** What each list has been filled with. */
-const filled = new WeakMap<Uprights<'lit' | 'off' | 'back'>, string>();
+const filled = new WeakMap<Uprights<Picture>, string>();
 
 /** Fills a list with the pictures of those that are on, unless it has them already. */
 export function showPictures(
-  list: Uprights<'lit' | 'off' | 'back'>,
+  list: Uprights<Picture>,
   screens: readonly (LitScreen & { x: number; y: number })[],
   { middle }: Pick<Tilt, 'middle'>,
-  character: readonly [number, number],
+  character: Character,
 ) {
   const shown = screens.flatMap((screen) => {
     const { columns, width, way, x, y } = screen;
@@ -101,11 +115,15 @@ export function showPictures(
   for (const { screen, inks } of shown) {
     const spot = spotsOf(list, screen);
     const { width, high, tall } = screen;
-    const [low, top, each] = [high - tall / 2, high + tall / 2, width / inks.length]; // prettier-ignore
+    const [low, top] = [high - tall / 2, high + tall / 2];
+    const { half, deep } = boxOf(width / 2, steady(character));
+    const each = (2 * half) / inks.length;
     inks.forEach((ink, i) => {
-      const from = i * each - width / 2;
+      const from = i * each - half;
       // It shines by itself, by day and by night.
-      list.sheet(spot(from, low), spot(from + each, low), spot(from, top), { front: 'lit', back: null, ink, lit: 1, every: 4 * character[0] }); // prettier-ignore
+      list.sheet(spot(from, deep, low), spot(from + each, deep, low), spot(from, deep, top), { front: 'lit', back: null, ink, lit: 1, every: 4 * character[0] }); // prettier-ignore
+      // From right above only its edge is seen, which is over that of its steel.
+      list.line(spot(from, deep, top + 0.2), spot(from + each, deep, top + 0.2), { ink, lit: 1, words: 'edge' }); // prettier-ignore
     });
   }
 }

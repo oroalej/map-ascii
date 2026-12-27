@@ -142,12 +142,9 @@ const drawnNow = (
       screenSteel: atlas.screens.all?.drawSteel,
       venues: venuesNow(atlas),
       raised: inPast(atlas) ? undefined : atlas.raised.all,
-      boards: tilt && [
-        ...(atlas.billboards.all?.standing ?? []),
-        ...(atlas.screens.all?.standing ?? []),
-      ],
+      boards: [...(atlas.billboards.all?.standing ?? []), ...(atlas.screens.all?.standing ?? [])],
       boardPosts: [
-        (tilt && atlas.billboards.all?.any && atlas.billboards.all.posts) || NO_POSTS,
+        (atlas.billboards.all?.any && atlas.billboards.all.posts) || NO_POSTS,
         atlas.screens.all?.posts ?? NO_POSTS,
       ],
       boardLights: atlas.billboards.all?.glow,
@@ -251,7 +248,7 @@ const drawOver = (
   stepScreens(atlas, time);
   // They are drawn with what stands still, and change no more often.
   if (fresh && !lifeActive(atlas)) stepRaised(atlas, []);
-  if (fresh) stepBillboards(atlas, !!tiltOf(atlas.tilt, v), weather.wind);
+  if (fresh) stepBillboards(atlas, weather.wind);
   const drawn = drawnNow(atlas, now, v, time, weather, playing, told, fresh);
   let printVehicles: (() => void) | undefined;
   asciiPass(gl, picture.programs, scene, picture.targets, {

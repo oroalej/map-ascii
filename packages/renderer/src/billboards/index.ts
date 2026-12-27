@@ -1,10 +1,11 @@
 /**
- * The billboards beside the streets and on the roofs of a map that leans (SPEC.md §3 "Tilt"): from right above one
- * is no more than an edge, so a flat map has none. Nobody simulates them. In a storm their tarps are
+ * The billboards beside the streets and on the roofs (SPEC.md §4 "Billboards"): on a map that leans they stand
+ * up, and from right above one is its top (drawings/board-top.ts). Nobody simulates them. In a storm their tarps are
  * rolled down in time, hold, or tear off at a gust and fly away; which, and where to, is hashed.
  */
 import { utilitySeed, type BillboardLook } from '@atlas/shared';
 import type { Drawing } from '../drawings/frame';
+import { steady, type Character } from '../drawings/board-top';
 import { drawUprights, tileAround, Uprights } from '../drawings/upright';
 import { gustAt } from '../life/gusts';
 import { postsOf, type Board as Standing } from '../drawings/pole-shadows';
@@ -60,6 +61,8 @@ const MARGIN = 60;
 export type BoardScene = Pick<SightScene, 'time' | 'gustOffset' | 'anchor' | 'agents' | 'storm'> & {
   // prettier-ignore
   zoom: number;
+  /** How wide and tall a character is there, m. */
+  character: Character;
   wind: SightScene['wind'] | undefined;
   bounds: LngLatBounds;
   /** With reduced motion nothing of them moves, and no storm does anything to them. */
@@ -164,14 +167,17 @@ export class Billboards {
       return { board, powered, tarps: this.tarpsOf(board, scene, gust) };
     });
     this.last = time;
-    const key = JSON.stringify(
+    const character = steady(scene.character);
+    const key = JSON.stringify([
+      character,
       poses.map(({ board, powered, tarps }) => [board.id, powered, tarps]),
-    );
+    ]);
     if (key !== this.key) {
       this.key = key;
       const [first] = this.shown;
       if (first) this.list.begin(tileAround({ lng: first.at[0], lat: first.at[1] }));
-      for (const { board, powered, tarps } of poses) raiseBoard(this.list, board, tarps, powered);
+      for (const { board, powered, tarps } of poses)
+        raiseBoard(this.list, board, tarps, powered, character);
       this.glow = poses.flatMap(({ board, powered, tarps }) =>
         powered ? glowOf(board, tarps) : [],
       );
@@ -180,7 +186,8 @@ export class Billboards {
   }
 
   draw: Drawing = (gl, programs, targets, frame) => {
-    if (this.shown.length) drawUprights(this.list, true, gl, programs, targets, frame);
+    // A flat map has nobody behind them to be told where they are seen.
+    if (this.shown.length) drawUprights(this.list, !!frame.shown, gl, programs, targets, frame);
   };
 
   within([west, south, east, north]: LngLatBounds) {

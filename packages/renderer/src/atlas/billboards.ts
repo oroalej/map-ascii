@@ -1,5 +1,7 @@
 import type { Billboards } from '../billboards';
+import { asciiBox } from '../ascii';
 import { characterMeters } from '../characters';
+import { metersPerCssPx } from '../grid';
 import type { WindNow } from '../life/wind';
 import { feelAt } from './answers';
 import { type AtlasState, lifeActive } from './state';
@@ -9,20 +11,27 @@ import { storming } from './weather';
 
 type Point = readonly [number, number];
 
-/** The billboards (billboards/): only a map that leans has any, so they are fetched with the first tilt. */
+/** From how much ground to a character on there are no billboards, m; before that they are fetched. */
+const FAR = 5;
+
+/** The billboards (billboards/), which are fetched once somebody is so near that they are drawn. */
 export class BillboardsState {
   all: Billboards | undefined;
   asked = false;
 }
 
+/** How wide and tall a character is over the ground, m. */
+const characterOf = ({ camera }: AtlasState): [number, number] => {
+  const each = metersPerCssPx(camera);
+  const [wide, tall] = asciiBox(camera.zoom, 1);
+  return [wide * each, tall * each];
+};
+
 /** What they are like now: they are of our own day, and no story is told with them. */
-export const stepBillboards = (
-  atlas: AtlasState,
-  leans: boolean,
-  wind: WindNow | null | undefined,
-) => {
+export const stepBillboards = (atlas: AtlasState, wind: WindNow | null | undefined) => {
   const { options, billboards, weather } = atlas;
-  if (!options.billboards?.length || (!leans && !billboards.all)) return;
+  const near = characterMeters(atlas.camera) < FAR;
+  if (!options.billboards?.length || (!near && !billboards.all)) return;
   if (!billboards.all) {
     if (billboards.asked) return;
     billboards.asked = true;
@@ -37,7 +46,7 @@ export const stepBillboards = (
     return;
   }
   const heard = billboards.all.step(
-    leans && stormsHere(atlas)
+    near && stormsHere(atlas)
       ? {
           time: atlas.people.lifePause.time,
           still: atlas.reducedMotion,
@@ -47,6 +56,7 @@ export const stepBillboards = (
           anchor: atlas.sky,
           agents: atlas.people.lifeAgents,
           zoom: atlas.camera.zoom,
+          character: characterOf(atlas),
           bounds: viewBounds(atlas),
           dark: atlas.mains.isDark,
         }

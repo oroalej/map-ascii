@@ -6,11 +6,12 @@
 import { minutesOf, SCREEN, type ScreenLook } from '@atlas/shared';
 import { hashString } from '../life/random';
 import type { Drawing } from '../drawings/frame';
+import { steady } from '../drawings/board-top';
 import { postsOf, type Board } from '../drawings/pole-shadows';
 import { drawUprights, tileAround } from '../drawings/upright';
 import type { LitScreen } from '../life/streaks';
 import type { WildCue } from '../wildlife/scene';
-import { drawScreens, LIGHT_AHEAD, lightsNow, SCREENS_AHEAD } from './draw';
+import { drawScreens, LIGHT, LIGHT_AHEAD, lightsNow, SCREENS_AHEAD } from './draw';
 import { columnsAt, restsOn, skipped, slideAt } from './slides';
 import { POSTS, screenList, standSteel } from './stand';
 
@@ -196,17 +197,21 @@ export class Screens {
   readonly lights = lightsNow;
   readonly draw = drawScreens;
 
-  /** What of them stands still on a map that leans, once anybody has seen it lean. */
-  private steel: ReturnType<typeof screenList> | undefined;
+  /** What of them stands still, and for characters of what size. */
+  private readonly steel = screenList();
+  private size = 0;
   readonly drawSteel: Drawing = (gl, programs, targets, frame) => {
     const [first] = this.lit;
     if (!first) return;
-    if (!this.steel) {
-      this.steel = screenList();
+    const { box, metersPerPx } = frame;
+    if (metersPerPx * box[0] > LIGHT.far[1]) return;
+    const character = steady([metersPerPx * box[0], metersPerPx * box[1]]);
+    if (this.size !== character[0]) {
+      this.size = character[0];
       this.steel.begin(tileAround({ lng: first.at[0], lat: first.at[1] }));
-      for (const screen of this.lit) standSteel(this.steel, screen);
+      for (const screen of this.lit) standSteel(this.steel, screen, character);
     }
-    drawUprights(this.steel, true, gl, programs, targets, frame);
+    drawUprights(this.steel, !!frame.shown, gl, programs, targets, frame);
   };
 
   /** Its programs, for `linkAhead`. */

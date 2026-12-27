@@ -144,9 +144,31 @@ export class Uprights<Name extends string = string> {
 
   /**
    * A line a character wide, as a pole or a wire, which sags so many m in its middle. One that is
-   * `thick` keeps the ground beside it clear.
+   * `thick` keeps the ground beside it clear, and may be `lit` as a flat piece is.
+   * It is of the characters of a stroke, of one `glyph`, or has the words of a picture (its large one's
+   * first row) in its middle, and to its ends what they begin with: from right above, and not where the
+   * map leans so far that what hangs from it, on its right, is seen.
    */
-  line(from: Spot, to: Spot, { ink = PALE, sag = 0, glyph = 0, thick = false } = {}) {
+  line(
+    from: Spot,
+    to: Spot,
+    {
+      ink = PALE,
+      sag = 0,
+      glyph = 0,
+      words,
+      thick = false,
+      lit = 0,
+    }: {
+      ink?: number;
+      sag?: number;
+      glyph?: number;
+      words?: Name | undefined;
+      thick?: boolean;
+      lit?: number;
+    } = {},
+  ) {
+    const drawn = words === undefined ? glyph : 256 + this.named(words);
     const way = apart(from, to);
     const pieces = sag ? PIECES : 1;
     for (let i = 0; i < pieces; i++)
@@ -154,7 +176,7 @@ export class Uprights<Name extends string = string> {
         from,
         way,
         [i / pieces, (i + 1) / pieces, sag],
-        [Upright.line, glyph, Number(thick), ink],
+        [Upright.line, drawn, thick ? 1 + lit : -lit, ink],
       );
   }
 
