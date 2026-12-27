@@ -28,7 +28,7 @@ import type { Ringing } from './church-bells';
 import type { TrainHorn } from './life/train-horns';
 import type { DogVoice } from './life/barking';
 import type { Playing } from './playbill';
-import { tileToLngLat } from './raster/tile-space';
+import { EXTENT, lngLatToTile, metersPerUnit, tileToLngLat } from './raster/tile-space';
 import { isShown, since } from './scenes/when';
 import type { Fowl } from './touch/brood';
 import type { GroundReply } from './touch/touches';
@@ -587,16 +587,20 @@ export function tallAround(tiles: RoofTiles, lng: number, lat: number): number {
 
 /** How many buildings have their middle within each of `HOUSES_M` of a place, each once. */
 export function housesAround(tiles: RoofTiles, lng: number, lat: number): HousesAround {
-  const [perLng, perLat] = [111_200 * Math.cos((lat * Math.PI) / 180), 111_200];
   const [near, wide] = [new Set<string>(), new Set<string>()];
-  for (const { tile, life } of tiles)
+  for (const { tile, life } of tiles) {
+    // In the tile's own units, so that thousands of roofs cost a subtraction each.
+    const at = lngLatToTile(tile, lng, lat);
+    const unit = metersPerUnit(tile);
+    const reach = HOUSES_M.wide / unit;
+    if (at.x < -reach || at.y < -reach || at.x > EXTENT + reach || at.y > EXTENT + reach) continue;
     for (const { id, anchor } of life.roofs?.items ?? []) {
-      const [east, north] = tileToLngLat(tile, anchor);
-      const away = Math.hypot((east - lng) * perLng, (north - lat) * perLat);
+      const away = Math.hypot(anchor.x - at.x, anchor.y - at.y) * unit;
       if (away >= HOUSES_M.wide) continue;
       wide.add(id);
       if (away < HOUSES_M.near) near.add(id);
     }
+  }
   return { near: near.size, wide: wide.size };
 }
 
