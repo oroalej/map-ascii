@@ -92,7 +92,7 @@ for (const city of cities.filter((city) => city.hasMeta)) {
         throw new Error(`${city.slug}: ${selectedId} must select a landmark with facts`);
       const panel = page.getByRole('dialog', { name: landmark.name.en });
       for (const enabled of [false, true]) {
-        await openMenu(page);
+        await openMenu(page, 'Life & sound');
         if (enabled) {
           await page.emulateMedia({ reducedMotion: 'no-preference' });
           await expect(life).toBeEnabled();

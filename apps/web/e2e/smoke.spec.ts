@@ -1,7 +1,16 @@
 import { expect, test, type Page } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
 import type { AtlasProfile } from '@atlas/renderer';
-import { cities, drawnShare, mapShot, mapReady, MIN_DRAWN, openMenu } from './helpers';
+import {
+  cities,
+  drawnShare,
+  mapShot,
+  mapReady,
+  menuRow,
+  MIN_DRAWN,
+  openMenu,
+  openRow,
+} from './helpers';
 
 test.beforeEach(async ({ page }) => {
   await page.addInitScript(() => localStorage.setItem('atlas.quality', JSON.stringify('high')));
@@ -146,6 +155,7 @@ for (const city of cities) {
         await page.goto(`/${city.slug}?z=17.5${near}`);
         await mapReady(page);
         await openMenu(page);
+        await openRow(page, 'Season');
         const seasonChoice = (name: string) =>
           page
             .getByRole('radiogroup', { name: 'Season', exact: true })
@@ -196,12 +206,11 @@ for (const city of cities) {
         const mass = city.processions.find(
           (p) => p.season === eventsSeason.id && p.kind === 'mass',
         )!;
-        const times = page.getByRole('radiogroup', { name: 'Time', exact: true }),
-          // That of the season, or as saved for every test (playwright.config.ts).
-          at = eventsSeason.moment?.at ?? 12 * 60,
+        // That of the season, or as saved for every test (playwright.config.ts).
+        const at = eventsSeason.moment?.at ?? 12 * 60,
           hour = [Math.floor(at / 60), at % 60].map((n) => String(n).padStart(2, '0')).join(':'),
-          chosen = times.getByRole('radio', { name: hour, exact: true });
-        await expect(chosen).toBeChecked();
+          time = menuRow(page, 'Time');
+        await expect(time).toHaveText(`Time ${hour}▾`);
         for (const event of [street, mass]) {
           const button = page.getByRole('button', { name: `▶ ${event.label!.en}`, exact: true });
           await expect(button).toBeEnabled();
@@ -217,7 +226,7 @@ for (const city of cities) {
             .toBeLessThan(0.0001);
           const clock = page.getByText(/^\d\d:\d\d · event$/);
           await expect(clock).toBeVisible();
-          await expect(times.getByRole('radio', { disabled: false })).toHaveCount(0);
+          await expect(time).not.toHaveText(`Time ${hour}▾`);
           const initial = await clock.textContent();
           await expect(
             page.getByRole('status').filter({ hasText: `${event.title.en} (simulated)` }),
@@ -225,8 +234,7 @@ for (const city of cities) {
           await expect.poll(() => clock.textContent()).not.toBe(initial);
           await page.getByRole('button', { name: 'Stop', exact: true }).press('Enter');
           await expect(clock).toHaveCount(0);
-          await expect(chosen).toBeEnabled();
-          await expect(chosen).toBeChecked();
+          await expect(time).toHaveText(`Time ${hour}▾`);
         }
         await seasonChoice('Today').check();
         const withoutCamera = (value: Record<string, string>) =>
@@ -304,19 +312,26 @@ for (const city of cities) {
             "the space beside the corner's buttons lets pointer events reach the map",
           ).toBe(true);
           // The menu's controls take a real click.
-          await openMenu(page);
+          // The menu standard (SPEC.md §5): with its rows closed, no part of it scrolls. On a phone
+          // it covers the landmark, but no more than half the screen.
+          const tallest = hasTouch ? page.viewportSize()!.height / 2 : 240;
+          for (const tab of ['Time & sky', 'Life & sound', 'Explore', 'Map'] as const) {
+            await openMenu(page, tab);
+            const { height, over } = await page
+              .getByRole('tablist')
+              .evaluate(({ parentElement: menu }) => ({
+                height: menu!.getBoundingClientRect().height,
+                over: menu!.scrollHeight - menu!.clientHeight,
+              }));
+            expect(height, tab).toBeLessThanOrEqual(tallest);
+            expect(over, tab).toBe(0);
+          }
           await coordinatesToggle(page).click();
           await expect(coordinatesReadout(page)).toBeVisible();
-          // On a phone the open menu covers the landmark, but no more than half the screen.
           if (hasTouch) {
-            const time = page.getByRole('radio', { name: '22:00', exact: true });
-            expect((await time.boundingBox())!.height).toBeGreaterThanOrEqual(44);
-            const menu = page
-              .locator('div')
-              .filter({ has: time })
-              .filter({ has: coordinatesToggle(page) });
-            const { height } = (await menu.last().boundingBox())!;
-            expect(height).toBeLessThanOrEqual(page.viewportSize()!.height / 2 + 1);
+            expect((await coordinatesToggle(page).boundingBox())!.height).toBeGreaterThanOrEqual(
+              44,
+            );
             await page.getByRole('button', { name: 'Menu', exact: true }).click();
             await expect(coordinatesToggle(page)).toHaveCount(0);
           }
@@ -404,7 +419,7 @@ for (const city of cities) {
         await canvas.focus();
         await page.keyboard.press('ArrowRight');
         await page.keyboard.press('ArrowUp');
-        await openMenu(page);
+        await openMenu(page, 'Map');
         await coordinatesToggle(page).click();
         const coords = (await coordinatesReadout(page).textContent())!;
         // The URL follows the camera after a short debounce: wait until it shows this view.
@@ -427,7 +442,7 @@ for (const city of cities) {
           await other.goto(shared);
           await mapReady(other);
           await expect(other.getByLabel('Zoom')).toHaveText(/^z 15\.5 /);
-          await openMenu(other);
+          await openMenu(other, 'Map');
           await coordinatesToggle(other).click();
           await expect(coordinatesReadout(other)).toHaveText(coords);
         } finally {
@@ -463,6 +478,7 @@ for (const city of cities) {
           });
         await page.goto(`/${city.slug}`);
         await mapReady(page);
+        await openMenu(page, 'Life & sound');
         const button = page.getByRole('button', { name: 'Sound', exact: true });
         await expect(button).toHaveAttribute('aria-pressed', 'false');
         expect(await loudness()).toBe(-1);

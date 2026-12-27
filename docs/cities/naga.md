@@ -212,7 +212,7 @@ Bamboo along the river (2026-12-24, the owner's wish): `climate.trees.banks` put
 | Winged termites (gamu-gamo) | Swarm at the streetlights on evenings from April to July, most in May and June, when the rains return after the driest month | Early evening, at lit homes and streets, as the rainy season starts, and people put their lights off: [Abe V. Rotor, 2019](http://avrotor2.blogspot.com/2019/05/swarming-of-winged-termites-marks-start.html); reports of [May 14, 2024](https://interaksyon.philstar.com/trends-spotlights/2024/05/15/275529/gamu-gamo-invasion-swam-winged-termites-filipinos/) and from [Bohol, 2026](https://www.gmanetwork.com/news/topstories/regions/993556/thousands-of-winged-termites-descend-on-wake-in-bohol/story/) | On how many evenings, and all else: **no record from Naga or Bicol was found**, and Naga has no true dry season. The species is left open, and so is the Bikol name |
 | Swallows that sleep in town (`climate.swallows`) | On the wires at night from about August to May, none in June | Thousands settle on the wires at sunset in other Philippine towns: [Sto. Tomas, Davao del Norte, 2011](https://philstar.com/nation/2011/01/14/647508/barn-swallows-flock-davao), the first of them in August; [Angono, Rizal, 2021](https://mb.com.ph/2021/03/26/nightly-migration-of-thousands-of-birds-to-angono-rizal-baffles-residents). Barn swallows are winter visitors, recorded in every month but June: [IRRI](https://ricetoday.irri.org/?p=7160) | **No report of a roost in Naga was found**: the streets, the numbers and the share of each month are made up |
 
-Where to see them (the Month is in the menu under "Sky and season"):
+Where to see them (the Month is in the menu under "Time & sky"):
 
 | What | When | Where |
 |---|---|---|
@@ -509,7 +509,7 @@ Waiting jeepneys and buses call the ends of `life.routes`: 10 jeepney and 5 bus 
 
 A Bikol line has no Tagalog word when Bikol has its own ("nguna", not "muna"), even where the Tagalog one is heard in Naga. English and Spanish loans are fine. The words are listed in the pack's `dialogue-review.md` and checked by `packages/content/src/bikol-words.test.ts`.
 
-To check in the app, search for Plaza Rizal, enable Life and Speech, choose noon, calm wind and High quality, and start at z19 with the Legend collapsed. This wider view includes nearby paths where lone walkers can greet; closer views cover fewer encounters. Wait for nearby walkers or idle visitors to start a moment. Choose English or Tagalog in the speech selector; Bikol remains above it. Speech off removes bubbles while people keep moving; Life off removes both. Reduced motion also suppresses ambient activity. The menu explains Life-off, reduced-motion and insufficient-zoom states. Encounters are intermittent and only unobscured, packed speakers receive bubbles.
+To check in the app, search for Plaza Rizal, enable Life and Speech, choose noon, calm wind and High quality, and start at z19 with the Legend collapsed. This wider view includes nearby paths where lone walkers can greet; closer views cover fewer encounters. Wait for nearby walkers or idle visitors to start a moment. Choose English or Tagalog as the Translation in the menu; Bikol remains above it. Speech off removes bubbles while people keep moving; Life off removes both. Reduced motion also suppresses ambient activity. The menu explains Life-off, reduced-motion and insufficient-zoom states. Encounters are intermittent and only unobscured, packed speakers receive bubbles.
 
 ### Building-plan review (2026-10-01)
 
