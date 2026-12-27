@@ -33,9 +33,9 @@ export const ROUND = {
    * fast until it has so much left to go, m/s and m. Lost out of sight it is sent again after so many
    * s. One that hasn't come so much nearer, m, for so long, s, stops right where it is if that is near
    * enough; and one that still has so far to go round the block, m, but comes by within so much of the
-   * place, m, stops there. If it isn't near, another one comes by another way after so long, once. It may
-   * stand so far from where it was told to, m; and where no neighbor can come out so many bags lie at
-   * the curb, so far apart, m.
+   * place, m, stops there. If it isn't near, another one comes by another way after so long, so many
+   * times. It may stand so far from where it was told to, m; and where no neighbor can come out so
+   * many bags lie at the curb, so far apart, m.
    */
   called: {
     reach: 60,
@@ -49,6 +49,7 @@ export const ROUND = {
     round: 60,
     by: 15,
     jammed: 45,
+    others: 2,
     off: 18,
     bags: 3,
     apart: 0.8,
@@ -143,6 +144,8 @@ const over = ({ state }: OutingState) => state === 'over' || state === 'lost';
 /** Whether whoever was to bring something is gone, or found no way out. */
 const nobody = ({ neighbors, left }: Stop) =>
   !left && !!neighbors?.every(({ how }) => how && over(how));
+type Held = ReturnType<ServiceVehicles['heldOn']>;
+
 /** Whether one of the crew is where they were sent, and done with what they do there. */
 const free = ({ how, stops, since, sack }: Mate) =>
   how.state === 'there' &&
@@ -278,8 +281,8 @@ export class GarbageRound {
   private first?: LngLat;
   /** It has been where it was called to. */
   private arrived = false;
-  /** One of its trucks that is stuck on its way there, and on which streets; until it is known whether the next one would come by the same corner. */
-  private stuck?: { id: string; on: ReturnType<ServiceVehicles['heldOn']>; asks: boolean } | undefined; // prettier-ignore
+  /** Its trucks that got stuck on their way there, where the last of them did, and on which streets all did; until it is known whether the next one would come by the same corner. */
+  private stuck?: { ids: string[]; on: Held; avoid: Held; asks: boolean } | undefined; // prettier-ignore
   /** Where it couldn't stop there, and which way that would have been. */
   private readonly tried: Pick<ServiceSpot, 'at' | 'hx' | 'hy'>[] = [];
   /** It goes to where it was called, and nowhere else before that. */
@@ -355,7 +358,7 @@ export class GarbageRound {
     // Somebody waits for it.
     if (this.calledFor) run.pace = ROUND.called.pace;
     const { stuck } = this;
-    if (this.calledFor && stuck) run.avoids = (street) => stuck.on.some((on) => sameStreet(on, street)); // prettier-ignore
+    if (this.calledFor && stuck) run.avoids = (street) => stuck.avoid.some((on) => sameStreet(on, street)); // prettier-ignore
   }
   private start(seed: number) {
     if (this.called) return { seed, stops: ROUND.called.stops, been: [] };
@@ -428,7 +431,11 @@ export class GarbageRound {
       const round = left !== undefined && left > ROUND.called.round,
         held = stop.still > ROUND.called.stuck;
       if (this.calledFor && (round || held) && this.stayHere(run, held)) return;
-      if (this.calledFor && stop.still > ROUND.called.jammed && !this.stuck)
+      if (
+        this.calledFor &&
+        stop.still > ROUND.called.jammed &&
+        (this.stuck?.ids.length ?? 0) < ROUND.called.others
+      )
         return this.another(run);
       if (stop.noWay > ROUND.noWay || past || !(this.open || stop.neighbors) || nobody(stop)) {
         this.skip();
@@ -510,7 +517,9 @@ export class GarbageRound {
   }
   /** That one is stuck too far away: it leaves when it can, and another one comes by another way. */
   private another(run: ServiceRun) {
-    this.stuck = { id: run.id, on: this.world.service.heldOn(run), asks: true };
+    const { ids, avoid } = this.stuck ?? { ids: [], avoid: [] },
+      on = this.world.service.heldOn(run);
+    this.stuck = { ids: [...ids, run.id], on, avoid: [...avoid, ...on], asks: true };
     this.leave();
     this.truck = undefined;
     this.wait = 0;
@@ -878,7 +887,7 @@ export class GarbageRound {
   clear() {
     this.leave();
     if (this.truck) this.world.service.remove(this.truck.run.id);
-    if (this.stuck) this.world.service.remove(this.stuck.id);
+    for (const id of this.stuck?.ids ?? []) this.world.service.remove(id);
     this.truck = this.stuck = this.round = this.wait = undefined;
   }
 }

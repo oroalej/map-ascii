@@ -4,7 +4,7 @@ import { lngLatToTile, metersPerUnit, tileToLngLat } from '../raster/geometry';
 import { CAR_ALARMS } from './car-alarms';
 import { LifeBuilder, LifeLine } from './geometry';
 import type { Visit } from './interactions';
-import { IN_THE_WAY } from './in-the-way';
+import { askAside, IN_THE_WAY } from './in-the-way';
 import { bodiesOverlap } from './occupancy';
 import { POKED } from './pokes';
 import { signalState } from './signals';
@@ -574,6 +574,27 @@ describe('poking whoever drives', () => {
     );
     expect(f.place(car).x).toBeGreaterThan(2);
     expect(f.place(g)).toEqual(from);
+  });
+
+  it('has whoever waits for a ride give it up where a driver cannot even squeeze by', () => {
+    const f = street({ path: 40 });
+    const car = f.vehicle(-6, { lane: 1.5, chosenLane: 1.5 });
+    const person = f.walker(0, { y: m(HALF + CURB), v: 0 }),
+      at = { x: person.x, y: person.y },
+      back = { x: at.x, y: m(HALF + 3) };
+    const { visits } = f.life.scenes;
+    visits.set(person, {
+      ...{ state: 'wait', path: [back, at], trail: [back], next: 2, time: 1000, seat: 0 },
+      ...{ blocked: 0, sheltering: false },
+      site: { ...at, kind: 'curb', queue: [person], capacity: 4, modes: 0, hx: 1, hy: 0 },
+    } as unknown as Parameters<typeof visits.set>[1]);
+    const held = (seconds: number) => {
+      for (let t = 0; t < seconds; t += 0.1) askAside(f.life, car, true, 0.1);
+      return visits.get(person)!.state;
+    };
+    expect(held(IN_THE_WAY.after + 1)).toBe('wait');
+    expect(car.squeezes).toBeGreaterThan(0);
+    expect(held(IN_THE_WAY.again)).toBe('return');
   });
 
   it('hurries those on foot before a horn, wherever it sounds', () => {

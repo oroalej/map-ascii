@@ -2,7 +2,8 @@
  * Somebody stands about at the edge of a street, a little too far out, and a driver waits behind
  * them. After a moment that one honks, and they step aside for good (step-aside.ts). Without it
  * either would stand there until the other has gone. And it squeezes by, as whoever only waits
- * beside the lane, at a crossing, takes up less of it than the character they are drawn as.
+ * beside the lane, at a crossing, takes up less of it than the character they are drawn as. Where that
+ * isn't enough by the next honk, whoever waits for a ride there gives it up and goes back in.
  */
 import { ADULT_BODY } from './occupancy';
 import type { Gatherer, Mover } from './tile/actors';
@@ -23,20 +24,23 @@ export const IN_THE_WAY = {
 const asked = (life: TileLife, g: Gatherer) =>
   !g.buys && !g.sent && !life.momentHost.moments.busy(g);
 
-/** Who stands about nearest before a driver's bumper. */
-function before(life: TileLife, m: Mover): Gatherer | undefined {
+/** Which of them stands nearest before a driver's bumper. */
+function before<T extends Gatherer | Mover>(
+  life: TileLife,
+  m: Mover,
+  those: Iterable<T>,
+): T | undefined {
   const { perMeter } = life,
     at = life.pose(m),
     bumper = VEHICLES[m.vehicle!].length / 2;
-  let nearest: Gatherer | undefined,
+  let nearest: T | undefined,
     least: number = IN_THE_WAY.ahead;
-  for (const g of life.gatherers) {
+  for (const g of those) {
     const dx = (g.x - at.x) / perMeter,
       dy = (g.y - at.y) / perMeter,
       ahead = dx * at.hx + dy * at.hy - bumper;
     if (ahead < -1 || ahead > least || Math.abs(dx * at.hy - dy * at.hx) > IN_THE_WAY.aside)
       continue;
-    if (!asked(life, g)) continue;
     [nearest, least] = [g, ahead];
   }
   return nearest;
@@ -56,10 +60,19 @@ export function askAside(life: TileLife, m: Mover, held: boolean, dt: number, cl
   m.behindSomeone = (m.behindSomeone ?? 0) + dt;
   if (m.behindSomeone < IN_THE_WAY.after) return;
   m.behindSomeone = IN_THE_WAY.after - IN_THE_WAY.again;
+  const tried = m.squeezes !== undefined;
   m.squeezes = IN_THE_WAY.past;
-  const g = before(life, m);
+  const stands = before(
+    life,
+    m,
+    life.gatherers.filter((g) => asked(life, g)),
+  );
+  if (stands) life.shoo(stands, false);
+  // Whoever waits for a ride gives it up if the driver can't squeeze by them.
+  const waits = !stands && tried ? before(life, m, life.scenes.atCurb()) : undefined;
+  if (waits) life.scenes.wake(waits);
+  const g = stands ?? waits;
   if (!g) return;
-  life.shoo(g, false);
   if (clock === undefined) return;
   life.requestEmoji(m, 'driver', 'honk', clock);
   life.requestEmoji(g, 'person', 'rushing', clock, undefined, 0.6);

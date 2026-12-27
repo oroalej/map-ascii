@@ -743,7 +743,9 @@ export class Oncoming {
       const since = this.waits.get(street.line, d.m)?.since ?? now;
       this.waits.set(street.line, d.m, { since, seen: now });
       // The queue that the other stands in may wait for the very corner that one of ours is in.
-      if (waited > MEET[d.m.service && this.inJunction(d.m) ? 'corner' : 'enough']) {
+      const { service } = d.m,
+        enough = service && this.inJunction(d.m) ? 'corner' : service?.goes ? 'called' : 'enough';
+      if (waited > MEET[enough]) {
         // Whatever keeps the other in there won't let it out: go and see.
         this.free.set(d.m, now + MEET.rest);
         this.waits.delete(street.line, d.m);
