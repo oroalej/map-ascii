@@ -291,9 +291,11 @@ City {                           // cities/<slug>/city.json
   screens?: { id: string; at: [number, number]; facing: number; width?: number; tall?: number; high?: number; foot?: number; hours?: [string, string]; source: string }[];
   // Billboards beside streets and on roofs (SPEC.md §3 "Tilt"), at most 32. `at` as for a screen; `facing` is where its
   // front looks; `width` in m (default 15); `low` and `top` its lower and upper edge, m up (default 6 and 17); `foot` where its
-  // posts begin, m up, if on a roof; `single`: no ad on its back; `empty`: a bare frame. Two at one place stand over each other. Those that face within 15 degrees of north or south read best.
+  // posts begin, m up, if on a roof; `single`: no ad on its back; `empty`: a bare frame. Two at one place stand over each other. `lamps`: where its lamps
+  // are, by how far along it (0 its left end, for whoever stands before it, to 1), at most four on the upper (`top`) and four on the lower
+  // edge (`foot`), and how far before it they hang (`reach`, m, default 2); `{}` for none, left out for three at its foot. Those that face within 15 degrees of north or south read best.
   billboards?: { id: string; at: [number, number]; facing: number; width?: number; low?: number; top?: number; foot?: number;
-    single?: boolean; empty?: boolean; source: string }[];
+    single?: boolean; empty?: boolean; lamps?: { top?: number[]; foot?: number[]; reach?: number }; source: string }[];
   region: { name: string; osm_relation?: string } | { bbox: [number, number, number, number]; include_boundary?: true };
   subdivision: { admin_level: number; label: LocalizedText };        // e.g. 10, "barangay"
   languages: string[];           // extra content languages besides "en", e.g. ["fil", "bcl"]

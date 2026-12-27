@@ -2,7 +2,7 @@ import { beforeEach, expect, it, vi, type Mock } from 'vitest';
 import type * as GpuModule from '../gpu';
 import { createTexture, setChangedUniforms, type CellTargets, type GL } from '../gpu';
 import type { Programs } from '../gpu-context';
-import { Form } from '../life/lamp-shadows';
+import { Form, packHeads } from '../life/lamp-shadows';
 import { LampState, type VisibleLamp } from '../life/lights';
 import { optionalProgram } from '../optional-programs';
 import { lngLatToTile, metersPerUnit } from '../raster/tile-space';
@@ -10,6 +10,7 @@ import type { roadPlace } from '../roads';
 import { SOURCES } from '../life/light-sources';
 import type { StreetFixture } from '../life/fixtures';
 import { lampShadedFragment, lampShadeFragment, lampShadeVertex } from '../shaders/drawings/lamp-shadows'; // prettier-ignore
+import { STRIDE as COLORED } from '../screens/draw';
 import type { TileId } from '../tiles';
 import { OFF_GROUND, type DrawingFrame } from './frame';
 import { drawLampShadows, MOST, packLampShadows, STRIDE } from './lamp-shadows';
@@ -172,21 +173,28 @@ it('has a billboard and its posts throw theirs, but none in the light that comes
   expect(pack({ boards })).toBe(3);
   expect(pack({ boards: [{ ...boards[0], empty: true }] })).toBe(2);
   // It shines east, as wide as it is, over whoever is there.
-  const list = new Float32Array(21);
-  list.set([460, 200, 1, 0, 40, 4, 7.5, 2000, 1, 1, 1, 1, 1, 1]);
-  list.set([Form.panel, 5], 16);
-  const own = { boards, lamps: undefined, colored: () => ({ list, stride: 21, count: 1 }) };
+  const list = new Float32Array(COLORED);
+  list.set([460, 200, 1, 0, 40, 4, 7.5, 2000, 1, 1, 1, 0, 1, 1, 1, 0]);
+  list.set([Form.panel, 5], 18);
+  const own = { boards, lamps: undefined, colored: () => ({ list, stride: COLORED, count: 1 }) };
   expect(pack(own)).toBe(0);
   stand(52, 20);
   expect(pack(own)).toBe(1);
+  // Neither in that of the lamps over it, 2 m before it: only its two posts are in their way, and the board under it.
+  casters.clear();
+  list.set([480, 200, 1, 0, 40, 4, 10.6, 6400, 1, 1, 1, packHeads([0.2, 0.8]), 1, 1, 1, 2, 0.47]);
+  list.set([Form.flood, 0.3, 0.94], 18);
+  expect(pack(own)).toBe(2);
+  const under = { ...boards[0]!, low: 1, top: 4.5 };
+  expect(pack({ ...own, boards: [boards[0], under] })).toBeGreaterThan(4);
 });
 
 it('takes a lamp and its color for one light', () => {
   stand(44, 20);
-  const list = new Float32Array(21);
+  const list = new Float32Array(COLORED);
   // In px: at the lamp, all round, 12 m far; its colors at both ends.
-  list.set([400, 200, 0, 0, 12, 0, 3, 200, 1, 0, 0, 0, 1, 0]);
-  const colored = () => ({ list, stride: 21, count: 1 });
+  list.set([400, 200, 0, 0, 12, 0, 3, 200, 1, 0, 0, 0, 0, 1, 0]);
+  const colored = () => ({ list, stride: COLORED, count: 1 });
   expect(pack({ colored })).toBe(1);
   expect(of(0)).toMatchObject({ wash: true, left: [1, 0, 0], right: [0, 1, 0] });
   expect(pack({ colored, lamps: undefined })).toBe(1);
@@ -259,10 +267,10 @@ it('keeps the colors of the shadows of what stands as somebody walks by with a l
 
 it('takes a promenade’s pair, whose color lies between them from afar, for no light more', () => {
   stand(44, 20);
-  const list = new Float32Array(21);
-  list.set([420, 200, 0, 0, 9, 0, 3.6, 480, 1, 1, 1, 1, 1, 1]);
-  list[20] = 1;
-  const colored = () => ({ list, stride: 21, count: 1 });
+  const list = new Float32Array(COLORED);
+  list.set([420, 200, 0, 0, 9, 0, 3.6, 480, 1, 1, 1, 0, 1, 1, 1, 0]);
+  list[22] = 1;
+  const colored = () => ({ list, stride: COLORED, count: 1 });
   expect(pack({ colored, lamps: [lamp(-3), lamp(7)] })).toBe(2);
   for (const i of [0, 1]) expect(of(i).wash).toBe(true);
 });

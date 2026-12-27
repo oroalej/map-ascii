@@ -7,7 +7,7 @@
  */
 import { SUB } from '../../glyphs/select';
 import { FLOODS, Form, LAMP_SHADE, SPILL } from '../../life/lamp-shadows';
-import { AROUND, LEAST, stageGlsl, WALL_LIGHT } from '../../life/light-sources';
+import { AROUND, ENDS, LEAST, stageGlsl, WALL_LIGHT } from '../../life/light-sources';
 import { drawingGlsl } from '../drawings';
 import { float } from '../float';
 import { cellHashGlsl } from '../hash';
@@ -40,8 +40,35 @@ float floodOf(Lamp l, float front, float side, float place) {
     bool past = abs(mix(place, side, l.before / -front)) > l.across;
     if (!past && -front > l.widens * l.high && -front * ${float(FLOODS.over)} < l.before * l.high) return 0.0;
   }
-  float square = (side - place) * (side - place) + front * front + l.high * l.high, aimed = max(l.high - l.near * front, 0.0) / sqrt(square);
-  return l.candela * l.high * pow(aimed, ${float(FLOODS.beam)}) / (square * sqrt(square));
+  float square = (side - place) * (side - place) + front * front + l.high * l.high, far = sqrt(square), aimed = max(l.high - l.near * front, 0.0) / far;
+  return l.candela * l.high * ${Array(FLOODS.beam).fill('aimed').join(' * ')} / (square * far);
+}
+// How far its light goes to where it shines, behind it and to either side, m: no quad need be larger.
+vec3 spanOf(Lamp l) {
+  float wide = l.reach + l.across + l.along;
+  if (l.form == ${Form.beam}) return vec3(l.reach, 0.0, max(l.across, 0.3) + max(l.widens, 0.45) * l.reach);
+  // The farther aside of a panel, the more it is seen from the edge.
+  if (l.form == ${Form.panel}) return vec3(l.reach, 0.0, 0.69 * l.reach + l.across);
+  if (l.form != ${Form.flood}) return vec3(wide);
+  // Behind their board only what goes past its ends, under it, or far off over it. Ahead they are aimed away.
+  int heads = int(l.heads) & 7;
+  float behind = l.reach * ${float(FLOODS.over)} > l.before * l.high ? l.reach : min(l.widens * l.high, l.reach), low = 0.0, ahead = l.reach;
+  for (int i = 0; i < heads; i++) {
+    vec2 past = vec2(l.before, l.across - abs(headAt(l, i)));
+    behind = max(behind, l.reach * l.before / max(length(past), 0.001));
+  }
+  for (int i = 0; i < 6; i++) {
+    float half_ = 0.5 * (low + ahead);
+    if (float(heads) * floodOf(l, half_, 0.0, 0.0) > ${float(ENDS)}) low = half_;
+    else ahead = half_;
+  }
+  return vec3(ahead, behind, wide);
+}
+// A corner of its quad, m from it, each way -1 to 1.
+vec2 cornerOf(Lamp l, vec2 corner) {
+  vec3 span = spanOf(l);
+  if (l.way == vec2(0.0)) return corner * span.z;
+  return l.way * (corner.x > 0.0 ? span.x : -span.y) + vec2(l.way.y, -l.way.x) * corner.y * span.z;
 }
 // How much of it comes to a place, lux, and from which part of it.
 float comes(Lamp l, vec2 at, out vec2 from) {
@@ -143,14 +170,7 @@ void main() {
   gl_Position = vec4(corner, 0.0, 1.0);
   if (v_which < 0) return;
   Lamp l = lampOf(v_which);
-  float wide = l.reach + l.across + l.along;
-  vec2 out_ = corner * wide;
-  // What shines one way has nothing behind it, and a beam little beside it.
-  if (l.form == ${Form.panel} || l.form == ${Form.beam}) {
-    float aside = l.form == ${Form.beam} ? max(l.across, 0.3) + max(l.widens, ${float(0.45)}) * l.reach : wide;
-    out_ = l.way * (corner.x > 0.0 ? l.reach : 0.0) + vec2(l.way.y, -l.way.x) * corner.y * aside;
-  }
-  gl_Position.xy = ((l.at + out_) * u_perMeter + u_offset) / u_box / u_slots * 2.0 - 1.0;
+  gl_Position.xy = ((l.at + cornerOf(l, corner)) * u_perMeter + u_offset) / u_box / u_slots * 2.0 - 1.0;
 }
 `;
 

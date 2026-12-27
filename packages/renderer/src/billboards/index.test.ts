@@ -258,8 +258,12 @@ it('throws the light of its lamps on the ground before each ad, as large and as 
   // They face south.
   expect(near!.way![1]).toBeCloseTo(1);
   const { width: wide, low: from, top: to } = BILLBOARD;
-  expect(near!.source).toEqual({ high: (from + to) / 2, candela: TARP * wide * (to - from), size: to - from }); // prettier-ignore
-  expect(far!.source).toMatchObject({ high: 23, size: 6 });
+  // Their lamps are at the foot, so the lower half is the brighter one.
+  const { high: up, candela, size } = near!.source;
+  expect([up > from && up < (from + to) / 2, size]).toEqual([true, to - from]);
+  expect((candela * Math.PI) / TARP / (wide * (to - from))).toBeGreaterThan(50);
+  expect(far!.source).toMatchObject({ size: 6 });
+  expect(far!.source.high).toBeGreaterThan(20);
   expect([front!.way![1], back!.way![1]].map(Math.round)).toEqual([1, -1]);
   // The same until something changes, and none without power or on a flat map.
   const { glow } = boards;
@@ -277,4 +281,21 @@ it('lights nothing with a tarp that is rolled down', () => {
   const before = boards.glow.length;
   run(boards, 60, { storm: true, wind: undefined });
   expect(boards.glow.length).toBeLessThan(before);
+});
+
+it('shines by the lamps that its pack gives it, and not at all without any', () => {
+  const lamps = { top: [0.2, 0.8], reach: 1 };
+  const boards = new Billboards([{ ...looks[0]!, single: true, lamps }, { ...looks[1]!, single: true, lamps: {} }, { ...looks[2]!, empty: true, lamps }], 7); // prettier-ignore
+  boards.step(scene());
+  expect(boards.glow).toHaveLength(2);
+  const [tarp, spill] = boards.glow;
+  expect(tarp!.floods).toBeUndefined();
+  expect(spill!.floods!.heads & 7).toBe(2);
+  expect(spill!.source.high).toBeGreaterThan(BILLBOARD.top);
+  // One stamp a lamp, also on the frame that nobody rents.
+  drawn.lists = [];
+  boards.draw({} as never, {} as never, {} as never, {} as never);
+  const [{ list, length }] = drawn.lists as [List];
+  const stamps = Array.from({ length: length / 13 }, (_, i) => list.subarray(i * 13, i * 13 + 13)).filter((one) => one[9]! % KINDS === Upright.stamp); // prettier-ignore
+  expect(stamps.map((one) => one[11])).toEqual([0, 0, -1, -1]);
 });

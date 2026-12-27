@@ -129,7 +129,8 @@ export function raiseBoard(
     const hang = (places: readonly number[] = [], from: number, high: number) => {
       for (const at of places) {
         const right = way * half * (2 * at - 1);
-        list.line(spot(right, way * deep, from), spot(right, out_, high), { ink: STEEL.dim });
+        // From past its edge on, which has the ad's word.
+        list.line(spot(right, way * (deep + 0.6 * character[1]), from), spot(right, out_, high), { ink: STEEL.dim }); // prettier-ignore
         list.stamp(spot(right, out_, high), 'flood', { on: powered && tarps[side] ? 0 : -1 });
       }
     };

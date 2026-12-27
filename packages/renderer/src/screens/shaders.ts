@@ -54,6 +54,7 @@ flat out vec4 v_left;
 flat out vec4 v_right;
 flat out vec3 v_form;
 flat out vec3 v_more;
+${comesGlsl}
 void main() {
   v_at = a_at;
   v_size = a_size;
@@ -61,13 +62,11 @@ void main() {
   v_right = a_right;
   v_form = a_form;
   v_more = a_more;
-  vec2 corner = vec2(gl_VertexID & 1, gl_VertexID >> 1) * 2.0 - 1.0, out_ = corner * (a_size.x + a_size.y);
-  // What shines one way has nothing behind it, and a beam little beside it.
-  if (a_form.z == ${float(Form.panel)} || a_form.z == ${float(Form.beam)}) {
-    float wide = a_size.y + (a_form.x > 0.0 ? max(a_form.x, 0.45) * a_size.x : a_size.x) + 1.0;
-    out_ = a_at.zw * (corner.x > 0.0 ? a_size.x : 0.0) + vec2(a_at.w, -a_at.z) * corner.y * wide;
-  }
-  vec2 at = (a_at.xy + out_ * u_perMeter + u_offset) / u_box;
+  vec2 corner = vec2(gl_VertexID & 1, gl_VertexID >> 1) * 2.0 - 1.0;
+  // A character wide at least, as below.
+  float wide = a_size.y + (int(a_form.z) == ${Form.beam} ? 1.0 : 0.0);
+  Lamp l = Lamp(vec2(0.0), a_at.zw, wide, 0.0, a_size.x, a_size.z, a_size.w, a_more.x, a_form.x, a_more.y, int(a_form.z), 0.0, 0.0, true, false, a_left.rgb, a_right.rgb, a_left.a, a_right.a);
+  vec2 at = (a_at.xy + cornerOf(l, corner) * u_perMeter + u_offset) / u_box;
   gl_Position = vec4(at / u_slots * 2.0 - 1.0, 0.0, 1.0);
 }
 `;

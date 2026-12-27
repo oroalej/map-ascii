@@ -35,7 +35,7 @@ export type Lighting = {
   high: number;
   halves: readonly [number, number];
   /** The lamps that shine down past it, if there are any. */
-  floods?: { heads: number; count: number; before: number; near: number; widens: number };
+  floods?: NonNullable<Shine['floods']>;
 };
 
 type Size = { width: number; low: number; top: number };
@@ -101,7 +101,6 @@ export function lightingOf(size: Size, lamps: BoardLamps): Lighting {
     return Math.max(LAMPS.edge, ...steps.filter((_, k) => k % across === column));
   });
   const { reach = BOARD_LAMPS.reach, top: over } = lamps;
-  const down_ = SOURCES.board.high + top - low;
   return {
     front: patterned(steps),
     edge: patterned(most),
@@ -111,11 +110,10 @@ export function lightingOf(size: Size, lamps: BoardLamps): Lighting {
     ...(over && {
       floods: {
         heads: packHeads(over),
-        count: over.length,
         before: reach,
         near: reach / (SOURCES.board.high + LAMPS.aims * (top - low)),
         // Under its lower edge.
-        widens: reach / down_,
+        widens: reach / (SOURCES.board.high + top - low),
       },
     }),
   };
@@ -143,11 +141,10 @@ export function shinesOf(
       colors,
     });
   if (floods) {
-    const { count: _, near, ...rest } = floods;
     // The middle of a beam is brighter than what goes straight down.
-    const source = { ...SOURCES.board, high: top + SOURCES.board.high, candela: SOURCES.board.candela * (1 + near * near) ** (-FLOODS.beam / 2) }; // prettier-ignore
+    const source = { ...SOURCES.board, high: top + SOURCES.board.high, candela: SOURCES.board.candela * (1 + floods.near ** 2) ** (-FLOODS.beam / 2) }; // prettier-ignore
     // With no tarp there is nothing in its way.
-    shines.push({ at, way, ahead: floods.before, half, source, colors: [lamp, lamp], floods: { ...rest, near, ...(!up && { widens: 1e6, before: 0 }) } }); // prettier-ignore
+    shines.push({ at, way, ahead: floods.before, half, source, colors: [lamp, lamp], floods: { ...floods, ...(!up && { widens: 1e6, before: 0 }) } }); // prettier-ignore
   }
   return shines;
 }

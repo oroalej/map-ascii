@@ -135,6 +135,7 @@ void main() {
   vec2 mid = middle(), at = mid / u_perMeter, one = u_box / u_perMeter, from;
   float own = moon ? l.candela : comes(l, at, from), sum = fieldAt(ivec2(gl_FragCoord.xy)).x + (moon ? own : 0.0);
   float dark = darkOf(own, sum), top = moon ? v_high.y : min(v_high.y, l.high);
+  if (dark <= 0.02 && v_high.x > 0.0) discard;
   vec2 off = at - l.at, aside = vec2(l.way.y, -l.way.x);
   // Of what is wide the parts farther along than it is off hardly shine there.
   float side = dot(off, aside), spread = min(l.across, distance(from, at));
