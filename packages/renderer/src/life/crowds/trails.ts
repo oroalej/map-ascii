@@ -95,12 +95,18 @@ export const backAlong = (legs: readonly Leg[]): Leg[] =>
     }))
     .reverse();
 
-/** `spread`: chooses the side where both are as good, 0 to 1; `given`: the side, if it matters. */
+/**
+ * On which side of the street a way goes, and how far off its edge over the `last` metres, the best
+ * first, where something stands between.
+ */
+export type Onto = { side: 1 | -1; past: { last: number; beside: readonly number[] } };
+
+/** `spread`: chooses the side where both are as good, 0 to 1; `onto`: if that matters. */
 export function trailAlong(
   legs: readonly Leg[],
   ground: CrowdGround,
   spread: number,
-  given?: 1 | -1,
+  onto?: Onto,
 ): Trail | undefined {
   const { step, round, beside, curb } = TRAILS;
   // The middle of the street, and how wide it is.
@@ -120,7 +126,7 @@ export function trailAlong(
   };
 
   // Which side has less to cross; a main street counts twice.
-  let side: 1 | -1 = given ?? (spread < 0.5 ? 1 : -1);
+  let side: 1 | -1 = onto?.side ?? (spread < 0.5 ? 1 : -1);
   const joints = legs
     .slice(1)
     .map((on, i) => ({ at: starts[i + 1]!, into: legs[i]!.link, on: on.link }));
@@ -131,7 +137,7 @@ export function trailAlong(
       0,
     );
   const [right, left] = [cost(1), cost(-1)];
-  if (!given && Math.abs(right - left) > 1) side = right < left ? 1 : -1;
+  if (!onto && Math.abs(right - left) > 1) side = right < left ? 1 : -1;
 
   const count = Math.ceil(length / step) + 1,
     at = (i: number) => (length * i) / (count - 1);
@@ -149,8 +155,9 @@ export function trailAlong(
     };
   });
   // As far from the street as walls leave room for, with no sudden step aside.
-  let offs = mids.map(({ x, y, hx, hy, half }) => {
-    for (const by of beside) {
+  let offs = mids.map(({ x, y, hx, hy, half }, i) => {
+    const past = onto && length - at(i) < onto.past.last ? onto.past.beside : [];
+    for (const by of [...past, ...beside]) {
       const off = side * (half + by);
       const lie = ground.at({ x: x - hy * off, y: y + hx * off });
       if (lie === 'open' || lie === 'street') return off;

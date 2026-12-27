@@ -20,8 +20,8 @@ const STANDS: readonly RuntimeStand[] = [
   { mode: 'jeepney', from: at(JEEPNEYS[0]), to: at(JEEPNEYS[1]), bound: 'market' },
 ];
 const SOMEBODY = { company: alone(5), seed: 5, rank: 0, umbrella: false, label: '', pace: 1.3, scene: 'line' as const }; // prettier-ignore
-const townAt = (minutes: number) => {
-  const town = crowdTown(minutes, 2, 0, undefined, STANDS);
+const townAt = (minutes: number, rain = 0) => {
+  const town = crowdTown(minutes, 2, rain, undefined, STANDS);
   town.until(() => false, 1);
   return town;
 };
@@ -122,9 +122,33 @@ it('late at night one or two tricycles are left, and hardly anybody waits', () =
   for (const i of [0, 1]) expect(line(t, i).fares.length).toBeLessThan(2);
 });
 
+it('in the rain they come with umbrellas, also to a line that was gone in the meantime', () => {
+  const t = townAt(NOON, 0.8),
+    { walkers, lines } = t.parts();
+  const coming = () => walkers.all.find(({ then, phase }) => then && phase === 'way');
+  t.until(() => !!coming(), 45);
+  const who = coming()!;
+  expect(who.umbrella).toBe(true);
+  lines.clear();
+  t.until(() => !!line(t, 0) && !!line(t, 1), 5);
+  who.at = who.trail.length - 4;
+  t.until(() => !walkers.all.includes(who), 20);
+  const there = [line(t, 0), line(t, 1)].flatMap(({ fares, boarding }) => [
+    ...fares,
+    ...(boarding ? [boarding.who] : []),
+  ]);
+  expect(there.map(({ seed }) => seed)).toContain(who.seed);
+});
+
 it('a place without a street to stand by has no line, and nothing else changes', () => {
   const nowhere: RuntimeStand = { mode: 'tricycle', from: at([200, 325]), to: at([200, 350]) };
-  const t = crowdTown(NOON, 2, 0, undefined, [nowhere]);
-  t.until(() => false, 1);
+  const [t, before] = [[nowhere], undefined].map((stands) => {
+    const town = crowdTown(NOON, 2, 0, undefined, stands);
+    town.until(() => false, 1);
+    return town;
+  }) as [CrowdTown, CrowdTown];
+  const keys = (town: CrowdTown) => town.parts().lines.all.map(({ key }) => key);
   expect(line(t, 0)).toBeUndefined();
+  expect(keys(before).length).toBeGreaterThan(0);
+  expect(keys(t)).toEqual(keys(before));
 });

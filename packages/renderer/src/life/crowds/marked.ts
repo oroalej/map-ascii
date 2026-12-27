@@ -5,7 +5,7 @@
 import type { RuntimeStand } from '@atlas/shared';
 import { between, clamp, dist, lerp, type Point } from '../../math';
 import { lngLatToTile } from '../../raster/tile-space';
-import { VEHICLES } from '../vehicles';
+import { VEHICLES, type CraftType } from '../vehicles';
 import { onFoot, type Afoot, type Figure } from './afoot';
 import { alone, family } from './company';
 import type { Goal } from './goals';
@@ -37,8 +37,8 @@ export const MARKED = {
   later: 8,
   /**
    * In a street with more than one lane that way they stand at the curb and not beside the street, so
-   * far in, m. Where a wall stands right by it they go in farther, by so much each try. They never
-   * come nearer than `clear` to whoever drives by.
+   * far in, m, if trucks and buses still get by. Where a wall stands right by it they go in farther,
+   * by so much each try, but never nearer than `clear` to where cars and jeepneys drive.
    */
   inset: { most: 1, step: 0.25, clear: 0.15 },
   /** Lines of the map's own keep so far away, m: those of tricycles, and all the others. */
@@ -63,6 +63,8 @@ export const MARKED = {
   tries: 14,
   from: [25, 170],
   pace: [1.1, 1.5],
+  /** They walk past the line so far behind it, m from the carriageway, the best first. */
+  past: [3.5, 2.9],
 } as const;
 const WORLD = { z: 0, x: 0, y: 0 };
 
@@ -133,9 +135,10 @@ export function markedStand(
     while (joins <= MARKED.joins + MARKED.later && !(lane = leaves(p, onward(link, head + joins))))
       joins += 2;
     if (!lane) continue;
-    const free = freeBeside(net, { ...stand, head, joins }, lane, long),
+    const here = { ...stand, head, joins },
+      free = freeBeside(net, here, lane, long, ['car', 'jeepney']),
       { most: usual, step } = MARKED.inset;
-    let inset = Math.min(usual, free),
+    let inset = Math.min(usual, free, freeBeside(net, here, lane, long, ['truck', 'bus'])),
       slots = slotsAt(head, inset);
     for (let more = inset + step; more <= free && slots < most; more += step) {
       const many = slotsAt(head, more);
@@ -151,18 +154,20 @@ export function markedStand(
   return;
 }
 
-/** How far in the street a line may stand, m, before whoever drives by in the nearest lane. */
+/** How far in the street a line may stand, m, before any of these that drives by in the nearest lane. */
 function freeBeside(
   net: CrowdNet,
   stand: Pick<Stand, 'craft' | 'link' | 'side' | 'head' | 'joins'>,
   { life, line, dir, at, length }: Lane,
   long: number,
+  vehicles: readonly CraftType[],
 ): number {
-  if (life.directionalLanes(line).count < 2) return 0;
   const { head, joins, side, link } = stand;
+  // On the left of a street that goes both ways others come towards them.
+  if (life.directionalLanes(line).count < 2 || (side < 0 && !life.geo.oneway?.[line])) return 0;
   let edge = 0;
   for (let back = 0; back <= long; back += 3)
-    for (const vehicle of ['car', 'jeepney'] as const) {
+    for (const vehicle of vehicles) {
       const on = Math.max(0, at - joins - back),
         seed = life.placeSeed(
           {
@@ -189,18 +194,20 @@ export class Comers {
   private readonly ways: Stream[] = [];
   private tries = 0;
   private next = 0;
-  /** Whoever is on the way there does this at the end of it. */
-  private readonly then: NonNullable<Trip['then']>;
+  /** Nobody has looked yet: some are on their way already. */
+  private early = true;
+  /** For which streets the ways are, and where they end there. */
+  private known?: CrowdNet['streets'];
+  private goal?: Goal | undefined;
 
   constructor(
     private readonly stand: Stand,
     private readonly walkers: CrowdWalkers,
     private readonly rng: () => number,
     private readonly label: string,
-    joins: (who: Afoot) => void,
-  ) {
-    this.then = (who) => joins(this.waiting(who, who));
-  }
+    /** Whoever is on the way there does this at the end of it. */
+    private readonly then: NonNullable<Trip['then']>,
+  ) {}
 
   /** Those who stood there before anybody looked. */
   before({ rush, wet, open }: Hour): Afoot[] {
@@ -214,10 +221,21 @@ export class Comers {
   /** `waits`: how many are in line. */
   step(dt: number, { rush, wet, open }: Hour, waits: number, net: CrowdNet, view: View) {
     const { rng, stand, walkers, ways } = this;
+    if (this.known !== net.streets) {
+      // With another tile there are more ways. Those that are known still lead there.
+      this.early = !this.known;
+      this.known = net.streets;
+      this.goal = this.goalIn(net);
+      this.tries = 0;
+    }
     if (ways.length < MARKED.ways && this.tries < MARKED.tries) {
       this.tries++;
       const way = this.way(net);
-      if (way) ways.push(way);
+      if (way) {
+        ways.push(way);
+        const many = this.early && open ? (wet ? 2 : Math.round(lerp(1, 2, clamp(rush)))) : 0;
+        for (let i = 0; i < many; i++) sendAlong(walkers, way, this.somebody(wet), rng, true);
+      }
     }
     if ((this.next -= dt) > 0) return;
     const every = MARKED.every[stand.craft === 'jeepney' ? 'jeepney' : 'tricycle'],
@@ -233,19 +251,22 @@ export class Comers {
       : wet
         ? full
         : Math.round(lerp(quiet, full, clamp(rush)));
-    const coming = walkers.all.reduce((sum, { then }) => sum + +(then === this.then), 0);
+    // Whoever stands by a wall until the rain is over doesn't come for now.
+    const coming = walkers.all.filter(
+      ({ then, phase }) => then === this.then && phase !== 'aside' && phase !== 'stands',
+    ).length;
     const way = ways[Math.floor(rng() * ways.length)];
     if (!way || waits + coming >= most || view.shuts(way.trail)) return;
-    sendAlong(walkers, way, this.somebody(), rng);
+    sendAlong(walkers, way, this.somebody(wet), rng);
   }
 
-  private somebody() {
+  private somebody(wet = false) {
     const { rng, label } = this,
       seed = Math.floor(rng() * 2 ** 31);
     const company = rng() < 0.2 ? family(seed).slice(0, 3) : alone(seed);
-    return { company, seed, label, pace: between(MARKED.pace, rng()), rank: rng(), umbrella: rng() < 0.7 }; // prettier-ignore
+    return { company, seed, label, pace: between(MARKED.pace, rng()), rank: rng(), umbrella: wet || rng() < 0.7 }; // prettier-ignore
   }
-  private waiting(
+  waiting(
     at: Point,
     who: Omit<Figure, keyof Point | 'hx' | 'hy' | 'walked' | 'scene'> & { pace: number },
   ) {
@@ -256,13 +277,19 @@ export class Comers {
     return one;
   }
 
+  /** Where they get in line, in these streets. */
+  private goalIn(net: CrowdNet): Goal | undefined {
+    const { link, head, ahead } = this.stand,
+      last = waitsAt(this.stand, 4),
+      at = clamp(head + (ahead ? 4 : -4), 0.5, link.length - 0.5);
+    const place = net.streets.nearest(onward(link, at), 3);
+    return place && { ...last, kind: 'stand', radius: 0, place };
+  }
   /** A way there from somewhere near, on the side of the street where the line is. */
   private way(net: CrowdNet): Stream | undefined {
-    const { rng, stand } = this,
-      { link, side, head } = stand;
-    const last = waitsAt(stand, 4),
-      place = { link, at: clamp(head - 4, 0.5, link.length - 0.5) },
-      goal: Goal = { ...last, kind: 'stand', radius: 0, place };
+    const { rng, stand, goal } = this;
+    if (!goal) return;
+    const { link, side, head, ahead, inset = 0 } = stand;
     const start =
       rng() < 0.6
         ? pickGoal(net.goals, stand.at, ['work', 'school', 'church', 'plaza'], rng())?.place
@@ -271,16 +298,28 @@ export class Comers {
             60,
           );
     const legs = start && legsBetween(net, start, goal, false);
+    const leg = legs?.at(-1);
+    if (!leg) return;
     // The way may come up the street or down it.
-    const onto = legs?.at(-1)?.link === link ? side : side === 1 ? -1 : 1;
-    const trail = trailTo(net, legs, rng(), onto);
+    const end = pointOn(leg.link, leg.to),
+      street = onward(link, head),
+      up = end.hx * street.hx + end.hy * street.hy > 0;
+    // By a wall there is no way past the line: they come from ahead of it.
+    if (ahead && up) return;
+    const trail = trailTo(net, legs, rng(), {
+      side: up ? side : side === 1 ? -1 : 1,
+      past: {
+        last: stand.slots * spacing(stand.craft),
+        beside: MARKED.past.map((by) => by - inset),
+      },
+    });
     if (!trail) return;
     const [near, far] = MARKED.from,
       { length } = trail;
     const out = trail.doors.filter(({ at }) => at < length - near - 5 && at > length - far);
     if (!out.length) return;
     return {
-      ...{ trail, scene: 'line', out, in: [{ ...last, at: length, main: false }] },
+      ...{ trail, scene: 'line', out, in: [{ x: goal.x, y: goal.y, at: length, main: false }] },
       ...{ most: Infinity, left: Infinity, wait: 0, then: this.then },
     };
   }

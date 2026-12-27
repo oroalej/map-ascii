@@ -25,7 +25,7 @@ import {
   type Lane,
   type Stand,
 } from './stands';
-import type { CrowdWalkers, Traffic } from './walkers';
+import type { CrowdWalkers, Traffic, Trip } from './walkers';
 
 export const LINES = {
   /** Stands so far outside the view are kept, m; one for every so many m² of it, and so many. */
@@ -105,6 +105,7 @@ export type Hour = {
   rain: number;
 };
 
+const ownKey = (stand: number) => `stand/${stand}`;
 const isOpen = ({ from, to }: WorkHours, { minutes }: Hour) =>
   minutes >= from * 60 && minutes < to * 60;
 
@@ -135,6 +136,11 @@ export class Lines {
   private goals: readonly Goal[] = [];
   /** The middle of each of the pack's own. */
   private middles: readonly Point[] = [];
+  /**
+   * Whoever comes to one of them gets in line there. It may be another line than when they set off:
+   * nobody looked in the meantime.
+   */
+  private readonly arrive = new Map<number, NonNullable<Trip['then']>>();
 
   constructor(
     private readonly hours: WorkHours,
@@ -155,10 +161,13 @@ export class Lines {
 
   step(dt: number, hour: Hour, net: CrowdNet, view: View, traffic: Traffic) {
     if (this.known?.streets !== net.streets) {
-      this.barren = new Set();
       this.middles = middlesOf(net, this.marked?.all ?? []);
+      const marked = markedIn(net, this.middles);
+      // Those without a street have no room either.
+      this.barren = new Set(this.middles.map((_, i) => ownKey(i)));
+      for (const { stand } of marked) this.barren.delete(ownKey(stand!));
       this.goals = [
-        ...markedIn(net, this.middles),
+        ...marked,
         ...net.goals
           .filter(({ kind }) => kind !== 'plaza')
           .sort((a, b) => +(b.kind === 'station') - +(a.kind === 'station')),
@@ -181,14 +190,16 @@ export class Lines {
   private settle(net: CrowdNet, view: View, hour: Hour) {
     const most = clamp(Math.round(view.area / LINES.area), ...LINES.most);
     const { all, barren } = this;
-    const pedalled = all.filter(({ stand }) => stand.craft === 'pedicab').length;
+    // The pack's own don't count.
+    const own = all.filter(({ goal }) => goal.stand === undefined);
+    const pedalled = own.filter(({ stand }) => stand.craft === 'pedicab').length;
     for (const goal of this.goals) {
       if (goal.stand !== undefined) {
         if (this.settleMarked(goal, net, view, hour)) return;
         continue;
       }
       const rank = goal.kind === 'rank';
-      if ((rank ? pedalled : all.length - pedalled) >= most) continue;
+      if ((rank ? pedalled : own.length - pedalled) >= most) continue;
       if (!view.near(goal, LINES.around) || view.closed?.(goal)) continue;
       for (const craft of CRAFTS[goal.kind]) {
         const key = `${craft}/${Math.round(goal.x / 8)}/${Math.round(goal.y / 8)}`;
@@ -229,7 +240,7 @@ export class Lines {
   private settleMarked(goal: Goal, net: CrowdNet, view: View, hour: Hour): boolean {
     const { all, barren, rng } = this,
       { all: stands, walkers } = this.marked!,
-      key = `stand/${goal.stand}`;
+      key = ownKey(goal.stand!);
     if (barren.has(key) || all.some((one) => one.key === key)) return false;
     if (!view.near(goal, LINES.around) || view.closed?.(goal)) return false;
     const config = stands[goal.stand!]!,
@@ -242,7 +253,7 @@ export class Lines {
     }
     const line = this.line(key, goal, stand, net);
     line.bound = config.bound;
-    const comers = new Comers(stand, walkers, rng, WAITS.fare, (who) => line.fares.push(who));
+    const comers = new Comers(stand, walkers, rng, WAITS.fare, this.arrivesAt(goal.stand!));
     line.comers = comers;
     line.fares.push(...comers.before(this.forComers(hour)));
     line.cabs.fill(this.wants(line, hour));
@@ -250,6 +261,17 @@ export class Lines {
     if (first) first.aboard = Math.floor(rng() * MARKED.seats[config.mode] * 0.8);
     all.push(line);
     return true;
+  }
+  private arrivesAt(stand: number) {
+    let arrives = this.arrive.get(stand);
+    if (!arrives) {
+      arrives = (who) => {
+        const line = this.all.find(({ goal }) => goal.stand === stand);
+        if (line?.comers) line.fares.push(line.comers.waiting(who, who));
+      };
+      this.arrive.set(stand, arrives);
+    }
+    return arrives;
   }
   private forComers(hour: Hour) {
     return {
@@ -276,7 +298,8 @@ export class Lines {
       { clears } = MARKED,
       apart = craft === 'tricycle' ? clears.tricycle : clears.others;
     return (
-      this.middles.every((middle) => dist(middle, at) > apart) &&
+      // One of the pack's own that found no place keeps nobody away.
+      this.middles.every((middle, i) => dist(middle, at) > apart || this.barren.has(ownKey(i))) &&
       !!this.leaves(net, craft, at, {
         x: at.x + at.hx * STANDS.joins,
         y: at.y + at.hy * STANDS.joins,
@@ -295,13 +318,16 @@ export class Lines {
       cabs.calls();
       // For those that drove off with somebody others come in.
       const { given } = cabs,
-        due = !!comers && (line.sends -= LINES.calls) <= 0;
+        due =
+          !!comers &&
+          (line.sends -= LINES.calls) <= 0 &&
+          !view.closed?.(beside(stand.link, stand.head, 0));
       if (
         (given > 0 || due) &&
         cabs.summon((at) => view.near(at, LINES.unseen) || !view.near(at, LINES.far))
       ) {
         if (due) line.sends = MARKED.sends;
-        cabs.given = Math.max(0, given - 1);
+        if (given > 0) cabs.given--;
       }
     }
   }
