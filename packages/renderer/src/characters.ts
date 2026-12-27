@@ -138,6 +138,8 @@ export const columnsOf = (length: number) => {
  * a character or two, and as one: what the drawings by hand (drawings/stamps.ts `ARTS`) have in turn.
  */
 export const SIZES = [0.34, 0.55, 0.9, 1.6] as const;
+/** The same for low plants: one of a meter is five characters across, or three, or one. */
+export const PLANTS = [0.36, 0.7] as const;
 /**
  * From how many meters a character those on foot are left out, and what is parked: a mark each would
  * hide the houses and streets they stand between. Whoever is part of an event stays. A kite goes with
@@ -155,10 +157,14 @@ export const ASCII = {
    * go, to where only blocks and the main streets are left: m a character, some z16.9 to z16.4.
    */
   calm: [3.7, 5.2],
+  /** From where a river's waves and banks begin to give way to one band, some z17.6, to where it is only that. */
+  band: [2.2, 4.4],
+  /** From where roofs begin to wear their quarter's tone (some z18.1), to where they all but do: m a character. */
+  toned: [1.7, 4.2],
   /** From where lanes and traffic start to step aside for the blocks they run through, to where they are gone. */
   wide: [18, 36],
   /** Its height, in widths. */
-  tall: 1.65,
+  tall: 1.64,
   /** What shows between the characters. */
   paper: [0.02, 0.022, 0.03] as const,
   /** Gain, gamma and colorfulness for each stuff, in the order of `Stuff`. */
@@ -251,8 +257,12 @@ export const characterMeters = (camera: CameraState) =>
 export const isFar = (camera: CameraState) => ramp(characterMeters(camera), ASCII.far) > FAR.from;
 /** 0-1: how far the town is down to its blocks and main streets (drawings/blocks.ts). */
 export const calmOf = (camera: CameraState) => ramp(characterMeters(camera), ASCII.calm);
-/** Whether a river is one band without banks of its own (shaders/band.ts). */
-export const bandShows = (camera: CameraState) => characterMeters(camera) >= ASCII.far[1];
+/** 0-1: how far roofs wear the tone of their quarter, on the way to being its blocks. */
+export const tonedOf = (camera: CameraState) => ramp(characterMeters(camera), ASCII.toned);
+/** 0-1: how far a river is one band without banks of its own (shaders/band.ts). */
+export const bandOf = (camera: CameraState) => ramp(characterMeters(camera), ASCII.band);
+/** Whether it is all that, so that nothing on the water is drawn by itself. */
+export const bandShows = (camera: CameraState) => bandOf(camera) >= 1;
 
 /**
  * Up to how much ground a character covers, m, there is room for: what stands in the streets; their

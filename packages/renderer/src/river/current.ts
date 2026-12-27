@@ -185,9 +185,9 @@ void main() {
   look(middle());
   if (glyph < 0 || bright < 0.08) {
     // Under the current are the weeds.
-    int leaf = weedAt(s, off, off < 0.0 ? v_way.z + off : v_way.w - off, speedAt(off), river, side);
+    int leaf = float(cellHash(site() + 53) & 255u) / 256.0 >= u_near ? -1 : weedAt(s, off, off < 0.0 ? v_way.z + off : v_way.w - off, speedAt(off), river, side);
     if (leaf >= 0) {
-      put(leaf, ink(1.0, 0.0) * 0.12 + clear(weed) * mix(0.35, 0.95, u_near) * mix(1.0, 0.45 + 0.35 * u_moonlight, u_lamps), seen);
+      put(leaf, ink(1.0, 0.0) * 0.12 + clear(weed) * 0.95 * mix(1.0, 0.45 + 0.35 * u_moonlight, u_lamps), seen);
       return;
     }
     // The wind's waves are lower where the water runs.

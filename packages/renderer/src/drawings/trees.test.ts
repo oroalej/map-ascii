@@ -171,9 +171,9 @@ describe('trees', () => {
 
   it('keeps off a river that is one band from afar', () => {
     drawTrees(context, programs(), targets, frame(16.3, [5]));
-    expect(given().u_band).toBe(true);
-    drawTrees(context, programs(), targets, frame(17, [5]));
-    expect(given().u_band).toBe(false);
+    expect(given().u_band).toBe(1);
+    drawTrees(context, programs(), targets, frame(18, [5]));
+    expect(given().u_band).toBe(0);
   });
 
   it('leaves the map to the cells’ crowns where they are drawn', () => {

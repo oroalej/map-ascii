@@ -52,7 +52,7 @@ import type { Post, Way } from './ways';
 
 export const RIVER = {
   /** From how much ground to a character, m, the lights and the waves fade, to where a river is one band (`bandShows`). */
-  far: [3.6, ASCII.far[1]],
+  far: [2.9, ASCII.band[1]],
   /** Two crests are at least so many rows of characters apart, or they would run together. */
   rows: 2.3,
   /** No more lamps than this lie in the water of a view. */

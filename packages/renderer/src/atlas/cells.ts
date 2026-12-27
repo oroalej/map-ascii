@@ -1,6 +1,8 @@
 import type { CameraState } from '@atlas/shared';
 import { FIREWORKS } from '../fireworks-layout';
 import type { CellTargets } from '../gpu';
+import { asciiBox } from '../ascii';
+import { holdGrid, type HeldGrid } from '../hold';
 import { gridContains, screenArea, shiftGrid, windowMargin } from '../grid';
 import { AtlasLabels, type LabelSource } from '../label-controller';
 import { nameRules } from '../label-names';
@@ -41,6 +43,8 @@ const STREET_RANKS: ReadonlySet<LabelRank> = new Set([
 export class CellsState {
   cellsTargets: CellTargets | undefined;
   grid: Grid = { originCol: 0, originRow: 0, shiftX: 0, shiftY: 0 };
+  /** Where the grids are held while the camera zooms (hold.ts): of the cells, the names, and the characters. */
+  held: { cells: HeldGrid; labels: HeldGrid; letters: HeldGrid } | undefined;
   labelGrid: Grid;
   placement: GridPlacement | undefined;
 
@@ -103,6 +107,13 @@ export class CellsState {
 const windowKey = (v: View) =>
   `${v.camera.zoom} ${v.dpr} ${v.cellDev.w} ${v.cellDev.h} ${v.labelDev.w} ${v.labelDev.h}`;
 
+const holdGrids = (cells: CellsState, v: View) =>
+  (cells.held = {
+    cells: holdGrid(v, [v.cellDev.w, v.cellDev.h], cells.held?.cells),
+    labels: holdGrid(v, [v.labelDev.w, v.labelDev.h], cells.held?.labels),
+    letters: holdGrid(v, asciiBox(v.camera.zoom, v.dpr), cells.held?.letters),
+  });
+
 const sameArea = (a: ReturnType<typeof screenArea>, b: ReturnType<typeof screenArea>) =>
   a.left === b.left && a.top === b.top && a.right === b.right && a.bottom === b.bottom;
 
@@ -151,6 +162,7 @@ export const shiftCells = (atlas: AtlasState, now: number): boolean => {
   // The window's projection (toCell, tile matrices) stays; only the offset in it changes.
   cells.placement = { ...cells.placement, grid: next };
   cells.labelWindow = { ...cells.labelWindow, grid: nextLabels };
+  holdGrids(cells, v);
   cells.grid = next;
   cells.labelGrid = nextLabels;
   cells.labelVisibilityDirty = true;
@@ -214,13 +226,16 @@ export const drawCells = (atlas: AtlasState, now: number) => {
   if (!picture.targets || !picture.programs || !picture.themeRes) return;
   const v = view(atlas);
   const invalidated = atlas.cellsFor === null;
+  const held = holdGrids(cells, v);
   cells.placement = placeGrid(
     v,
     v.cellDev,
     picture.targets.cols,
     picture.targets.rows,
     windowMargin(v, v.cellDev),
+    held.cells.slip,
   );
+  cells.placement.grid.letters = held.letters.slip;
   cells.grid = cells.placement.grid;
   cells.labelWindow = placeGrid(
     v,
@@ -228,6 +243,7 @@ export const drawCells = (atlas: AtlasState, now: number) => {
     picture.targets.labelCols,
     picture.targets.labelRows,
     windowMargin(v, v.labelDev),
+    held.labels.slip,
   );
   cells.labelGrid = cells.labelWindow.grid;
   atlas.cellsFor = windowKey(v);

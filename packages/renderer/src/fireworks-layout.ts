@@ -266,8 +266,9 @@ export function fireworkShells(
   display.reduced = reduced;
   display.lastTime = clock;
   const scale = fireworkScale(view.camera.zoom);
-  const left = grid.originCol * view.cellDev.w + grid.shiftX;
-  const top = grid.originRow * view.cellDev.h + grid.shiftY;
+  const { slip = [0, 0] } = grid;
+  const left = grid.originCol * view.cellDev.w + grid.shiftX - slip[0];
+  const top = grid.originRow * view.cellDev.h + grid.shiftY - slip[1];
   const worldToDevice = view.dpr * scale;
   if (
     reduced &&

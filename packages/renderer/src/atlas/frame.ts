@@ -268,6 +268,15 @@ const drawOver = (
     accent: picture.themeRes.uniforms.accent,
     ...(drawn && {
       awake: drawn.awake,
+      keepGround: () =>
+        modules.drawings!.keepGround(
+          gl,
+          picture.programs!,
+          v,
+          lined,
+          time,
+          atlas.reducedMotion || !atlas.knobs.morph || !atlas.watch.watched(),
+        ),
       drawMud: (at) => {
         const [programs, all] = [picture.programs!, { ...drawn, ...at }];
         const mud = slopes.mud?.draw(gl, programs, all, sharedTime(atlas));
@@ -333,6 +342,7 @@ const drawOver = (
     }),
     font: atlas.font,
   });
+  if (modules.drawings?.handingOver(picture.programs)) atlas.drawDirty = true;
   atlas.pace.stillPending = fresh;
   streetTextPass(gl, picture.programs, picture.themeRes, atlas.theme, v, cells.labelGrid);
   // Names lie on the ground, under the wheels.
