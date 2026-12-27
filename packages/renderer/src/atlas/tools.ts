@@ -5,18 +5,16 @@
  * Until then clicks do what they always do, and only one of them is on at a time.
  */
 import { characterMeters } from '../characters';
-import { callFarm, morningFor } from './farm-work';
+import type * as CallsModule from './calls';
 import { fanning } from './fire';
 import { feelAt } from './answers';
 import { dropHold } from './holds';
 import { jump, stepJump } from './jump';
-import { callLetOut } from './let-out';
 import { parkCloud, sendCloudOff } from './little-cloud';
 import { reportOutage, streetsAround } from './mains';
 import { isOrder, stepOrders } from './orders';
 import { type AtlasState, lifeActive } from './state';
 import { stormsHere } from './storm';
-import { callStrike, stepStrikes } from './strikes';
 import { flyTo } from './travel';
 import type { Tool, ToolChange, ToolSaid } from './types';
 import { footOf, groundAt } from './view';
@@ -39,7 +37,19 @@ const TOOLS = {
 
 export class ToolsState {
   on: Tool | null = null;
+  /** What some of them do with a click, once it has loaded. */
+  calls: typeof CallsModule | undefined;
 }
+
+/** The tools whose clicks do. */
+const CALLED: ReadonlySet<Tool> = new Set(['lightning', 'letout', 'farm', 'kites']);
+
+/** Fetches that; again with the next click if it didn't come. */
+const loadCalls = (tools: ToolsState) =>
+  import('./calls').then(
+    (calls) => void (tools.calls = calls),
+    () => {},
+  );
 
 /** Whether a click could set that off now: in today's city, with no story on; and most only where life goes on. */
 const works = (atlas: AtlasState, tool: Tool) =>
@@ -65,6 +75,7 @@ export const setTool = (atlas: AtlasState, tool: Tool | null) => {
   if (tools.on === 'brownout' && mains.power?.release(performance.now(), !lifeActive(atlas)))
     atlas.drawDirty = true;
   tools.on = tool;
+  if (tool && !tools.calls) void loadCalls(tools);
   atlas.jumps.clear();
   // A strike that waits for its turn doesn't come down any more; one that did runs its course.
   atlas.strikes.waits = undefined;
@@ -90,7 +101,8 @@ export const stepTools = (atlas: AtlasState) => {
   const now = performance.now();
   stepJump(atlas, now);
   stepOrders(atlas, now, (said, place) => say(atlas, said, place));
-  stepStrikes(atlas, now, (said) => atlas.tools.on === 'lightning' && say(atlas, said));
+  const { tools } = atlas;
+  tools.calls?.stepStrikes(atlas, now, (said) => tools.on === 'lightning' && say(atlas, said));
 };
 
 /** A click, or a tap, while one of them is on. */
@@ -118,18 +130,31 @@ export const useTool = (
     return say(atlas, dark ? 'dark' : 'lit');
   }
   if (on === 'rain') return say(atlas, parkCloud(atlas, [lng, lat]));
-  if (on === 'lightning') return callStrike(atlas, point, pointerType, (said) => say(atlas, said));
+  const { calls } = tools;
+  if (!calls && CALLED.has(on)) {
+    // The first click may be sooner than that.
+    void loadCalls(tools).then(
+      () => tools.calls && tools.on === on && useTool(atlas, point, pointerType),
+    );
+    return;
+  }
+  if (on === 'lightning')
+    return calls!.callStrike(atlas, point, pointerType, (said) => say(atlas, said));
   if (on === 'letout')
-    return callLetOut(atlas, [lng, lat], now, (said, more) => say(atlas, said, undefined, more));
+    return calls!.callLetOut(atlas, [lng, lat], now, (said, more) =>
+      say(atlas, said, undefined, more),
+    );
   if (on === 'farm')
-    return callFarm(atlas, [lng, lat], now, (said, more) => say(atlas, said, undefined, more));
+    return calls!.callFarm(atlas, [lng, lat], now, (said, more) =>
+      say(atlas, said, undefined, more),
+    );
   if (isOrder(on)) {
     // Nobody sells anything in a storm, or flies a kite in the rain.
     const { weather } = atlas;
     if (on === 'vendor' ? weather.stormy : on === 'kites' && weather.raining)
       return say(atlas, 'storm');
     const add = (then: number) => atlas.orders.add(on, [lng, lat], then);
-    const moment = on === 'kites' && morningFor(atlas, KITES_FROM);
+    const moment = on === 'kites' && calls!.morningFor(atlas, KITES_FROM);
     if (moment) {
       jump(atlas, moment, now, add);
       return say(atlas, 'jump', undefined, { moment });

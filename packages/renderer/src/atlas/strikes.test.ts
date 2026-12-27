@@ -1,7 +1,8 @@
 import { beforeEach, expect, it, vi } from 'vitest';
 import { normalizeFocus } from '../focus';
 import type { AtlasState } from './state';
-import { STRIKES, StrikesState, stepStrikes } from './strikes';
+import { StrikesState } from './strike-state';
+import { STRIKES, stepStrikes } from './strikes';
 
 const storm = vi.hoisted(() => ({ strike: undefined as { since: number } | undefined }));
 vi.mock('./weather', () => ({ stormStrike: () => storm.strike, worldWind: () => undefined }));

@@ -9,9 +9,8 @@
 import { localMetricProjection } from '@atlas/shared';
 import { characterMeters } from '../characters';
 import { isFocused } from '../focus';
-import { heardFrom, LIGHTNING, type Strike } from '../life/lightning';
+import { heardFrom, LIGHTNING } from '../life/lightning';
 import { LampState } from '../life/lights';
-import { sample } from '../life/random';
 import { clamp } from '../math';
 import { metersPerCssPx } from '../passes';
 import { tiltOf } from '../tilt';
@@ -20,24 +19,16 @@ import { readTapped } from './clicks';
 import { reportOutage, streetsAround } from './mains';
 import type * as TouchModule from '../touch';
 import type { AtlasState } from './state';
+import { STRIKE, type Target } from './strike-state';
 import { cssSize, groundAt, view } from './view';
 import { stormStrike } from './weather';
 import { species } from './year';
 
 type LngLat = readonly [number, number];
 type Struck = NonNullable<ReturnType<typeof TouchModule.treeOf>>;
-/** What it comes down on. */
-type Target = {
-  at: LngLat;
-  /** Where that is seen, CSS px, and what it counts as high on a map that leans. */
-  point: readonly [number, number];
-  high: number;
-  does: (now: number) => void;
-};
-
 export const STRIKES = {
-  /** After one of them the next waits so long, s, and so long at most until nothing else flashes. */
-  apart: 1.2,
+  ...STRIKE,
+  /** One waits so long at most, s, until nothing else flashes. */
   patience: 6,
   /** A pole or a lamp is still hit so many characters beside it, and with a finger, but so many m at least. */
   beside: { mouse: 0.9, touch: 2 },
@@ -56,47 +47,9 @@ export const STRIKES = {
   /** The light goes so soon after, and the fire shows once the flash is gone, ms. */
   darkMs: 250,
   fireMs: 1100,
-  /** It is still told of so long after, s: until its thunder has gone and its embers with it. */
-  lasts: 4,
   /** So many of those so near are frightened, m. */
   startles: [30, 3],
 } as const;
-
-/** A storm's are numbered by their slot of time, which comes nowhere near that. */
-const OWN = 2 ** 31;
-
-export class StrikesState {
-  private count = 0;
-  /** The one that has been clicked, and since when it waits. */
-  waits: (Target & { since: number }) | undefined;
-  /** The last that came down, and when. */
-  private last: (Omit<Strike, 'since'> & { struck: number }) | undefined;
-  /** What it does by and by. */
-  later: { from: number; does: (now: number) => void }[] = [];
-
-  /** That one, while there is still something of it to see or hear, `ahead` ms from now. */
-  now(now: number, ahead = 0): Strike | undefined {
-    const { last } = this;
-    if (!last) return undefined;
-    const { struck, ...strike } = last;
-    const since = (now + ahead - struck) / 1000;
-    return since >= 0 && since < STRIKES.lasts ? { ...strike, since } : undefined;
-  }
-  /** Whether the light of the last one is long enough ago. */
-  rested(now: number) {
-    return !this.last || now - this.last.struck > 1000 * STRIKES.apart;
-  }
-  strike(there: Pick<Strike, 'at' | 'side' | 'far' | 'thunder'>, now: number) {
-    return (this.last = { ...there, id: OWN + ++this.count, twice: false, struck: now });
-  }
-  dice(tag: number) {
-    return sample(this.count, tag, 0x5712);
-  }
-  clear() {
-    this.waits = this.last = undefined;
-    this.later = [];
-  }
-}
 
 /** The pole or the streetlight there, if any. */
 function poleAt(atlas: AtlasState, at: LngLat, reach: number): LngLat | undefined {

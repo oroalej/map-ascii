@@ -1,4 +1,5 @@
 import { beforeEach, expect, it, vi } from 'vitest';
+import * as calls from './calls';
 import { JUMP, JumpState, stepJump } from './jump';
 import { OrdersState } from './orders';
 import type { AtlasState } from './state';
@@ -27,7 +28,15 @@ function map(
     grown: vi.fn((): unknown => ({})),
   };
   const atlas = {
-    ...{ emit, travel: {}, mains: {}, fire: {}, camera: { zoom }, tools: { on }, wild: { fields } },
+    ...{
+      emit,
+      travel: {},
+      mains: {},
+      fire: {},
+      camera: { zoom },
+      tools: { on, calls },
+      wild: { fields },
+    },
     ...{
       weather: { stormy, raining },
       day: { cityMinutes: day },
@@ -125,4 +134,23 @@ it('has kites wait until the sun is up on the shortest day too', () => {
   const { said, click } = map('kites', 6.5 * 60);
   click();
   expect(said()).toMatchObject([{ said: 'jump' }]);
+});
+
+it('keeps a click that comes sooner than what it needs, for as long as its tool is on', async () => {
+  const early = map('farm', 720);
+  early.atlas.tools.calls = undefined;
+  early.click();
+  expect(early.fields.call).not.toHaveBeenCalled();
+  await vi.waitFor(() => expect(early.fields.call).toHaveBeenCalledOnce());
+  const gone = map('farm', 720);
+  gone.atlas.tools.calls = undefined;
+  gone.click();
+  gone.atlas.tools.on = 'fire';
+  await vi.waitFor(() => expect(gone.atlas.tools.calls).toBeDefined());
+  expect(gone.fields.call).not.toHaveBeenCalled();
+  // What the streets answer needs none of it.
+  const vendor = map('vendor', 720);
+  vendor.atlas.tools.calls = undefined;
+  vendor.click();
+  expect(vendor.atlas.orders.waiting).toHaveLength(1);
 });

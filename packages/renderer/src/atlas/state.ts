@@ -60,7 +60,7 @@ import { ClicksState } from './clicks';
 import { HoldsState } from './holds';
 import { JumpState } from './jump';
 import { OrdersState } from './orders';
-import { StrikesState } from './strikes';
+import { StrikesState } from './strike-state';
 import { ToolsState } from './tools';
 import { TravelState } from './travel';
 
