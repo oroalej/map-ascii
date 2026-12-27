@@ -5,6 +5,7 @@ import {
   quarterAt,
   quarterOf,
   readQuarters,
+  settledShare,
   type Quarters,
 } from './quarters';
 
@@ -19,6 +20,18 @@ it('tells what kind of place somewhere is, from the north west on', () => {
   expect(quarterOf('e')).toEqual({ quarter: 'estate', estate: 0 });
   // Past its edge there is only country.
   for (const [lng, lat] of [[122.9, 13.1], [123.5, 13.1], [123.2, 12.9], [123.2, 13.3]] as const) expect(at(lng, lat)).toBe('country'); // prettier-ignore
+});
+
+it('tells how much of the ground round a place is settled', () => {
+  // Cells of about 100 m: town west of the middle, open country east of it.
+  const row = 't'.repeat(10) + '.'.repeat(10);
+  const half = { bounds: [123, 13, 123.01848, 13.018] as Quarters['bounds'], rows: Array<string>(20).fill(row) }; // prettier-ignore
+  const share = (lng: number) => settledShare(half, lng, 13.009, 300);
+  expect(share(123.004)).toBe(1);
+  expect(share(123.014)).toBe(0);
+  expect(share(123.00924)).toBeCloseTo(0.5, 1);
+  // Past its edge there is only country.
+  expect(share(123.1)).toBe(0);
 });
 
 it('takes no grid with ragged rows, other letters or no size', () => {
