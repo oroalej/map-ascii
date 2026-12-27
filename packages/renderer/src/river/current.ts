@@ -202,13 +202,14 @@ void main() {
     }
     // The wind's waves are lower where the water runs.
     float runs = smoothstep(${STREAKS.from.map(float).join(', ')}, abs(speedAt(off))) * u_near * (1.0 - u_rain);
-    if (runs < 0.05) discard;
+    float shines = ${float(STREAKS.shines)} * afar() * u_near * (1.0 - u_lamps);
+    if (runs < 0.05 && shines < 0.01) discard;
     vec4 ground = texelFetch(u_ground, ivec2(gl_FragCoord.xy), 0);
-    put(int(ground.a * 255.0 + 0.5) - 128, ground.rgb * mix(1.0 - ${float(STREAKS.dims)} * runs, 1.0 + ${float(STREAKS.shines)}, afar() * (1.0 - u_lamps)) * mix(1.0, 0.5, u_lamps), seen);
+    put(int(ground.a * 255.0 + 0.5) - 128, ground.rgb * (mix(1.0 - ${float(STREAKS.dims)} * runs, 1.0, afar() * (1.0 - u_lamps)) + shines) * mix(1.0, 0.5, u_lamps), seen);
     return;
   }
   // From afar a line of dots would be no water.
-  if (glyph == '"') glyph = afar() > 0.3 ? '~' : ''';
+  if (glyph == '"') glyph = afar() > float(cellHash(site() + 19) & 255u) / 256.0 ? '~' : ''';
   // Its tail thins out before it is gone.
   if (bright < 0.25) glyph = glyph == '|' ? ':' : glyph == '-' ? '.' : glyph;
   else if (glyph == '-') glyph = bright > 0.75 && foam > 0.5 ? '=' : '~';

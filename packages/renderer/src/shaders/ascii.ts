@@ -115,7 +115,8 @@ const OUTSHINES = [0.85, 0.4] as const;
 /**
  * No drop, however near, hides the outline of a street or a roof (`LINES`) that is this bright, nor
  * anything as bright as the second: a stroke of the rain looks just like a piece of an outline, and
- * streets with pieces missing can't be followed. Only what sparkles in a lamp's light goes over them.
+ * streets with pieces missing can't be followed. Not so with `-`, which is also what roofs and water
+ * are full of. Only what sparkles in a lamp's light goes over them.
  */
 const KEEPS = { lines: 0.36, any: 0.66 } as const;
 /**
@@ -424,8 +425,8 @@ void main() {
   // A faint one is lost before what is brighter; a blank has nothing to show.
   float bright = max(dropBright, shine);
   if (bright < 1.0 && (under & 127) != ${LETTERS.indexOf(' ')} && max(pick.r, max(pick.g, pick.b)) > bright * mix(${OUTSHINES.map(float).join(', ')}, u_shines.x)) drop = -1;
-  if (shine <= ${float(GLINT.from)}) {
-    int line = under & 127;
+  int line = under & 127;
+  if (shine <= ${float(GLINT.from)} && line != ${LETTERS.indexOf(' ')}) {
     bool outline = ${[LINES.upright, LINES.under, LINES.rising, LINES.falling].map((letter) => `line == ${LETTERS.indexOf(letter)}`).join(' || ')};
     if (max(pick.r, max(pick.g, pick.b)) > (outline ? ${float(KEEPS.lines)} : ${float(KEEPS.any)})) drop = -1;
   }
@@ -577,7 +578,7 @@ void main() {
       if (!drawn) color = mix(stroked(color, screen, (vec2(slot) + 0.5) * u_box - u_offset), color, 0.8 * max(lit, 0.0));
       // Less is seen through a sheet of the rain.
       color *= 1.0 - ${float(SHEET.dim)} * rain.r;
-      float veil = u_veil * rain.a * (1.0 - smoothstep(${VEIL.clear.map(float).join(', ')}, peakOf(pick.rgb)));
+      float veil = u_veil * rain.a * (1.0 - clamp(lit, 0.0, 1.0)) * (1.0 - smoothstep(${VEIL.clear.map(float).join(', ')}, peakOf(pick.rgb)));
       if (u_rains) color = mix(color, dot(color, vec3(0.3, 0.55, 0.15)) * vec3(${VEIL.tint.map(float).join(', ')}), ${float(VEIL.gray)} * veil) * (1.0 - ${float(VEIL.dim)} * veil);
     }
     color = mix(u_paper, flashed(color), ink);
