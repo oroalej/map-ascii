@@ -1,6 +1,6 @@
 /** What the page can ask of a map (`Atlas`). */
 
-import { type CameraState, eventOccurrence } from '@atlas/shared';
+import { type CameraState, eventOccurrence, settledShare } from '@atlas/shared';
 import { viewportFor } from '../camera';
 import { characterWidth } from '../characters';
 import { openAt } from '../festive/open';
@@ -10,12 +10,20 @@ import { deletePrograms } from '../gpu-context';
 import { gustOverMap } from '../life/gusts';
 import { labelObstacles, metersPerCssPx } from '../passes';
 import { MAX_HIGHLIGHT } from '../picking';
-import { density, fireworkBursts, fixturePlaces, soundingActs, tallAround } from '../surroundings';
+import {
+  density,
+  fireworkBursts,
+  fixturePlaces,
+  housesAround,
+  SETTLED_M,
+  soundingActs,
+  tallAround,
+} from '../surroundings';
 import { themes } from '../theme';
 import { themeUniforms } from '../theme-uniforms';
 import { placeNames } from './cells';
 import { clearTaps } from './clicks';
-import { fogLies, nightCame, updateSeason } from './day';
+import { fogLies, nightCame, resolveCurrentSeason, updateSeason } from './day';
 import { clearFolklore, endOtherReplay, eventNow, reportProcession } from './events';
 import { classesNow } from './gatherings';
 import { dropHold } from './holds';
@@ -280,6 +288,12 @@ export const publicApi = (atlas: AtlasState): Atlas => {
       underfoot: reads.underfoot,
       wallsTo: reads.wallsTo,
       tall: () => tallAround(streetsAround(atlas), atlas.camera.lng, atlas.camera.lat),
+      settled: () => {
+        const { quarters } = atlas.tileCache.source;
+        const { lng, lat } = atlas.camera;
+        return quarters ? settledShare(quarters, lng, lat, SETTLED_M) : 0;
+      },
+      houses: () => housesAround(streetsAround(atlas), atlas.camera.lng, atlas.camera.lat),
       ringing: answers.bells?.ringing,
       trainHorns:
         (lifeActive(atlas) && !timeline.playbill.story?.quiet && people.drawnLife?.horns) || [],
@@ -302,11 +316,15 @@ export const publicApi = (atlas: AtlasState): Atlas => {
     setLife(settings) {
       const next = { ...atlas.life, ...settings };
       // Another month changes what grows, how high the rivers stand and how far the street works are
-      // (`updateSun`), and nobody else on the map.
+      // (`updateSun`), and nobody else on the map, as long as its season is the one already shown.
       const monthOnly =
         next.month !== atlas.life.month &&
         (Object.keys(next) as (keyof LifeSettings)[]).every(
-          (key) => key === 'month' || next[key] === atlas.life[key],
+          (key) =>
+            key === 'month' ||
+            next[key] === atlas.life[key] ||
+            (key === 'season' &&
+              resolveCurrentSeason(atlas, undefined, next.season) === day.season),
         );
       if (monthOnly) {
         atlas.life = next;

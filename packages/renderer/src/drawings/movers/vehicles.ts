@@ -4,6 +4,7 @@
 import { ASCII, WORKS } from '../../characters';
 import { BirdPose } from '../../life/birds';
 import { CellBit } from '../../life/config';
+import { headlightLook, OUT_HEADS, PLAIN_HEADS } from '../../life/headlight-looks';
 import { flashLit } from '../../life/lamps';
 import type { RescueLook } from '../../life/rescue-boat';
 import type { VisibleAgent } from '../../life/simulate';
@@ -118,6 +119,9 @@ const BEDS = { crates: 0, nothing: 2 } as const;
 /** One far away trails its color while it moves a hand's width in so long, s. */
 const TRAILS = 0.25;
 
+/** In characters wider than this, m, both lamps of a vehicle are one. */
+const ONE_LAMP = 0.9;
+
 /** What is in the tank of a harvester. */
 const GRAIN = 0xe8bc50;
 const TARPS = [Paint.blue, Paint.green, Paint.orange];
@@ -178,6 +182,9 @@ export function craft(pen: Pen, agent: VisibleAgent, name: CraftType, x: number,
   const id = idOf(agent);
   const tows = name === 'towtruck';
   let lit: Lamps | undefined;
+  if (!hasTurnSignals(name)) pen.heads = PLAIN_HEADS;
+  else if (agent.dim) pen.heads = OUT_HEADS;
+  else pen.heads = headlightLook(agent)[wide > ONE_LAMP ? 'toldSmall' : 'told'];
   if (agent.kind === 'vehicle') {
     pen.flags |= CellBit.vehicle;
     if (isPut(agent)) pen.flags |= Flag.off;

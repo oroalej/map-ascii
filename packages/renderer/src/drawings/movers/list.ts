@@ -4,6 +4,7 @@
  * or shorter: `add` puts a drawing in.
  */
 import { CellBit } from '../../life/config';
+import { HEADS } from '../../life/headlight-looks';
 import { Flag } from '../../shaders/drawings/agents';
 import type { Beside } from '../beside';
 import { casters, DIMS } from '../shade';
@@ -341,7 +342,7 @@ export function add(
   list[at++] = col;
   list[at++] = row;
   list[at++] = slot.x;
-  list[at++] = slot.y;
+  list[at++] = slot.y + pen.heads / HEADS.all;
   list[at++] = cols;
   list[at++] = rows;
   list[at++] = paint;

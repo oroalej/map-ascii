@@ -10,9 +10,10 @@ import type { Raised } from '../stand/board';
 import { type Stamp, toLetters } from '../stamps';
 
 /**
- * Numbers an instance: its place (2), its stamp (4), its three paints and its flags, and its place on
- * the tray (2) and what of it is hidden (glide.ts); and how far it is to the middle of whom it is a
- * hand or a foot of (gait.ts), in characters (2).
+ * Numbers an instance: its place (2), its stamp (4, with how dim it is and its headlights behind the
+ * point of the first two), its three paints and its flags, and its place on the tray (2) and what of it
+ * is hidden (glide.ts); and how far it is to the middle of whom it is a hand or a foot of (gait.ts), in
+ * characters (2).
  */
 export const PARTS = [2, 4, 4, 3, 2] as const;
 

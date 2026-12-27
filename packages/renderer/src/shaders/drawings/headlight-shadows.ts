@@ -1,8 +1,9 @@
 /**
  * The shadows in headlights by night (drawings/headlight-shadows.ts). `headlightShade*` works out, a
  * quad a vehicle and a fragment a character, how much of its light comes to a place, red, and how much
- * whoever stands between keeps off, green. Blended by MAX: where another vehicle shines there is no
- * shadow left. `shadedFragment` then puts them on the picks, in the characters of the shadows by day.
+ * whoever stands between keeps off, green, and how much of what comes is cool, blue. Blended by MAX: where
+ * another vehicle shines there is no shadow left. `shadedFragment` then puts them on the picks, in the
+ * characters of the shadows by day.
  */
 import { SHADE } from '../../life/headlight-shadows';
 import { RULE } from '../../life/lamp-shadows';
@@ -11,21 +12,20 @@ import { float } from '../float';
 import { cellHashGlsl } from '../hash';
 import { inkedGlsl } from '../inked';
 import { SHADED } from './clouds';
-import { walledGlsl } from './headlights';
+import { headTintGlsl, walledGlsl } from './headlights';
 import { shadeGlsl } from './light-field';
 
 /** The casters come four to a matrix. */
 const FOURS = Array.from({ length: SHADE.casters / 4 }, (_, i) => i);
 const each = (line: (i: number) => string) => FOURS.map(line).join('\n');
-/** What a shadow is drawn in, and the light beside it where the beam itself doesn't come. */
+/** What a shadow is drawn in. */
 const INK = [0.17, 0.19, 0.33] as const;
-const LIGHT = [1, 0.86, 0.55] as const;
 
 export const headlightShadeVertex = /* glsl */ `#version 300 es
 precision highp float;
 precision highp int;
 layout(location = 0) in vec4 a_lamp;   // the middle between its lamps, canvas px, and the way they shine
-layout(location = 1) in vec4 a_light;  // how far they reach ahead, and aside, m, and how bright they are
+layout(location = 1) in vec4 a_light;  // how far they reach ahead, and aside, m, how bright they are, and how cool
 // Who stands in it, four to each: the way to them, how far off their shadow starts and half their width, m.
 ${each((i) => `layout(location = ${2 + 4 * i}) in mat4 a_who${i};`)}
 uniform vec2 u_slots;
@@ -76,7 +76,7 @@ void main() {
   for (int i = 0; i < 4; i++) {
 ${each((i) => `    shade = max(shade, shadowOf(v_who${i}[i], off, dice));`)}
   }
-  o_pick = vec4(light * (1.0 - shade), light * shade, 0.0, 1.0);
+  o_pick = vec4(light * (1.0 - shade), light * shade, light * (1.0 - shade) * v_light.w, 1.0);
 }
 `;
 
@@ -87,10 +87,10 @@ uniform sampler2D u_was;       // the picks before the headlights
 uniform sampler2D u_ground;    // and before whoever moves
 uniform float u_lamps;         // 1 where the light of the city's lamps is known
 ${shadeGlsl}${cellHashGlsl}
-${inkedGlsl}
+${inkedGlsl}${headTintGlsl}
 void main() {
   ivec2 at = ivec2(gl_FragCoord.xy);
-  vec2 here = texelFetch(u_shade, at, 0).rg;
+  vec3 here = texelFetch(u_shade, at, 0).rgb;
   vec4 was = texelFetch(u_was, at, 0);
   float peak = max(was.r, max(was.g, was.b));
   // Black is no ground: it is kept clear round someone.
@@ -114,6 +114,7 @@ void main() {
   float lit = floor(4.0 * here.r + dice) / 4.0;
   if (lit <= 0.0 || someone || texelFetch(u_beams, at, 0).r > 0.0) discard;
   if (glyph == ' ' || glyph == '.' || glyph == ''' || inked(was.rgb)) glyph = lit > 0.45 ? ':' : '.';
-  put(glyph, max(was.rgb, mix(was.rgb / peak, ${asVec3(LIGHT)}, 0.7) * (0.34 + 0.5 * lit)), vec4(1.0));
+  vec3 tint = headTint(here.b / here.r);
+  put(glyph, max(was.rgb, mix(was.rgb / peak, mix(tint * tint, tint, 0.4), 0.7) * (0.34 + 0.5 * lit)), vec4(1.0));
 }
 `);
