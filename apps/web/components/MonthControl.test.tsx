@@ -4,7 +4,6 @@ import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { useLifeStore } from '@/state/life';
-import { useMenuStore } from '@/state/menu';
 import { useAtlasStore } from '@/state/store';
 import { useTimelineStore } from '@/state/timeline';
 import { useUiStore } from '@/state/ui';
@@ -42,7 +41,6 @@ beforeEach(() => {
   // December 1 in Manila, still November 30 in Greenwich.
   vi.setSystemTime('2026-11-30T17:00:00Z');
   useLifeStore.setState({ month: undefined, time: 'night', wind: 'calm', season: 'winter' });
-  useMenuStore.setState({ row: 'Month' });
   container = document.createElement('div');
   document.body.append(container);
   root = createRoot(container);

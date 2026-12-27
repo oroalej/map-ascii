@@ -1,16 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
 import type { AtlasProfile } from '@atlas/renderer';
-import {
-  cities,
-  drawnShare,
-  mapShot,
-  mapReady,
-  menuRow,
-  MIN_DRAWN,
-  openMenu,
-  openRow,
-} from './helpers';
+import { cities, drawnShare, mapShot, mapReady, MIN_DRAWN, openMenu } from './helpers';
 
 test.beforeEach(async ({ page }) => {
   await page.addInitScript(() => localStorage.setItem('atlas.quality', JSON.stringify('high')));
@@ -155,7 +146,6 @@ for (const city of cities) {
         await page.goto(`/${city.slug}?z=17.5${near}`);
         await mapReady(page);
         await openMenu(page);
-        await openRow(page, 'Season');
         const seasonChoice = (name: string) =>
           page
             .getByRole('radiogroup', { name: 'Season', exact: true })
@@ -209,8 +199,9 @@ for (const city of cities) {
         // That of the season, or as saved for every test (playwright.config.ts).
         const at = eventsSeason.moment?.at ?? 12 * 60,
           hour = [Math.floor(at / 60), at % 60].map((n) => String(n).padStart(2, '0')).join(':'),
-          time = menuRow(page, 'Time');
-        await expect(time).toHaveText(`Time ${hour}▾`);
+          times = page.getByRole('radiogroup', { name: 'Time', exact: true }),
+          chosen = times.getByRole('radio', { name: hour, exact: true });
+        await expect(chosen).toBeChecked();
         for (const event of [street, mass]) {
           const button = page.getByRole('button', { name: `▶ ${event.label!.en}`, exact: true });
           await expect(button).toBeEnabled();
@@ -226,7 +217,7 @@ for (const city of cities) {
             .toBeLessThan(0.0001);
           const clock = page.getByText(/^\d\d:\d\d · event$/);
           await expect(clock).toBeVisible();
-          await expect(time).not.toHaveText(`Time ${hour}▾`);
+          await expect(times.getByRole('radio', { disabled: false })).toHaveCount(0);
           const initial = await clock.textContent();
           await expect(
             page.getByRole('status').filter({ hasText: `${event.title.en} (simulated)` }),
@@ -234,7 +225,8 @@ for (const city of cities) {
           await expect.poll(() => clock.textContent()).not.toBe(initial);
           await page.getByRole('button', { name: 'Stop', exact: true }).press('Enter');
           await expect(clock).toHaveCount(0);
-          await expect(time).toHaveText(`Time ${hour}▾`);
+          await expect(chosen).toBeEnabled();
+          await expect(chosen).toBeChecked();
         }
         await seasonChoice('Today').check();
         const withoutCamera = (value: Record<string, string>) =>
@@ -312,9 +304,11 @@ for (const city of cities) {
             "the space beside the corner's buttons lets pointer events reach the map",
           ).toBe(true);
           // The menu's controls take a real click.
-          // The menu standard (SPEC.md §5): with its rows closed, no part of it scrolls. On a phone
-          // it covers the landmark, but no more than half the screen.
-          const tallest = hasTouch ? page.viewportSize()!.height / 2 : 240;
+          // The menu standard (SPEC.md §5): its parts stay low, and on a phone only the first one
+          // scrolls. There it covers the landmark, but no more than half the screen.
+          // 350 px at rest, and 100 for what these tests add: "Back to live", as they have an hour of
+          // their own, and why reduced motion stops the wind and the rain.
+          const tallest = hasTouch ? page.viewportSize()!.height / 2 + 1 : 350 + 100;
           for (const tab of ['Time & sky', 'Life & sound', 'Explore', 'Map'] as const) {
             await openMenu(page, tab);
             const { height, over } = await page
@@ -324,7 +318,7 @@ for (const city of cities) {
                 over: menu!.scrollHeight - menu!.clientHeight,
               }));
             expect(height, tab).toBeLessThanOrEqual(tallest);
-            expect(over, tab).toBe(0);
+            if (!hasTouch || tab !== 'Time & sky') expect(over, tab).toBe(0);
           }
           await coordinatesToggle(page).click();
           await expect(coordinatesReadout(page)).toBeVisible();

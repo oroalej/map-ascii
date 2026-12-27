@@ -127,24 +127,23 @@ const nameOf = (button: Element) =>
     .trim();
 const buttons = () => [...container.querySelectorAll('button')];
 const names = () => buttons().map(nameOf);
-/** What is in each part of the menu, and in which of its rows ('' for none). */
-const PLACES: [tab: MenuTab, row: string, names: string[]][] = [
-  ...['Time', 'Wind', 'Rain', 'Month', 'Season'].map((row): [MenuTab, string, string[]] => [
-    'time',
-    row,
-    row === 'Season' ? [row, '▶'] : [row],
-  ]),
-  ['life', '', ['Life', 'Sound', 'Speech', 'Emoji', 'Speech translation']],
-  ['explore', 'Mount Sample', ['Go there', 'Let it rain', 'See the river', 'See the rivers mix']],
-  ['explore', 'Mount Sample', ['See the falls', 'See Upper Falls', 'See Lower Falls']],
-  ['explore', 'Sample River', ['See the boats', 'Turn the tide']],
-  ['explore', '', ['Brownout', 'House fire']],
-  ['map', '', ['Quality', 'Tilt', 'Coordinates', 'Flashlight', 'Copy link to this view']],
-];
-/** Bring it on show, as a visitor does with a click on its tab and one on its row. */
+/** What is in each part of the menu. */
+const PARTS: Record<MenuTab, string[]> = {
+  time: ['Time', 'Wind', 'Rain', 'Month', 'Season', '▶'],
+  life: ['Life', 'Sound', 'Speech', 'Emoji', 'Speech translation'],
+  explore: [
+    ...['Go there', 'Let it rain', 'See the river', 'See the rivers mix', 'See the falls'],
+    ...['See Upper Falls', 'See Lower Falls', 'See the boats', 'Turn the tide'],
+    ...['Brownout', 'House fire'],
+  ],
+  map: ['Quality', 'Tilt', 'Coordinates', 'Flashlight', 'Copy link to this view'],
+};
+/** Bring it on show, as a visitor does with a click on its tab. */
 const lookFor = (name: string) => {
-  const place = PLACES.find(([, , names]) => names.includes(name.startsWith('▶') ? '▶' : name));
-  if (place) act(() => useMenuStore.setState({ tab: place[0], row: place[1] || null }));
+  const part = Object.entries(PARTS).find(([, names]) =>
+    names.includes(name.startsWith('▶') ? '▶' : name),
+  );
+  if (part) act(() => useMenuStore.setState({ tab: part[0] as MenuTab }));
 };
 const has = (name: string) => {
   lookFor(name);
@@ -269,7 +268,7 @@ beforeEach(() => {
       stopProcession,
     } as unknown as Atlas,
   });
-  useMenuStore.setState({ open: null, tab: 'time', row: null, coordinates: false });
+  useMenuStore.setState({ open: null, tab: 'time', coordinates: false });
   useLifeStore.setState({
     enabled: true,
     time: 'live',
@@ -769,11 +768,6 @@ describe('the mountain', () => {
     lookFor('Go there');
     return container.querySelector('[role=group][aria-label="Mount Sample"]');
   };
-  /** What its row says while it is closed. */
-  const closed = () => {
-    act(() => useMenuStore.setState({ tab: 'explore', row: null }));
-    return buttons().find((b) => b.textContent.startsWith('Mount Sample'))!.textContent;
-  };
   const FEW = 'Only a few clouds around the top. Most come at about 12:00.';
   /** The time in the city, eight hours ahead of Greenwich. */
   const cityTime = (hour: number, month = 6) =>
@@ -784,7 +778,7 @@ describe('the mountain', () => {
   it('says what its clouds do at the hour shown, and follows the clock while that is live', async () => {
     cityTime(7);
     await mount(DESKTOP, { mountain });
-    expect(closed()).toContain('A few clouds');
+    expect(row()!.textContent).toContain('Mount Sample');
     expect(described(row())).toBe(FEW);
     cityTime(10);
     act(() => void vi.advanceTimersByTime(60_000));
@@ -1178,30 +1172,20 @@ it('opens the timeline, and leaves modern things out of the years before the map
   present();
 });
 
-it('shows one part at a time and one open row in it, by mouse or by keyboard', async () => {
+it('shows one part at a time, by mouse or by keyboard', async () => {
   await mount(DESKTOP);
   const tabs = () => [...container.querySelectorAll<HTMLElement>('[role=tab]')];
   const chosen = () => tabs().find((tab) => tab.ariaSelected === 'true')!.textContent;
-  const rows = () => buttons().filter((b) => b.hasAttribute('aria-expanded') && b.closest('[role=tabpanel]')); // prettier-ignore
-  const opened = () => rows().filter((b) => b.ariaExpanded === 'true');
-  expect([chosen(), opened()]).toEqual(['Time & sky', []]);
-  act(() => rows()[0]!.click());
-  expect(opened()).toEqual([rows()[0]]);
-  act(() => rows()[2]!.click());
-  expect(opened()).toEqual([rows()[2]]);
+  expect(chosen()).toBe('Time & sky');
+  act(() => tabs()[3]!.click());
+  expect(chosen()).toBe('Map');
   // The menu comes back as it was left.
   click('Menu');
   click('Menu');
-  expect(opened()).toEqual([rows()[2]]);
-  act(() => rows()[2]!.click());
-  expect(opened()).toEqual([]);
-
-  act(() => rows()[0]!.click());
-  act(() => tabs()[3]!.click());
   expect(chosen()).toBe('Map');
   focus(tabs()[3]!);
   press('ArrowRight');
-  expect([chosen(), document.activeElement, opened()]).toEqual(['Time & sky', tabs()[0], []]);
+  expect([chosen(), document.activeElement]).toEqual(['Time & sky', tabs()[0]]);
   press('End');
   expect(document.activeElement).toBe(tabs()[3]);
   press('ArrowLeft');
