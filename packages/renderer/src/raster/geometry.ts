@@ -922,7 +922,7 @@ function oldTreesIn(
 export type Planting = {
   creeks?: number;
   places?: TreePlaces;
-  /** What neither its trees nor those that a satellite saw may hide. */
+  /** What neither its trees and bamboo nor the trees that a satellite saw may hide. */
   hoardings?: readonly Hoarding[];
 };
 /** How the ids begin of the trees that a satellite saw (packages/data), and nobody mapped. */
@@ -942,6 +942,7 @@ function bamboosIn(
   share: number,
   tile: TileAddress,
   unitMeters: number,
+  hoardings: readonly Hoarding[] = [],
 ): TileFeature[] {
   const city = features.filter(({ feature }) => feature.properties.region !== true);
   const of = (is: (className: string, type: number) => boolean) =>
@@ -973,7 +974,9 @@ function bamboosIn(
     tile,
     unitMeters,
   );
-  return clumps.map(({ x, y, radius, high }) => {
+  const hides = hidesOf(hoardings, tile);
+  const seen = clumps.filter((clump) => !hides(clump, clump.radius));
+  return seen.map(({ x, y, radius, high }) => {
     const properties = {
       id: `bamboo:${tile.x * EXTENT + Math.round(x)}/${tile.y * EXTENT + Math.round(y)}`,
       class: 'tree',
@@ -1422,7 +1425,7 @@ export function buildTileGeometry(
     finest && unitMeters && planting.places && quarters
       ? placesIn(features, planting.places, (p) => quarterOn(p).quarter, unitMeters)
       : undefined;
-  const culms = bamboos ? bamboosIn(features, bamboo, tile, unitMeters) : [];
+  const culms = bamboos ? bamboosIn(features, bamboo, tile, unitMeters, planting.hoardings) : [];
   const street = placeAt ? streetTreesIn(features, culms, giants, planting, placeAt, buildings!, tile!, unitMeters!) : []; // prettier-ignore
   read.set(PLANTED, [...culms, ...street]);
 
