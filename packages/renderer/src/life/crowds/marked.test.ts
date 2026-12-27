@@ -4,6 +4,7 @@ import { dist, type Point } from '../../math';
 import { lngLatToTile } from '../../raster/tile-space';
 import { crowdTown, type CrowdTown } from '../testing/crowd-town';
 import { at, home } from '../testing/service';
+import { VEHICLES } from '../vehicles';
 import { onFoot } from './afoot';
 import { alone } from './company';
 import type { Line } from './lines';
@@ -106,6 +107,24 @@ describe('where the pack has public transport wait', () => {
     t.until(() => !cabs.leaving.includes(first!), 20);
     expect(t.lives().some((life) => life.movers.includes(first!.mover))).toBe(true);
   });
+});
+
+it('with a wall behind the first jeepney people wait beside it and walk along it to its back door', () => {
+  const t = townAt(NOON),
+    own = line(t, 1),
+    { fares, stand, cabs } = own;
+  Object.assign(stand, { ahead: true });
+  fares.length = 0;
+  t.parts().lines.joins(own, onFoot(waitsAt(stand, 0), SOMEBODY));
+  const [who] = fares,
+    { x, y, hx, hy } = cabs.line[0]!;
+  const back = () => (x - who!.x) * hx + (y - who!.y) * hy,
+    aside = () => Math.abs((who!.x - x) * hy - (who!.y - y) * hx);
+  expect(back()).toBeLessThan(1);
+  t.until(() => back() > 2, 20);
+  expect(aside()).toBeGreaterThan(VEHICLES.jeepney.width / 2);
+  t.until(() => back() > VEHICLES.jeepney.length / 2 && aside() < 0.5, 20);
+  expect(aside()).toBeLessThan(0.5);
 });
 
 it('late at night one or two tricycles are left, and hardly anybody waits', () => {
