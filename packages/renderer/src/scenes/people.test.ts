@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { FACINGS } from '../drawings/stamps';
 import { LETTERS } from '../shaders/ascii';
 import { DRESS } from './dress';
+import { bust, type Shoulders } from './people';
 import { play } from './play';
 import { On, Stage } from './stage';
 
@@ -67,6 +68,24 @@ describe('dress', () => {
             expect(roles.length, name).toBe(glyphs.length);
           }
       }
+  });
+});
+
+describe('bust', () => {
+  it('has both shoulders whatever the arms do, and those only where they hide nobody', () => {
+    const rowsOf = (shoulders: Shoulders, taken = false) => {
+      const stage = new Stage();
+      stage.open(viewOf(0.3), 0);
+      if (taken) stage.set(9, 9, '@', 0xffffff);
+      bust(stage, 'townsfolk', 1, 10, 10, shoulders);
+      return [9, 10].map((row) => [9, 10, 11].map((col) => LETTERS[stage.marks[(row * COLS + col) * 4 + 3]! - 1] ?? ' ').join('')); // prettier-ignore
+    };
+    const [none, still] = rowsOf('##');
+    expect(none).toBe('   ');
+    expect(still).toMatch(/^8.8$/);
+    expect(rowsOf('\\/')).toEqual(['\\ /', still]);
+    expect(rowsOf('#/')).toEqual(['  /', still]);
+    expect(rowsOf('\\/', true)).toEqual(['@ /', still]);
   });
 });
 

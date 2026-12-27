@@ -5,7 +5,8 @@
  */
 import type { Art } from '../../drawings/stamps';
 import { glides } from '../../scenes/people';
-import { mix, On, scaleOf, type Ink } from '../../scenes/stage';
+import { mix, On, scaleOf, type Ink, type Stage } from '../../scenes/stage';
+import { ROOMY } from '../parade/ranks';
 import type { Relief } from './relief';
 
 export type Arms = 'down' | 'left' | 'right' | 'up' | 'out';
@@ -29,6 +30,10 @@ export type Figure = {
    * with all that is held over them, as it does everybody else who walks (scenes/walkers.ts).
    */
   goes?: readonly [who: string, x: number, y: number] | undefined;
+  /** Which way they head, radians clockwise from facing right, for whoever has room for their shoulders that way. */
+  heads?: number;
+  /** Their hands and feet swing as they go there. */
+  strides?: boolean;
 };
 export const SKIN: Ink = 0xe69e70;
 /** How tall people are, m. */
@@ -46,6 +51,14 @@ export type Head = {
 const head: Head = { across: 0, down: 0, x: 0, y: -1, high: 0, goes: undefined };
 /** Where each of the characters is that the map draws of somebody, and which of their colors it has. */
 const parts: [across: number, down: number, glyph: string, role: string][] = [];
+
+const BESIDE = [1, 0] as const;
+/** Where from their head their shoulder is that is farther down the screen or to the right; the other is across from it. */
+function shouldersOf({ wide }: Stage, heads?: number): readonly [across: number, down: number] {
+  if (heads === undefined || wide > ROOMY) return BESIDE;
+  const [across, down] = [Math.round(-Math.sin(heads)), Math.round(Math.cos(heads))];
+  return down < 0 || (!down && across < 0) ? [-across, -down] : [across, down];
+}
 
 /** Draws somebody over the foot (`Relief.stand`), from `base` m up. The answer is the same object each time. */
 export function figure(relief: Relief, who: Figure, base = 0, tall = TALL): Head {
@@ -92,10 +105,16 @@ export function figure(relief: Relief, who: Figure, base = 0, tall = TALL): Head
     put(across + side, down + row, high, glyph, sleeves, bare || (side < 0 ? 'l' : 'd'));
   const [left, right] = [arms === 'left' || arms === 'up', arms === 'right' || arms === 'up'];
   // In a crowd nobody has room for their arms beside their shoulders.
+  const [beside, above] = shouldersOf(relief.stage, who.heads);
+  if (beside && above) {
+    // On a slant their back is as broad as from any other side.
+    put(across - 1, down, top - 0.3, '8', lit, 'l');
+    put(across + 1, down, top - 0.3, '8', shade, 'd');
+  }
   if (left && who.pressed) hand(-1, 0, top - 0.3, '\\');
-  else put(across - 1, down, top - 0.3, '8', lit, 'l');
+  else put(across - beside, down - above, top - 0.3, '8', lit, 'l');
   if (right && who.pressed) hand(1, 0, top - 0.3, '/');
-  else put(across + 1, down, top - 0.3, '8', shade, 'd');
+  else put(across + beside, down + above, top - 0.3, '8', shade, 'd');
   if (who.pressed) return went(relief, who);
   // A raised arm goes on from the shoulder, ahead of them.
   const ahead = head.y || -1;
@@ -106,7 +125,10 @@ export function figure(relief: Relief, who: Figure, base = 0, tall = TALL): Head
 }
 
 /** The one drawn last, once the map has got them if they are on their way. */
-function went(relief: Relief, { coat, legs = coat, hair, on = 0 }: Figure): Head {
+function went(
+  relief: Relief,
+  { coat, legs = coat, hair, arms, heads = 0, strides, on = 0 }: Figure,
+): Head {
   const { goes } = head;
   if (!goes || !parts.length) return head;
   // Their feet are in the middle of the drawing.
@@ -118,8 +140,12 @@ function went(relief: Relief, { coat, legs = coat, hair, on = 0 }: Figure): Head
   }
   const drawing: Art = rows.map(([glyphs, roles]) => [glyphs!.join(''), roles!.join('')]);
   const [who, x, y] = goes;
-  const { down } = head;
-  glides(relief.stage, who, x, y, drawing, { paint: coat, accent: mix(legs, 0, 0.12), crown: hair }, on, down); // prettier-ignore
+  const { across, down } = head;
+  const walks = strides && {
+    busy: !!arms && arms !== 'down',
+    leans: { way: Math.round((heads * 4) / Math.PI), head: [across, down] as const },
+  };
+  glides(relief.stage, who, x, y, drawing, { paint: coat, accent: mix(legs, 0, 0.12), crown: hair }, on, down, walks || undefined); // prettier-ignore
   return head;
 }
 

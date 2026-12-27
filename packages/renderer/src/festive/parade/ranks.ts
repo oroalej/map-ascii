@@ -4,7 +4,7 @@ import type { ReviewingStand } from '../../life/reviewing-stand';
 import type { Art } from '../../drawings/stamps';
 import { alongside, glides, isMark } from '../../scenes/people';
 import { shouldered } from '../../scenes/ranks';
-import { clamp, dimmed, ease, mix, On, type Ink } from '../../scenes/stage';
+import { clamp, dimmed, ease, mix, On, type Ink, type Stage } from '../../scenes/stage';
 import type { WindNow } from '../../life/wind';
 import { DRY, type FestiveWeather } from '../weather';
 import { cadetsOf, caped, colorsOf, isYoung, womenOf, type Uniform } from './schools';
@@ -121,22 +121,35 @@ function officer(
   const { x, y, angle } = at;
   const ahead = Math.sign(Math.round(Math.cos(angle))) * stage.wide;
   const down = Math.sign(Math.round(Math.sin(angle))) * stage.tall;
-  soldier(track, x, y, wears, who);
+  soldier(track, at, wears, who);
   // Past their shoulder, where there is one.
-  const out = down || isMark(stage) ? 1 : 2;
+  const out = down || isMark(stage) || isSideways(stage, angle) ? 1 : 2;
   alongside(stage, `sword${who}`, x + ahead * out, y + down, raised ? '|' : '/', raised ? WHITE : STEEL, On.land); // prettier-ignore
   return true;
 }
+/** Up to so many m a character those who march abreast have room for three rows each. */
+export const ROOMY = 0.6;
+/** Whether one who heads to a side of the screen has their shoulders above and below their cap. */
+export const isSideways = ({ wide }: Pick<Stage, 'wide'>, angle: number) =>
+  wide <= ROOMY && Math.abs(Math.cos(angle)) > 0.7;
+const SIDEWAYS: Art = [
+  ['8', 'l'],
+  ['@', 'c'],
+  ['8', 'd'],
+];
 /** Somebody by themselves in it, on their way: a cap between two shoulders, and from afar the cap. */
 export function soldier(
   { stage }: Track,
-  x: number,
-  y: number,
+  { x, y, angle }: { x: number; y: number; angle: number },
   [cap, coat, swing]: Uniform,
   who: string,
 ) {
   if (stage.wide > 1.5) alongside(stage, who, x, y, '@', cap, On.land);
-  else shouldered(stage, [coat, swing, cap], x, y, stage.beat(TEMPO) & 1, On.land, who);
+  else if (isSideways(stage, angle)) {
+    const paints = { paint: coat, crown: cap };
+    if (!glides(stage, who, x, y, SIDEWAYS, paints, On.land))
+      stage.art('soldier-sideways', SIDEWAYS, x, y, paints, { on: On.land, bare: true });
+  } else shouldered(stage, [coat, swing, cap], x, y, stage.beat(TEMPO) & 1, On.land, who);
 }
 
 /** Who leads a contingent, its front `front` m along: its flag, and three cadet officers behind it. */
@@ -164,7 +177,7 @@ export function officers(
   const { x, y } = bearer;
   const bears = `bears${contingent}`;
   const [, coat, swing] = cadetsOf(contingent);
-  if (stage.wide < 2.6) soldier(track, x, y, [WHITE, coat, swing], bears);
+  if (stage.wide < 2.6) soldier(track, bearer, [WHITE, coat, swing], bears);
   // The school's colors fly back over whoever carries them, one above the other.
   // Wet through they hang from their pole, until a storm tears at them.
   const hangs = cover * (1 - gale);

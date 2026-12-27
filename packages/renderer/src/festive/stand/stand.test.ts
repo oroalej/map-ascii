@@ -137,6 +137,34 @@ describe('whoever stands in a crowd or marches', () => {
     expect(held!.lat).toBeGreaterThan(body!.lat);
   });
 
+  it('has shoulders to both sides of the way they head, and hands beside those as they stride', () => {
+    const walkers = new Walkers();
+    const heads = (angle: number) => {
+      const { rows, find } = shown(({ stand }) => {
+        stand!.figure(stand!.relief.stand(60, 6), { coat: 0xff0000, legs: 0x00ff00, hair: HAIR, heads: angle }); // prettier-ignore
+      });
+      const [[c, r]] = find('@') as [readonly [number, number]];
+      return [-1, 0].map((row) => rows[r + row]!.slice(c - 1, c + 2));
+    };
+    expect(heads(Math.PI)).toEqual([' 8 ', ' @ ']);
+    expect(heads(Math.PI / 2)).toEqual(['   ', '8@8']);
+    expect(heads(Math.PI / 4)).toEqual(['  8', '8@8']);
+    let head = { across: 0, down: 0 };
+    shown((stage) => {
+      const view = viewOf(COLS, ROWS, WIDE, TALL);
+      walkers.open({ ...view, lngLat: (col, row) => [col * WIDE, -row * TALL] }, 10);
+      stage.walkers = walkers;
+      const { relief, figure } = stage.stand!;
+      head = { ...figure(relief.at(30.2, 6.1), { coat: 0xff0000, hair: HAIR, goes: ['one', 30.2, 6.1], heads: Math.PI, strides: true }) }; // prettier-ignore
+    });
+    const [body] = walkers.agents(10);
+    expect(head.down).toBeLessThan(0);
+    expect(body!.drawn![0]!.figure.walks).toEqual({
+      busy: false,
+      leans: { way: 4, head: [head.across, head.down] },
+    });
+  });
+
   it('is never head down, nor lies there: from above they are a head between their shoulders', () => {
     for (const [col, row] of [
       [60, 6],

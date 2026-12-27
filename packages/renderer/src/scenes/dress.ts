@@ -41,29 +41,29 @@ $ robe
 =
 (@) : pcd
 $ kneels
-  8   :   p  
+  8   :   l  
 ==@-  : uucs 
-  8   :   p  
+  8   :   d  
 -
       :      
  8@8  :  pcp 
  "="  :  uuu 
 -
-  8   :   p  
- 8@/  :  pcs 
-"=    : uu   
+ 88.  :  lls 
+ 8@8  :  pcp 
+"=88  : uudd 
 =
-  8   :   p  
+  8   :   l  
  =@   :  uc  
-  8   :   p  
+  8   :   d  
 -
     :    
 8@8 : pcp
  "  :  u 
 -
- 8  :  p 
-8@  : pc 
-"   : u  
+88  : ll 
+8@8 : pcp
+"8  : ud 
 =
     :    
 =@  : uc 

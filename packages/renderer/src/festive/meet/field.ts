@@ -174,7 +174,7 @@ export function drawOne(
   const { relief, figure } = stage.stand;
   relief.at(x, y);
   if (grass) relief.trace();
-  figure(relief, { coat, legs, hair, arms: up ? 'right' : step === undefined ? 'down' : step & 1 ? 'left' : 'right', on: On.land, goes: step === undefined ? undefined : [`goes${coat}`, x, y] }, 0, 1.65); // prettier-ignore
+  figure(relief, { coat, legs, hair, arms: up ? 'right' : 'down', on: On.land, ...(step !== undefined && { goes: [`goes${coat}`, x, y], heads: angle, strides: true }) }, 0, 1.65); // prettier-ignore
   if (grass) relief.rim(On.land);
 }
 

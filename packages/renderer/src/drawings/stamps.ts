@@ -684,11 +684,18 @@ for (const [name, [glyphs]] of Object.entries(SERVED))
 export type Figure = {
   key: string;
   sizes: Sizes;
+  /** Somebody on their way, whose hands and feet can go by themselves (movers/gait.ts). */
+  walks?: boolean | Walks;
+};
+export type Walks = {
+  child?: boolean;
+  /** Whether their hands are. */
+  busy?: boolean;
   /**
-   * Somebody on their way, whose hands and feet can go by themselves (movers/gait.ts): a child or not,
-   * and whether their hands are busy.
+   * For whoever is drawn as they stand on a stage that leans, the same whichever way they head: which
+   * eighth of a turn that is, and how many characters their head is from their feet.
    */
-  walks?: boolean | { child?: boolean; busy?: boolean };
+  leans?: { way: number; head: readonly [across: number, down: number] };
 };
 /** The figures of a text, each known by `of` and its name. */
 export const figuresOf = <Name extends string>(of: string, text: string) =>

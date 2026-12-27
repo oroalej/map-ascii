@@ -107,7 +107,7 @@ function officer(relief: Relief, track: Track, s: number, off: number, cap: Ink,
   const at = track.place(s, track.layout.across(s, off));
   if (!at || !stage.sees(at.x, at.y, 12)) return false;
   relief.at(at.x, at.y);
-  const head = figure(relief, { coat: 0xe8ecf4, legs: 0x4a5a86, hair: cap, hat: cap, arms: raised ? 'right' : 'down', sleeves: WHITE, on: LAND, goes: [`leads${off}`, at.x, at.y] }); // prettier-ignore
+  const head = figure(relief, { coat: 0xe8ecf4, legs: 0x4a5a86, hair: cap, hat: cap, arms: raised ? 'right' : 'down', sleeves: WHITE, on: LAND, goes: [`leads${off}`, at.x, at.y], heads: at.angle }); // prettier-ignore
   if (raised)
     for (const more of [0.4, 1]) overhead(relief, head, more, 1, '|', WHITE, SHINES); // prettier-ignore
   else overhead(relief, head, 0.1, 1, '/', STEEL, LAND);
@@ -148,7 +148,7 @@ export function colors(
 ) {
   const [cos, sin] = [Math.cos(angle), Math.sin(angle)];
   relief.at(x, y);
-  figure(relief, { coat: 0xf0f2f8, legs: 0x4a5a86, hair: HAIR, hat: WHITE, arms: 'right', sleeves: WHITE, on: LAND, goes: [`colors${own}`, x, y] }); // prettier-ignore
+  figure(relief, { coat: 0xf0f2f8, legs: 0x4a5a86, hair: HAIR, hat: WHITE, arms: 'right', sleeves: WHITE, on: LAND, goes: [`colors${own}`, x, y], heads: angle }); // prettier-ignore
   const top = POLE.to - (POLE.to - 2) * down;
   const tip = [x + cos * POLE.out * down, y + sin * POLE.out * down] as const;
   stick(relief, [x, y, POLE.from], [...tip, top + 0.25], 0xd8b060, SHINES);
@@ -246,7 +246,7 @@ function ahead(
     relief.at(major.x, major.y);
     const beat = stage.beat(TEMPO);
     const up = whistled < MAJOR.holds || (age !== undefined && age < MAJOR.holds);
-    const head = figure(relief, { coat, legs: WHITE, hair: HAIR, arms: 'right', sleeves: WHITE, on: SHINES, goes: [`major${index}`, major.x, major.y] }, 0, MAJOR.tall); // prettier-ignore
+    const head = figure(relief, { coat, legs: WHITE, hair: HAIR, arms: 'right', sleeves: WHITE, on: SHINES, goes: [`major${index}`, major.x, major.y], heads: major.angle }, 0, MAJOR.tall); // prettier-ignore
     // From above it covers their head.
     overhead(relief, head, MAJOR.shako, 0, 'H', cap, SHINES, 0);
     overhead(relief, head, MAJOR.plume, 0, head.x ? '-' : '|', WHITE, SHINES, 1);
@@ -284,7 +284,7 @@ function ahead(
 /** One of them, in a short skirt; `since` they threw their baton, s, while it is in the air. */
 function majorette(
   relief: Relief,
-  { x, y }: { x: number; y: number },
+  { x, y, angle }: { x: number; y: number; angle: number },
   skirt: Ink,
   own: number,
   since: number | undefined,
@@ -293,7 +293,7 @@ function majorette(
   const flies = since !== undefined && since > 0 && since < FLIGHT;
   relief.at(x, y);
   // They look up and reach for it.
-  const head = figure(relief, { coat: skirt, legs: 0xf4e0cc, hair: HAIR, hat: WHITE, arms: flies ? 'up' : 'right', sleeves: SKIN, on: LAND, goes: [`baton${own}`, x, y] }); // prettier-ignore
+  const head = figure(relief, { coat: skirt, legs: 0xf4e0cc, hair: HAIR, hat: WHITE, arms: flies ? 'up' : 'right', sleeves: SKIN, on: LAND, goes: [`baton${own}`, x, y], heads: angle }); // prettier-ignore
   const turn = (stage.beat(flies ? 11 : 8) + Math.round(own * 2)) & 3;
   const share = flies ? since / FLIGHT : 0;
   const high = 4 * share * (1 - share);

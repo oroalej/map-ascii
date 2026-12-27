@@ -1427,11 +1427,10 @@ it('has whoever waves swing their arms, up and out by turns, each in their own t
     waves(id, [1, 0], 21).map((look) => look.includes('[')),
   );
   expect(packs.some((carried) => carried.every(Boolean))).toBe(true);
-  // From further away they are seen from the front, whichever way that is, and lift one arm or both.
+  // From further away their arms go up the map, whichever way that is, one or both.
   const [one, other] = [waves(1, [0, -1]), waves(5, [0, -1])];
   expect(waves(1, [0, 1])).toEqual(one);
-  for (const seen of [one, other])
-    expect(new Set(seen)).toEqual(new Set(['\\o/', '-o-', 'o/', 'o-']));
+  for (const seen of [one, other]) expect(new Set(seen)).toEqual(new Set(['\\/o', '/o', 'o']));
   expect(one).not.toEqual(other);
   expect(new Set(waves(1, [0, 1], 18))).toEqual(new Set(['Y', 'o']));
 });

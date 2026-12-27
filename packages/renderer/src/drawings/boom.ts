@@ -29,7 +29,7 @@ export const BASKETS: readonly Art[] = [
     ['|8@8|', 'pcacp'],
     ["'---'", 'ppppp'],
   ],
-  [['[@]', 'pap']],
+  [['[8@8]', 'pcacp']],
   [['[@]', 'pap']],
   [['[o]', 'pap']],
   [['o', 'a']],

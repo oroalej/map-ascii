@@ -5,7 +5,15 @@
  */
 import type { ScenePerson } from '@atlas/shared';
 import { TINY } from '../characters';
-import { ARTS, artStamp, FACINGS, type Figure, layered, type Art } from '../drawings/stamps';
+import {
+  ARTS,
+  artStamp,
+  FACINGS,
+  type Figure,
+  layered,
+  type Art,
+  type Walks,
+} from '../drawings/stamps';
 import { FLAP_PASSING } from '../life/people';
 import { DRESS, type Dress } from './dress';
 import { leanOf, mix, On, scaleOf, type Ink, type Paints, type Stage } from './stage';
@@ -204,12 +212,15 @@ export function glides(
   on = 0,
   /** Which row of it is seen last of all, from its middle: what covers that has all of them under it. */
   rise = 0,
+  /** Somebody's body, whose hands and feet go by themselves. */
+  walks?: Walks,
 ): boolean {
   const { walkers } = stage;
   if (!walkers?.takes) return false;
   const key = drawing.map((row) => row.join()).join('|');
-  let figure = figures.get(key);
-  if (!figure) figures.set(key, (figure = { key: `stage:${key}`, sizes: [[drawing]] }));
+  const own = walks ? `${key}/${walks.leans?.way}/${walks.leans?.head.join()}` : key;
+  let figure = figures.get(own);
+  if (!figure) figures.set(own, (figure = { key: `stage:${key}`, sizes: [[drawing]], walks }));
   walkers.add(who, { x, y, angle: 0, figure, colors: [paint, accent, crown], high: isHigh(stage, on), lit: !!(on & On.lit), rise }); // prettier-ignore
   leaves(stage, `stage:${key}`, drawing, x, y, on);
   return true;
@@ -375,8 +386,8 @@ export function parasol(stage: Stage, n: number, x: number, y: number, on = 0, w
 /** How someone in the thick of a crowd holds their shoulders and arms, left and right. */
 export type Shoulders = '##' | '()' | '#)' | '/#' | '#\\' | '\\/' | '#/' | '\\#';
 /**
- * Someone in the thick of a crowd: a head between two shoulders, three characters in a row; and
- * from further off only a mark, which is brighter with their arms up.
+ * Someone in the thick of a crowd: a head between two shoulders, three characters in a row, and their
+ * arms in the row above once they are up; and from further off only a mark, which is brighter then.
  */
 export function bust(
   stage: Stage,
@@ -392,13 +403,11 @@ export function bust(
   if (isGone(stage) || row < 0 || row >= stage.rows || col < -1 || col > stage.cols) return;
   const [{ paint, crown = 0 }, head] = dressOf(stage, who, n);
   const up = shoulders === '\\/' || shoulders === '#/' || shoulders === '\\#';
-  const over = BUSTS[who];
-  // Even so their arms go up.
-  // Pressed against others they have no room for an arm beside their shoulders, but over their head.
-  const arms = up ? shoulders.replaceAll('#', '8') : '88';
-  const glyphs = over && !up ? over : arms[0]! + (over?.[1] ?? head) + arms[1]!;
+  const over = up ? undefined : BUSTS[who];
+  const glyphs = over ?? `8${BUSTS[who]?.[1] ?? head}8`;
+  const [x, y] = walks ?? [(col + 0.5) * stage.wide, (row + 0.5) * stage.tall];
   stage.whole((col + 0.5) * stage.wide, (row + 0.5) * stage.tall, () => {
-    const goes = walks && glides(stage, `${who}${n}`, ...walks, isMark(stage) ? SINGLE : [over ? [over, 'ccc'] : [up ? glyphs : `8${head}8`, 'lcd']], { paint, crown }, on); // prettier-ignore
+    const goes = walks && glides(stage, `${who}${n}`, x, y, isMark(stage) ? SINGLE : [[glyphs, over ? 'ccc' : 'lcd']], { paint, crown }, on); // prettier-ignore
     if (isMark(stage))
       return mark(stage, col, row, goes ? undefined : up ? mix(paint, 0xffffff, 0.6) : paint, on);
     if (goes) return;
@@ -406,6 +415,11 @@ export function bust(
     stage.set(col, row, glyphs[1]!, crown, on);
     stage.set(col + 1, row, glyphs[2]!, over ? crown : mix(paint, 0, 0.22), on);
   });
+  if (!up || isMark(stage)) return;
+  // An arm goes on from its shoulder, ahead of them, where it hides nobody.
+  for (const [side, arm] of [[-1, shoulders[0]], [1, shoulders[1]]] as const) // prettier-ignore
+    if (arm !== '#' && stage.isFree(col + side, row - 1))
+      alongside(stage, walks && `${who}${n}/${arm}`, x + side * stage.wide, y - stage.tall, arm!, mix(paint, side < 0 ? 0xffffff : 0, 0.15), on); // prettier-ignore
 }
 /** Whose headdress hides their shoulders. */
 const BUSTS: Partial<Record<ScenePerson, string>> = { nun: '<O>' };

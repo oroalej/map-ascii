@@ -4,7 +4,7 @@ import { PROCESSION } from '../../life/procession';
 import type { Art } from '../../drawings/stamps';
 import { alongside, glides } from '../../scenes/people';
 import { dimmed, ease, mix, On, type Ink } from '../../scenes/stage';
-import { BARE, soldier, TEMPO, TURNS } from './ranks';
+import { BARE, isSideways, ROOMY, soldier, TEMPO, TURNS } from './ranks';
 import { DRY, type FestiveWeather } from '../weather';
 import { CLEAR, colorsOf, isYoung } from './schools';
 import type { Track } from './track';
@@ -199,13 +199,13 @@ function ahead(
     const { x, y, angle } = major;
     if (stage.wide < 2.6) {
       const who = `major${index}`;
-      soldier(track, x, y, [cap, coat, coat], who);
+      soldier(track, major, [cap, coat, coat], who);
       const up = angle * 2;
       const aside = Math.abs(Math.cos(up)) >= 0 && Math.abs(Math.sin(angle)) < 0.7;
       const [bx, by] = aside ? [Math.sign(Math.cos(angle)) * stage.wide, 0] : [0, Math.sign(Math.sin(angle)) * stage.tall]; // prettier-ignore
       // The mace goes out and in with the step.
       const beat = stage.beat(TEMPO);
-      const out = aside && stage.wide <= 1.5 ? 2 : 1;
+      const out = aside && stage.wide <= 1.5 && !isSideways(stage, angle) ? 2 : 1;
       alongside(stage, `mace${who}`, x + bx * out, y + by, beat & 1 ? '/' : '\\', beat % 4 === 0 ? SHINE : GOLD, On.land | On.lit); // prettier-ignore
     } else stage.mark(x, y, '@', cap, On.land);
   }
@@ -249,14 +249,14 @@ function majorette(
         : [['8@8', 'lcd'], [` ${swings} `, ' p ']]; // prettier-ignore
     const paints = { paint: skirt, crown: HAIR };
     // From where a rank has no room for three characters each, they are a head and a skirt.
-    const drawing = wide > 0.6 ? body.filter((_, row) => !level || row === 1).map(([glyphs, roles]) => glyphs.includes('8') && !level ? ([` ${glyphs[1]} `, ` ${roles[1]} `] as const) : ([glyphs, roles] as const)) : body; // prettier-ignore
+    const drawing = wide > ROOMY ? body.filter((_, row) => !level || row === 1).map(([glyphs, roles]) => glyphs.includes('8') && !level ? ([` ${glyphs[1]} `, ` ${roles[1]} `] as const) : ([glyphs, roles] as const)) : body; // prettier-ignore
     if (!glides(stage, who, x, y, drawing, paints, On.land))
-      stage.art(`majorette${wide > 0.6}${level}${back}${Math.sin(angle) > 0}${swings}`, drawing, x, y, paints, { on: On.land, bare: true }); // prettier-ignore
+      stage.art(`majorette${wide > ROOMY}${level}${back}${Math.sin(angle) > 0}${swings}`, drawing, x, y, paints, { on: On.land, bare: true }); // prettier-ignore
   }
   const thrown = THROWS.find((from) => age !== undefined && age > from && age < from + FLIGHT);
   if (thrown === undefined) {
     const glyph = TURNS[(stage.beat(8) + Math.round(own)) & 3]!;
-    const [bx, by] = level ? [Math.sign(Math.cos(angle)) * wide, 0] : [wide > 0.6 ? -wide : -2 * wide, 0]; // prettier-ignore
+    const [bx, by] = level ? [Math.sign(Math.cos(angle)) * wide, 0] : [wide > ROOMY ? -wide : -2 * wide, 0]; // prettier-ignore
     alongside(stage, `baton${who}`, x + bx, y + by, glyph, mix(GOLD, SHINE, 0.5), On.land | On.lit);
     return;
   }

@@ -116,11 +116,11 @@ function parts(pen: Pen, agent: VisibleAgent, drawn: readonly Drawn[], x: number
     const [paint, accent = paint, crown = paint] = colors;
     pen.flags = terrain | (bare ? Flag.bare : 0);
     const [px, py] = [x + pen.fx * ahead + pen.rx * right, y + pen.fy * ahead + pen.ry * right];
-    const { child = false, busy = drawn.length > 1 } = typeof one.walks === 'object' ? one.walks : {}; // prettier-ignore
+    const { child = false, busy = drawn.length > 1, leans } = typeof one.walks === 'object' ? one.walks : {}; // prettier-ignore
     const gait = one.walks && pen.glides ? gaitOf(pen, agent, child) : undefined,
       first = count;
     figure(pen, one, gait ? FLAP_PASSING : step, px, py, paint, accent, 0, crown);
-    if (gait && count > first) limbs(pen, gait, pen.who!, paint, child, busy, !staged);
+    if (gait && count > first) limbs(pen, gait, pen.who!, paint, child, busy, !staged, leans);
     pen.base = before;
   }
   pen.tying = pen.yields = false;

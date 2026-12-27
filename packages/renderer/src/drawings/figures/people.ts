@@ -1372,9 +1372,13 @@ o _ o : s s s
  8@8  :  pcp 
     \ :     d
 =
-\@/ : pcp
+\ / : l d
+8@8 : pcp
+    :    
 -
--@- : pcp
+. . : l d
+8@8 : pcp
+    :    
 =
 \o/ : ppp
 -
@@ -1438,9 +1442,13 @@ $ wave-one
  8@8  :  pcp 
     \ :     d
 =
- @/ :  cp
+  / :   d
+8@8 : pcp
+    :    
 -
- @- :  cp
+  . :   d
+8@8 : pcp
+    :    
 =
  o/ :  pp
 -
@@ -1461,18 +1469,18 @@ $ hang
  | \  :  u u 
 =
 \@/ : scs
- 8  :  p 
+888 : lpd
 / | : u u
 -
 \@/ : scs
- 8  :  p 
+888 : lpd
 | \ : u u
 =
 \@/ : scs
- |  :  u 
+ 8  :  p 
 -
 \@/ : scs
- "  :  u 
+ H  :  p 
 =
 o : p
 $ hat
