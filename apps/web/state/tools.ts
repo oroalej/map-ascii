@@ -7,7 +7,7 @@ export const useToolStore = create<{
   on: Tool | null;
   said?: ToolChange['said'];
   place?: ToolChange['place'];
-  /** What was let out last. */
+  /** What was let out last, or the last work on a farm. */
   of?: ToolChange['of'];
   /** The visitor's little rain cloud is out, and the next click sends it off. */
   cloud: boolean;

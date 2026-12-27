@@ -160,7 +160,8 @@ export const setMoment = (
   moment: Partial<Moment>,
 ): Partial<LifePrefs> => ({
   ...(past && { ...unpicked(prefs), fromSeason: undefined }),
-  ...(prefs.jump && { jump: undefined }),
+  // In another month it is still the hour that something has set off.
+  ...(prefs.jump && { jump: moment.time ? undefined : { minutes: prefs.jump.minutes } }),
   ...('month' in moment && leaveSeason(prefs, moment.month)),
   ...(moment.time && { picked: (prefs.picked ?? 0) + 1 }),
   ...moment,

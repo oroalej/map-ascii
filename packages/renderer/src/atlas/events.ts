@@ -93,6 +93,13 @@ export const endOtherReplay = (atlas: AtlasState) => {
     (p) => p.id === (run && !run.live ? run.id : events.played),
   );
   if (!replayed?.season || replayed.season === resolveCurrentSeason(atlas)?.id) return;
+  endReplay(atlas);
+};
+/** Ends the replay of an event, if one is on. */
+export const endReplay = (atlas: AtlasState) => {
+  const { events } = atlas,
+    run = lifeView(atlas)?.procession;
+  if (!events.played && !(run && !run.live)) return;
   events.played = undefined;
   atlas.people.host.stop();
   reportProcession(atlas);

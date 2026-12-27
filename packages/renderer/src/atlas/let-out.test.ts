@@ -9,6 +9,7 @@ import { placeCode } from '../life/geometry';
 import { tileToLngLat } from '../raster/geometry';
 
 const tiles = vi.hoisted(() => ({ list: [] as unknown[] }));
+vi.mock('./events', () => ({ endReplay: vi.fn() }));
 vi.mock('./mains', () => ({ streetsAround: () => tiles.list }));
 vi.mock('./answers', () => ({ feelAt: vi.fn() }));
 

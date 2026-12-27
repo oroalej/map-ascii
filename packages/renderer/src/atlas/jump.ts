@@ -4,6 +4,7 @@
  * first. Which moment it shows is up to the app (`LifeSettings`), so that its menu shows it too; here it
  * is asked for, and what the click does waits until the map is there.
  */
+import { endReplay } from './events';
 import type { AtlasState } from './state';
 
 /** An hour, min past midnight, and the day (since 1970-01-01) and the month, where they aren't today's. */
@@ -31,6 +32,8 @@ const isThere = ({ day }: AtlasState, { minutes, day: date }: Moment) =>
 
 /** Has `does` follow once the map shows `to`. */
 export function jump(atlas: AtlasState, to: Moment, now: number, does: (now: number) => void) {
+  // The replay of an event has an hour of its own.
+  endReplay(atlas);
   atlas.jumps.waits = { to, since: now, does };
 }
 

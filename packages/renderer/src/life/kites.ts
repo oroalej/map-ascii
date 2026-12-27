@@ -334,7 +334,7 @@ function rainedOn([lng, lat]: LngLat, showers: readonly Cloudburst[]): boolean {
   );
 }
 
-type Ask = { at: LngLat; nth: number; answer?: AskedKites };
+type Ask = { at: LngLat; nth: number; since?: number | undefined; answer?: AskedKites };
 /** They come to `at`, are `here`, or have gone home before that (`lost`); or why nobody comes. */
 export type AskedKites = { at: LngLat; how: 'comes' | 'here' | 'lost' } | 'none' | 'full';
 
@@ -429,7 +429,10 @@ export class Kites {
       if (!input.fenced || !this.meetsFence(party, input.fenced)) inView.push(party);
     }
     this.parties = parties;
-    for (const ask of this.asked.splice(0)) this.come(ask, input, crops);
+    for (const ask of this.asked.splice(0))
+      // Nobody has looked for so long that the visitor doesn't expect them any more.
+      if (time - (ask.since ?? time) > KITES.forget) ask.answer = 'none';
+      else this.come(ask, input, crops);
     const guests = this.guests(input);
     // Whoever is there already stays, whoever else comes into view.
     inView.sort((a, b) => +!!b.shown - +!!a.shown || a.seed - b.seed);
@@ -451,11 +454,12 @@ export class Kites {
    * they have looked for one, and later that they are there.
    */
   call(at: LngLat, nth: number): () => Ask['answer'] {
-    const ask: Ask = { at, nth };
+    const ask: Ask = { at, nth, since: this.seen?.time };
     this.asked.push(ask);
     return () => ask.answer;
   }
   private forget() {
+    for (const party of this.called.values()) this.tell(party, 'lost');
     this.parties.clear();
     this.called.clear();
   }
@@ -487,6 +491,11 @@ export class Kites {
     ask.answer = { at: tileToLngLat(party.tile, party.spot), how: 'comes' };
     this.coming.set(party, ask);
   }
+  /** Tells whoever called them how that went, the first time. */
+  private tell(party: Party, how: 'here' | 'lost') {
+    const { answer } = this.coming.get(party) ?? {};
+    if (typeof answer === 'object' && answer.how === 'comes') answer.how = how;
+  }
   /** Those who were called, as long as they are there; any wind does for them, as long as it is dry. */
   private guests({ tiles, time }: KiteInput): Party[] {
     for (const [key, party] of this.called) {
@@ -495,9 +504,7 @@ export class Kites {
       const { there } = poseAt(party, time),
         home = !party.leg.go && !there,
         over = home || !tiles.some(({ geo }) => geo === party.geo);
-      const { answer } = this.coming.get(party) ?? {};
-      if (typeof answer === 'object' && answer.how === 'comes' && (over || there === 1))
-        answer.how = over ? 'lost' : 'here';
+      if (over || there === 1) this.tell(party, over ? 'lost' : 'here');
       if (over) this.called.delete(key);
     }
     return [...this.called.values()].filter((party) => poseAt(party, time).there);

@@ -13,8 +13,9 @@ import type { CrowdWalkers } from './walkers';
 
 export type LetOutKind = 'school' | 'church';
 export const LET_OUT = {
-  /** A place no farther than this from where it is said to be, and from its edge, m. */
+  /** A place no farther than this from where it is said to be, and from its edge, m; within so much it is the same. */
   near: 90,
+  same: 5,
   /** They keep coming out for so long, s; and tricycles wait by the gate of a school for so long. */
   lasts: 70,
   waits: 95,
@@ -53,6 +54,11 @@ export class LetOut {
 
   /** `at`: about where it is. Tells how that goes. */
   call(kind: LetOutKind, at: Point): () => LettingOut {
+    // They are pouring out of there already.
+    const on = this.runs.find(
+      (run) => run.kind === kind && run.age < LET_OUT.lasts && dist(run.at, at) < LET_OUT.same,
+    );
+    if (on) return () => this.stateOf(on);
     const rng = random(hashString(`let-out/${++this.count}`) >>> 0);
     const run: Run = { kind, at, streams: [], rng, tries: 0, age: 0, sent: 0 };
     this.runs.push(run);

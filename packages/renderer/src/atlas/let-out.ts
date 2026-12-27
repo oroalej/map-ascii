@@ -126,6 +126,8 @@ export function callLetOut(
     { cityMinutes } = atlas.day,
     today = day === atlas.day.folkloreDate.epochDay;
   if (today && hours.now(day, cityMinutes)) {
+    // The map may have only just come here for the click before this one.
+    atlas.jumps.waits = undefined;
     letOut(atlas, place, now);
     return say(undefined, { of });
   }

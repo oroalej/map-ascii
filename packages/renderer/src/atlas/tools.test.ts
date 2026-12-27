@@ -5,6 +5,7 @@ import type { AtlasState } from './state';
 import { useTool } from './tools';
 import type { Tool } from './types';
 
+vi.mock('./events', () => ({ endReplay: vi.fn() }));
 vi.mock('./storm', () => ({ stormsHere: () => true }));
 vi.mock('./state', () => ({ lifeActive: () => true }));
 const flyTo = vi.hoisted(() => vi.fn());
@@ -100,4 +101,23 @@ it('goes nearer first from too far out', () => {
   click();
   expect(flyTo).toHaveBeenCalledOnce();
   expect([atlas.orders.waiting, said()]).toEqual([[], [{ on: 'vendor', said: 'nearer' }]]);
+});
+
+it('goes by the last click while the map is on its way to the day', () => {
+  const { atlas, click, fields } = map('farm', 23 * 60);
+  click();
+  Object.assign(atlas.day, { cityMinutes: 480 });
+  stepJump(atlas, 1e9);
+  click();
+  expect(fields.call).not.toHaveBeenCalled();
+  stepJump(atlas, 2e9);
+  stepJump(atlas, 2e9 + 1000 * JUMP.settles);
+  stepJump(atlas, 3e9);
+  expect(fields.call).toHaveBeenCalledOnce();
+});
+
+it('has kites wait until the sun is up on the shortest day too', () => {
+  const { said, click } = map('kites', 6.5 * 60);
+  click();
+  expect(said()).toMatchObject([{ said: 'jump' }]);
 });

@@ -66,12 +66,17 @@ export const setTool = (atlas: AtlasState, tool: Tool | null) => {
     atlas.drawDirty = true;
   tools.on = tool;
   atlas.jumps.clear();
+  // A strike that waits for its turn doesn't come down any more; one that did runs its course.
+  atlas.strikes.waits = undefined;
   dropHold(atlas);
   // A click means one thing at a time, and the little cloud would have the first.
   if (tool && !sendCloudOff(atlas)) atlas.answers.clouds?.drop();
   canvas.style.cursor = pointer.hoverCursor = tool ? TOOL_CURSOR : '';
   say(atlas);
 };
+
+/** The sun is high enough for kites by then, on the shortest day too, min past midnight. */
+const KITES_FROM = 7 * 60;
 
 /** Another year, a story or a map without life puts it away. */
 export const stepTools = (atlas: AtlasState) => {
@@ -124,7 +129,7 @@ export const useTool = (
     if (on === 'vendor' ? weather.stormy : on === 'kites' && weather.raining)
       return say(atlas, 'storm');
     const add = (then: number) => atlas.orders.add(on, [lng, lat], then);
-    const moment = on === 'kites' && morningFor(atlas);
+    const moment = on === 'kites' && morningFor(atlas, KITES_FROM);
     if (moment) {
       jump(atlas, moment, now, add);
       return say(atlas, 'jump', undefined, { moment });

@@ -80,6 +80,14 @@ export type Strike = {
   at?: readonly [lng: number, lat: number];
 };
 
+/**
+ * Whether the light of a strike shows: not of one that came down while lamps come on again. One of a
+ * visitor's has waited for them itself (atlas/strikes.ts), and is timed by a clock that runs a little ahead
+ * of a frame's `now`.
+ */
+export const isSeen = ({ at, since }: Pick<Strike, 'at' | 'since'>, now: number, calm: number) =>
+  !!at || now - 1000 * since >= calm;
+
 /** The last strike before `ms` (epoch), unless it is long gone. Called every frame. */
 export function strikeAt(ms: number, seed: number): Strike | undefined {
   const { slot, chance, within, nearest, farthest, spread, sound, twice } = LIGHTNING;

@@ -6,7 +6,7 @@ import { type CloudsNow, cloudSeason } from '../life/cloud-looks';
 import { dustSeason, stepDust, stepWashed, type Washed } from '../life/dust';
 import { LOT, type LotsNow } from '../life/empty-lots';
 import { carryGusts } from '../life/gusts';
-import { glowOf, LIGHTNING, strikeAt, type Strike } from '../life/lightning';
+import { glowOf, isSeen, LIGHTNING, strikeAt, type Strike } from '../life/lightning';
 import { type Mud, MUD, openMud, stepMud } from '../life/mud';
 import { feltRain, stepWetness, type Wetness } from '../life/rain';
 import type { RainFront } from '../life/rain-front';
@@ -358,7 +358,7 @@ export const stepSky = (atlas: AtlasState, now: number, wind: WindNow, misty: bo
       : undefined;
   const { power } = atlas.mains;
   const calm = Math.max(storm.cuts?.calm ?? 0, power?.calm ?? 0);
-  const seen = strike && now - 1000 * strike.since >= calm;
+  const seen = strike && isSeen(strike, now, calm);
   if (!seen) storm.bolts?.clear();
   // One that a visitor called down is there already.
   else if (weather.struck !== strike.id && !strike.at && strike.since < LIGHTNING.over / 2)

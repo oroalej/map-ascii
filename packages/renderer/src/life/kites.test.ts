@@ -772,5 +772,9 @@ describe('children whom somebody calls', () => {
     const late = asks(kites, 2, {});
     for (let s = 1; s < 60; s++) lookDry(kites, alone(START + s, { day: calm }), false);
     expect(late()).toMatchObject({ how: 'lost' });
+    // So it does when the hour changes, or nobody looks for so long.
+    const gone = asks(kites, 3);
+    kites.watch(START + 5, 22 * 60, false, false, true);
+    expect(gone()).toMatchObject({ how: 'lost' });
   });
 });

@@ -10,10 +10,13 @@ import type { ToolSaid } from './types';
 
 /** While there is light enough for whoever is outdoors, and the morning that it is else, minutes past midnight. */
 export const DAYTIME = { from: 6.25 * 60, to: 17 * 60, at: 8 * 60 } as const;
-/** The daytime to go to, if it is night. */
-export const morningFor = ({ day }: Pick<AtlasState, 'day'>): Moment | undefined =>
-  day.cityMinutes >= DAYTIME.from && day.cityMinutes < DAYTIME.to
-    ? undefined
+/** The daytime to go to if it is night; or where the map is going already, for the last click. */
+export const morningFor = (
+  { day, jumps }: Pick<AtlasState, 'day' | 'jumps'>,
+  from: number = DAYTIME.from,
+): Moment | undefined =>
+  day.cityMinutes >= from && day.cityMinutes < DAYTIME.to
+    ? jumps.waits?.to
     : { minutes: DAYTIME.at };
 
 export function callFarm(
