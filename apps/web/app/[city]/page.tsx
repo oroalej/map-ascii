@@ -6,7 +6,7 @@ import {
   runtimeClimate,
   runtimeWays,
   runtimePromenades,
-  runtimeFacades,
+  facadeHeights,
   runtimeBillboards,
   runtimeScreens,
 } from '@atlas/shared';
@@ -63,7 +63,7 @@ export default async function CityPage({ params }: Props) {
           dialogue: runtimeDialogueCatalog(pack.dialogue),
           dishes: content.dishes,
           names: city.names,
-          facades: city.facades && runtimeFacades(city.facades),
+          buildingHeights: city.facades && facadeHeights(city.facades),
           screens: city.screens && runtimeScreens(city.screens),
           billboards: city.billboards && runtimeBillboards(city.billboards),
           climate: city.climate && runtimeClimate(city.climate),

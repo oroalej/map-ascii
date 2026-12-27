@@ -54,6 +54,18 @@ it('goes to a place that the view does not show', () => {
   expect(flyTo).toHaveBeenCalledWith(expect.anything(), { lng: 124.001, lat: 13.5, zoom: 18 });
 });
 
+it('leaves the view where it is when the mark moves later on', () => {
+  const { add, step } = map();
+  answer({ state: 'comes', at: [124.001, 13.5], followed: true });
+  step(100);
+  answer({ state: 'comes', at: [124.002, 13.5], followed: true });
+  step(60_000);
+  answer({ state: 'here', at: [124.003, 13.5] });
+  step(90_000);
+  expect(add).toHaveBeenCalledTimes(2);
+  expect(flyTo).toHaveBeenCalledTimes(1);
+});
+
 it('follows one on its way, moves its mark along, and says once it is there or lost', () => {
   const { atlas, add, drop, say, step } = map();
   const [first, then] = [[123.501, 13.5] as const, [123.502, 13.5] as const];

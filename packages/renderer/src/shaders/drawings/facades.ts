@@ -5,13 +5,24 @@
  * in their frames, doors, ledges and balconies, and on a street of shops their boards, awnings and
  * goods or shutters. All of a bay is level, so where a wall slants its steps are between the bays.
  */
-import { FACADE_MATERIALS, FACADE_STYLES, type FacadeStyle, MOST_FACADES } from '@atlas/shared';
+import {
+  FACADE_GROUNDS,
+  FACADE_MATERIALS,
+  FACADE_STYLES,
+  type FacadeGround,
+  type FacadeStyle,
+  SHOP_FRONTS,
+  SIGN_LETTERS,
+} from '@atlas/shared';
 import { classId, Flags, MAX_CLASSES } from '../../classes';
 import { packSign } from '../../drawings/facades';
+import { knownGlsl } from './known';
 import { roomGlsl } from '../../life/rooms';
 import { cutGlsl } from '../../power/mark';
+import { LONGEST } from '../../raster/wall-records';
 import { asVec3, drawingGlsl, letter, letters } from '../drawings';
 import { leaningGlsl, Shown, tiltGlsl } from '../tilt';
+import { float } from '../float';
 import { cellHashGlsl } from '../hash';
 import { homeGlowGlsl, homeRoomGlsl } from './homes';
 import { lampQuarterGlsl, shopLampGlsl } from './lamplight';
@@ -76,6 +87,8 @@ const BRICKS = {
   m: ['8', '8', Made.metal],
   ';': ['o', 'o', Made.lamp],
 } as const;
+/** How much light a wall that somebody described has by day at the least, of 1 in the sun. */
+export const SHADE = 0.85;
 const codes = Object.keys(BRICKS);
 const code = (brick: keyof typeof BRICKS) => codes.indexOf(brick);
 /**
@@ -103,14 +116,26 @@ export const BAYS = {
   stairs: [3.4, 1.2, '|[:]#', '|[:]#', '|[:]#', '|[:]#', '|[:]#', '|[:]#'],
   shop: [3.6, 0.7, '~~~~~', '~~~~~', '|...|', '|.o.|', '|...|', '|o.o|'],
   shut: [3.6, 0.7, '~~~~~', '~~~~~', '|>>>|', '|>>>|', '|>>>|', '|>>>|'],
+  glazed: [3.6, 0.7, '-----', '-----', '|"""|', '|"""|', '|"""|', '|___|'],
+  gates: [3.4, 1.2, '|####', '|===#', '|>>>#', '|>>>#', '|>>>#', '|>>>#'],
+  bare: [4, 1, '#####', '#####', '#####', '#####', '#####', '-----'],
 } as const satisfies Record<
-  FacadeStyle | 'door' | 'gate' | 'stairs' | 'shop' | 'shut',
+  FacadeStyle | 'door' | 'gate' | 'stairs' | 'shop' | 'shut' | 'glazed' | 'gates' | 'bare',
   readonly [number, number, ...string[]]
 >;
 /** The rows of a bay as they are listed. */
 const Row = { above: 0, head: 1, window: 2, sill: 3, below: 4, line: 5 } as const;
 const ROWS = Object.keys(Row).length;
 const bay = (name: keyof typeof BAYS) => Object.keys(BAYS).indexOf(name);
+/** What a ground floor that somebody described is drawn as: "shops" has their boards and awnings too. */
+const GROUND_BAYS = {
+  shops: 'shop',
+  arcade: 'arcade',
+  glass: 'glazed',
+  gates: 'gates',
+  windows: 'block',
+  wall: 'bare',
+} as const satisfies Record<FacadeGround, keyof typeof BAYS>;
 /** Five bits a character, and five characters to a word. A blank is the wall. */
 const drawnBays = Object.values(BAYS).flatMap(([, , ...rows]) =>
   (rows as readonly string[]).map(
@@ -148,7 +173,7 @@ const packWords = (words: readonly string[]) =>
 const signs = packWords(SIGNS.flat());
 const posters = packWords(POSTERS);
 /** What is high on a building of a kind that has no sign of its own (`knownFacades`). */
-const signOf = (word: string) => `ivec4(${packSign(word).join(', ')}, 0)`;
+const signOf = (word: string) => `ivec4(${packSign(word).join(', ')})`;
 const array = (type: string, of: readonly string[]) => `${type}[${of.length}](${of.join(', ')})`;
 const isClass = (...names: Parameters<typeof classId>[0][]) =>
   names.map((name) => `cls == ${classId(name)}`).join(' || ');
@@ -156,12 +181,14 @@ const isClass = (...names: Parameters<typeof classId>[0][]) =>
 export const facadeVertex = leaningWallVertex(
   /* glsl */ `
 flat out int v_quarter;               // what kind of place it is in, for the color of its lamps
+flat out int v_longest;               // whether it is the longest that faces its way
 uniform float u_perMeter;
 ${cellHashGlsl}
 ${lampQuarterGlsl}`,
   /* glsl */ `
   // The same for all of a building's walls: by one of its dice, and not by where each stands.
-  v_quarter = lampQuarter(0.5 * (a + b), cellHash(ivec2(v_own.x, 41)));`,
+  v_quarter = lampQuarter(0.5 * (a + b), cellHash(ivec2(v_own.x, 41)));
+  v_longest = int(more.y + 0.5) >> ${LONGEST} & 1;`,
 );
 
 export const facadeFragment = () =>
@@ -173,18 +200,19 @@ ${leaningGlsl}
 ${roomGlsl}
 ${onWallGlsl}
 flat in int v_quarter;
+flat in int v_longest;
 ${homeGlowGlsl}
 ${homeRoomGlsl}
 uniform vec2 u_meterOrigin;
 uniform vec2 u_meterStep;
 uniform vec2 u_lit[${MAX_CLASSES}];
 uniform float u_lamps;
-uniform ivec4 u_known[${MOST_FACADES * 2}]; // buildings whose walls somebody described (drawings/facades.ts)
 vec2 metersAt(vec2 at) { return u_meterOrigin + (at + u_shift) / u_cell * u_meterStep; }
 int quarterOf(uint room) { return v_quarter; }
 ${shopLampGlsl}
 ${lampGlsl}
 ${awningGlsl}
+${knownGlsl}
 const ivec3 BRICKS[${codes.length}] = ${array(
     'ivec3',
     Object.values(BRICKS).map(
@@ -204,6 +232,14 @@ const int LETTERS[26] = ${array(
     'int',
     [...'ABCDEFGHIJKLMNOPQRSTUVWXYZ'].map((of) => `${letter(of)}`),
   )};
+const int WRITTEN[${SIGN_LETTERS.length + 1}] = ${array(
+    'int',
+    [...` ${SIGN_LETTERS}`].map((of) => `${letter(of)}`),
+  )};
+const int GROUNDS[${FACADE_GROUNDS.length}] = ${array(
+    'int',
+    FACADE_GROUNDS.map((ground) => `${bay(GROUND_BAYS[ground])}`),
+  )};
 const int STYLES[${FACADE_STYLES.length}] = ${array(
     'int',
     FACADE_STYLES.map((style) => `${bay(style)}`),
@@ -212,7 +248,6 @@ const int FILLS[${FACADE_MATERIALS.length}] = ${array(
     'int',
     FACADE_MATERIALS.map((of) => `${letter(FILLS[of])}`),
   )};
-vec3 colorOf(int rgb) { return vec3(rgb - 1 >> 16 & 255, rgb - 1 >> 8 & 255, rgb - 1 & 255) / 255.0; }
 // The character of a line that runs this way, in characters.
 int lineOf(vec2 way) {
   float lean = abs(way.y) / max(abs(way.x), 0.001);
@@ -256,6 +291,21 @@ bool whole(ivec2 from, int of, int a) {
   }
   return true;
 }
+// The same of a word that goes down the slope of its wall a line at a time: the k-th letter is here,
+// so far over the bottom of its line.
+bool stepped(ivec2 here_, int k, int of, int a, float over, float fall, int way) {
+  vec2 foot;
+  ivec2 in_;
+  for (int i = 0; i < of; i++) {
+    ivec2 at = here_;
+    at[a] += i - k;
+    at[1 - a] -= way * int(floor(over - fall * float(i - k)));
+    if (at[a] < 0 || at[a] >= textureSize(u_shown, 0)[a]) continue;
+    vec2 mid = middle() + vec2(at - here_) * u_box;
+    if (!meets(mid, seenIn(at), foot, in_) || edged(mid, at, 1 - a)) return false;
+  }
+  return true;
+}
 int lettersOf(uint word) {
   int many = 0;
   for (int k = 0; k < 6; k++) many += int((word >> (5 * k) & 31u) != 0u);
@@ -279,22 +329,23 @@ ${layWallGlsl}
   int flags = int(attr.g * 255.0 + 0.5), cls = int(record.r * 255.0 + 0.5);
   bool shop = (flags & ${Flags.frontage}) != 0, slab = slabAt(of);
   // What somebody said its walls look like, if anybody did.
-  ivec4 look = ivec4(0), sign_ = ivec4(0);
-  int id = int(idAt(of));
-  for (int k = 0; k < ${MOST_FACADES} && u_known[k * 2].x > 0; k++) if (u_known[k * 2].x == id) {
-    look = u_known[k * 2];
-    sign_ = u_known[k * 2 + 1];
-  }
+  int known = knownAt(int(idAt(of)));
+  ivec4 look = knownOf(known, 0), sign_ = knownOf(known, 1), more = knownOf(known, 2);
+  // Its fronts have all of that; its other walls, if it is said which ways it faces, are bare.
+  bool front_ = facing(more.z, n);
+  int ground = look.w >> 14 & 7, named = front_ ? look.w >> 17 & 15 : 0;
+  if (!front_) sign_ = ivec4(0);
+  if (ground > 0 || !front_) shop = front_ && ground == ${FACADE_GROUNDS.indexOf('shops') + 1};
   // One sign is enough for both parts of a wall that a tile cut, but where they are long.
   if (v_own.y == 1 && long_ < 40.0) sign_ = ivec4(0);
-  else if (sign_.z == 0) {
+  else if (sign_.w == 0 && front_) {
     if (cls == ${classId('building_hospital')}) sign_ = ${signOf('HOSPITAL')};
     else if (cls == ${classId('building_station')}) sign_ = ${signOf('STATION')};
     else if (cls == ${classId('building_school')} && (v_die & 3) == 0) sign_ = ${signOf('SCHOOL')};
   }
-  int kind = (look.w & 31) > 0 ? STYLES[(look.w & 31) - 1] : wallsOf(cls, high, slab || shop, own), fill = look.w >> 5 & 7;
-  bool church = kind == ${bay('church')}, hall = kind == ${bay('hall')}, house = kind == ${bay('house')}, bare = hall || kind == ${bay('blank')};
-  bool trades = shop || hall;
+  int kind = !front_ ? ${bay('bare')} : (look.w & 31) > 0 ? STYLES[(look.w & 31) - 1] : wallsOf(cls, high, slab || shop, own), fill = look.w >> 5 & 7;
+  bool church = kind == ${bay('church')}, hall = kind == ${bay('hall')}, house = kind == ${bay('house')}, bare = hall || kind == ${bay('blank')} || kind == ${bay('bare')};
+  bool trades = shop || hall && front_ && ground == 0;
 
   // A bay is of so many characters, with a window in it of one or of three and more. A wall that both
   // slants and leans aside passes a line of the screen in more characters than its foot has, or fewer.
@@ -318,7 +369,7 @@ ${layWallGlsl}
   // again as those over it, and what is left over is the edge of the roof. A church is one storey, and
   // a hall has stalls with a wall of sheet over them.
   float tall = high / float(count);
-  int told = look.w >> 8, storeys = church ? 1 : hall && told == 0 ? 2 : clamp(told > 0 ? told : int(high / 3.2 + 0.3), 1, count);
+  int told = look.w >> 8 & 63, storeys = church ? 1 : hall && told == 0 ? 2 : clamp(told > 0 ? told : int(high / 3.2 + 0.3), 1, count);
   int storey = storeys == 1 ? count : hall ? clamp(int(4.0 / tall + 0.5), 1, count) : clamp(int(float(count) * 1.5 / (float(storeys) + 0.5) + 0.5), 1, count - storeys + 1);
   int level = 0, step_ = row, storeyOf = storey;
   if (row >= storey) {
@@ -339,12 +390,21 @@ ${layWallGlsl}
 
   shop = level == 0 && trades;
   uint die = cellHash(ivec2(bay_ & 255, v_die + 4096 * max(level, 0)));
-  int art = shop ? ${bay('shop')} : kind;
+  int art = shop ? ${bay('shop')} : level == 0 && ground > 0 && front_ ? GROUNDS[ground - 1] : kind;
   // One window is of one room: that behind its middle.
   vec3 lamp = u_lamps > 0.0 ? lampAt(of, metersAt(from * u_box - u_offset + next * along_) + 40.0 * float(level)) : vec3(0.0);
+  // The shops along it that somebody named, from the left as one stands before it.
+  int each_ = named > 0 ? max(length_ / named, 1) : 0, place_ = named > 0 ? columnOn(storeyOf - 1, here[a] - first, aside) : 0;
+  int shop_ = named > 0 ? clamp(place_ / each_, 0, named - 1) : 0, listed = vec2(n.y, -n.x)[a] < 0.0 ? named - 1 - shop_ : shop_;
+  ivec4 says = named > 0 ? knownOf(known, 3 + 2 * listed) : ivec4(0), paints = named > 0 ? knownOf(known, 4 + 2 * listed) : ivec4(0);
+  // The other walls of a front in steps have the boards again, but not the names.
+  if (v_longest == 0) says.w = 0;
+  // All of a named one's front is shut or none of it.
+  uint shopDie = named > 0 ? cellHash(ivec2(listed, int(own & 4095u) + 11)) : die;
   // By day a few shops are shut, and by night as many as the markets' hours say (drawings/roofs.ts).
-  if (shop) art = float(die & 255u) / 256.0 < mix(0.88, 1.8 * u_lit[${classId('building_market')}].x, u_night) ? art : ${bay('shut')};
-  else if (level == 0 && !church && bays > 1 && bay_ == bays / 2) art = house ? ${bay('door')} : ${bay('gate')};
+  if (shop && (paints.z == ${SHOP_FRONTS.indexOf('shut') + 1} || paints.z == ${SHOP_FRONTS.indexOf('glass') + 1} && u_night < 0.5)) art = paints.z == ${SHOP_FRONTS.indexOf('shut') + 1} ? ${bay('shut')} : ${bay('glazed')};
+  else if (shop) art = float(shopDie & 255u) / 256.0 < mix(named > 0 ? 1.1 : 0.88, 1.8 * u_lit[${classId('building_market')}].x, u_night) ? art : ${bay('shut')};
+  else if (level == 0 && !church && front_ && ground != ${FACADE_GROUNDS.indexOf('arcade') + 1} && bays > 1 && bay_ == bays / 2) art = house ? ${bay('door')} : ${bay('gate')};
   // The stairs of a high building are behind grilles, one over the other.
   else if (!church && !bare && !house && storeys > 2 && (cellHash(ivec2(bay_ & 255, v_die + 9)) & 7u) == 0u) art = ${bay('stairs')};
   bool door = art == ${bay('door')} || art == ${bay('gate')};
@@ -388,6 +448,8 @@ ${layWallGlsl}
   else if (!lies && way < 0.0 && (glyph == '[' || glyph == ']')) glyph = glyph == '[' ? ']' : '[';
 
   float lit = dot(n, u_sun), light = paint.a * (lit > 0.0 ? 0.8 + 0.2 * lit : 0.7 + 0.1 * lit);
+  // The colors that somebody described are to be told apart by day in the shade too.
+  if (known >= 0) light = max(light, ${float(SHADE)} * (1.0 - u_night));
   // What it is built of: most walls are plastered; houses are of boards, bare blocks or woven bamboo too.
   uint built = own >> 9u & 7u;
   vec3 plaster = church ? mix(PLASTER[own & 7u], fullOf(u_look[cls].rgb), 0.6) * air : mix(PLASTER[own & 7u] * air, paint.rgb, 0.15), ink;
@@ -395,10 +457,11 @@ ${layWallGlsl}
   if (house && built == 7u) plaster = vec3(0.7, 0.72, 0.75) * air;
   if (fill == ${FACADE_MATERIALS.indexOf('wood') + 1}) plaster = vec3(0.85, 0.55, 0.3) * air;
   if (look.y > 0) plaster = colorOf(look.y) * air;
+  if (level == 0 && more.x > 0) plaster = colorOf(more.x) * air;
   if (paint.rgb == u_accent) plaster = u_accent;
   if (made.z == ${Made.glass}) {
     // A few have their curtains drawn.
-    vec3 pane = (die & 1792u) == 0u ? PLASTER[die >> 11u & 7u] : vec3(0.5, 0.85, 1.0);
+    vec3 pane = more.y > 0 ? colorOf(more.y) : (die & 1792u) == 0u ? PLASTER[die >> 11u & 7u] : vec3(0.5, 0.85, 1.0);
     ink = lamp.b > 0.0 ? lamp * mix(0.6, 1.0, u_night) : pane * air * awakeAt(of, seen) * (0.25 + 0.7 * light) * (1.0 - 0.4 * u_night) * (storey == 1 && (level & 1) == 1 ? 0.7 : 1.0);
     if (lamp.b > 0.0) glyph = '#';
   } else if (made.z == ${Made.inside}) {
@@ -421,29 +484,33 @@ ${layWallGlsl}
   ivec2 slot_ = ivec2(gl_FragCoord.xy), right = lies ? ivec2(1, 0) : ivec2(0, 1);
   // The board over a shop, with what it sells on it, all of a word level; and its awning.
   if (trades && storeyOf > 1 && !corner) {
-    int board = storeyOf - 1, unit = boardOf(length_), place = columnOn(board, here[a] - first, aside);
-    int which = place / unit, trade = ((flags & ${Flags.frontageLow}) != 0 ? 1 : 0) + ((flags & ${Flags.frontageHigh}) != 0 ? 2 : 0);
+    int board = storeyOf - 1, unit = named > 0 ? each_ : boardOf(length_), place = columnOn(board, here[a] - first, aside);
+    int which = named > 0 ? min(place / unit, named - 1) : place / unit, trade = ((flags & ${Flags.frontageLow}) != 0 ? 1 : 0) + ((flags & ${Flags.frontageHigh}) != 0 ? 2 : 0);
     uint what = boardDice(which, length_, v_own.x), word = SIGNS[trade * 8 + int(what & 7u)];
-    int letters_ = lettersOf(word), k = place - which * unit - (unit - letters_) / 2;
+    int letters_ = named > 0 ? says.w : lettersOf(word), k = place - which * unit - (unit - letters_) / 2;
     float middle_ = slope * (float(which * unit) + 0.5 * float(unit));
     // None that its board is too short for, nor under its own sign on a wall too low to keep them apart.
-    if (letters_ + 2 > unit || sign_.z > 0 && rows < 6 && which * unit <= (length_ + sign_.z) / 2 && (which + 1) * unit >= (length_ - sign_.z) / 2) letters_ = 0;
-    bool fits = abs(slope) * float(letters_) < 3.0 && place >= 0 && k >= 0 && k < letters_;
-    vec3 color = boardColor(what, u_awnings) * air;
-    if (fits && int(floor((here[b] - from[b] - middle_) * way)) == board && whole(slot_ - k * right, letters_, a)) {
-      glyph = LETTERS[int(word >> (5 * k) & 31u) - 1];
-      ink = mix(color, vec3(1.0), 0.45) * max(light, u_night) * 1.2;
-    } else if (shop && row == board) {
-      glyph = lies ? '=' : '|';
-      ink = color * max(light, 0.8 * u_night) * 0.6;
-    } else if (shop && (line == ${Row.head} || low) && awned(foot, n, of, lies, glyph, ink)) ink *= paint.a;
-  } else if (shop && !corner && low && awned(foot, n, of, lies, glyph, ink)) ink *= paint.a;
+    if (letters_ + 2 > unit || sign_.w > 0 && rows < 6 && which * unit <= (length_ + sign_.w) / 2 && (which + 1) * unit >= (length_ - sign_.w) / 2) letters_ = 0;
+    // A name too long for a wall so steep goes down it a line at a time.
+    bool down = named > 0 && abs(slope) * float(letters_) >= 3.0, fits = (down || abs(slope) * float(letters_) < 3.0) && place >= 0 && k >= 0 && k < letters_;
+    float over = (here[b] - from[b] - slope * (here[a] - first - aside * (float(board) + 0.5))) * way - float(board);
+    bool on_ = down ? over >= 0.0 && over < 1.0 : row == board;
+    vec3 color = (paints.x > 0 ? colorOf(paints.x) : boardColor(what, u_awnings)) * air;
+    if (fits && (down ? on_ && stepped(slot_, k, letters_, a, over, slope * way, int(way)) : int(floor((here[b] - from[b] - middle_) * way)) == board && whole(slot_ - k * right, letters_, a))) {
+      glyph = named > 0 ? WRITTEN[writtenAt(says, k)] : LETTERS[int(word >> (5 * k) & 31u) - 1];
+      ink = (paints.y > 0 ? colorOf(paints.y) * mix(air, vec3(1.0), u_night) : mix(color, vec3(1.0), 0.45)) * max(light, u_night) * 1.2;
+    } else if (shop && on_) {
+      // One that somebody described is all of its color, for that to be seen beside its name.
+      glyph = named > 0 ? '#' : lies ? '=' : '|';
+      ink = color * max(light, 0.8 * u_night) * (named > 0 ? 0.95 : 0.6);
+    } else if (shop && named == 0 && (line == ${Row.head} || low) && awned(foot, n, of, lies, glyph, ink)) ink *= paint.a;
+  } else if (shop && named == 0 && !corner && low && awned(foot, n, of, lies, glyph, ink)) ink *= paint.a;
   // Posters on the wall over them, each level and in a color of its own, and lit by night.
-  if (trades && bare && level == 1 && storey > 2 && !corner && abs(slope) < 0.3) {
+  if (trades && bare && ground == 0 && level == 1 && storey > 2 && !corner && abs(slope) < 0.3) {
     int place = columnOn(storeyOf + storey / 2, here[a] - first, aside), which = place / 14, x = place % 14 - 2;
     int y = int(floor((here[b] - from[b] - slope * (float(which * 14) + 7.0)) * way)) - storeyOf - 1, most = min(storey - 2, 5);
     uint what = cellHash(ivec2(which, int(own & 4095u) + 7));
-    bool clear_ = sign_.z == 0 || which * 14 + 12 < (length_ - sign_.z) / 2 || which * 14 > (length_ + sign_.z) / 2;
+    bool clear_ = sign_.w == 0 || which * 14 + 12 < (length_ - sign_.w) / 2 || which * 14 > (length_ + sign_.w) / 2;
     if (place >= 0 && x >= 0 && x < 10 && which * 14 + 12 < length_ && y >= 0 && y < most && clear_ && (what & 3u) != 0u) {
       uint word = POSTERS[int(what >> 2u & 7u)];
       int letters_ = lettersOf(word), k = x - (10 - letters_) / 2;
@@ -457,16 +524,26 @@ ${layWallGlsl}
   }
   // Its own sign, high on every wall that is long enough for it: in the middle if it can be read there,
   // else a line lower, or toward one of the ends.
-  int most_ = sign_.z > 0 && rows > 1 && abs(slope) * float(sign_.z) < 3.0 && length_ > sign_.z ? 4 : 0;
+  bool falls = abs(slope) * float(sign_.w) >= 3.0;
+  int most_ = sign_.w > 0 && rows > 1 && length_ > sign_.w ? 4 : 0;
   for (int p = 0; p < most_; p++) {
-    int line_ = rows - (rows > 4 ? 3 : rows > 2 ? 2 : 1) - (p == 1 && rows > 2 ? 1 : 0), left = int(float(length_ - sign_.z) * (p < 2 ? 0.5 : p == 2 ? 0.2 : 0.8));
+    int line_ = rows - (rows > 4 ? 3 : rows > 2 ? 2 : 1) - (p == 1 && rows > 2 ? 1 : 0), left = int(float(length_ - sign_.w) * (p < 2 ? 0.5 : p == 2 ? 0.2 : 0.8));
     int k = columnOn(line_, here[a] - first, aside) - left;
-    int over = int(floor((here[b] - from[b] - slope * (float(left) + 0.5 * float(sign_.z))) * way)) - line_;
-    if (abs(over) > 3 || !whole(slot_ - k * right - over * int(way) * (1 - right), sign_.z, a)) continue;
-    if (over != 0 || k < -1 || k > sign_.z) break;
-    int which = k < 0 || k == sign_.z ? 27 : (k < 6 ? sign_.x : sign_.y) >> (5 * (k % 6)) & 31;
-    glyph = which == 27 ? ' ' : LETTERS[which - 1];
-    ink = which == 27 ? vec3(0.0) : mix(look.z > 0 ? colorOf(look.z) : vec3(1.0), vec3(1.0), 0.3) * max(light, u_night) * 1.25;
+    if (falls) {
+      float up_ = (here[b] - from[b] - slope * (here[a] - first - aside * (float(line_) + 0.5))) * way - float(line_);
+      if (!stepped(slot_, k, sign_.w, a, up_, slope * way, int(way))) continue;
+      if (up_ < 0.0 || up_ >= 1.0 || k < 0 || k >= sign_.w) break;
+      int which = writtenAt(sign_, k);
+      glyph = WRITTEN[which];
+      ink = which < 2 ? vec3(0.0) : mix(look.z > 0 ? colorOf(look.z) : vec3(1.0), vec3(1.0), 0.3) * max(light, u_night) * 1.25;
+      break;
+    }
+    int over = int(floor((here[b] - from[b] - slope * (float(left) + 0.5 * float(sign_.w))) * way)) - line_;
+    if (abs(over) > 3 || !whole(slot_ - k * right - over * int(way) * (1 - right), sign_.w, a)) continue;
+    if (over != 0 || k < -1 || k > sign_.w) break;
+    int which = k < 0 || k == sign_.w ? 0 : writtenAt(sign_, k);
+    glyph = WRITTEN[which];
+    ink = which < 2 ? vec3(0.0) : mix(look.z > 0 ? colorOf(look.z) : vec3(1.0), vec3(1.0), 0.3) * max(light, u_night) * 1.25;
     break;
   }
   put(glyph, ink, seen);

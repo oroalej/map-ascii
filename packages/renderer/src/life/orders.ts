@@ -154,6 +154,8 @@ export class Orders {
     for (const truck of this.trucks) truck.clear();
     this.trucks = [];
     this.world.calledTrains = [];
+    // Whoever still asks after one of them is told that nothing comes of it any more.
+    for (const id of this.waiting.keys()) this.answers.set(id, { id, state: 'lost' });
     this.waiting.clear();
   }
 }

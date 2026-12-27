@@ -279,11 +279,17 @@ City {                           // cities/<slug>/city.json
       areas: { is: 'trees' | 'grass' | 'farmland'; ring: [number, number][] }[]; // beside each other, never overlapping
       walls: { line: [number, number][]; wide_m: number }[]; // lines of trees between fields, 4–40 m wide
       source: string } };
-  // What some buildings' walls look like on the tilted map (SPEC.md §3 "Tilt"), at most 32. Colors are #rrggbb;
-  // `sign` is up to 12 capitals; `source` says who describes it or shows it. What is left out goes by class and height.
-  facades?: { building: string; name: string; color?: string; trim?: string; material?: 'plaster' | 'stone' | 'brick' | 'wood';
+  // What some buildings' walls look like on the tilted map (SPEC.md §3 "Tilt"), at most 1024. Colors are #rrggbb;
+  // `base` is the wall of the ground floor and `glass` the panes; `faces` which ways its fronts face, degrees from north (its other walls are bare);
+  // `shops` are along each front from the left as one stands before it, their boards with `color` and letters in `ink`;
+  // a `sign` is up to 15 capitals, digits, spaces and & - ' . ; leave it out where nobody saw it; `source` says who describes it or shows it. What is left out goes by class and height.
+  // `height` is how high the whole building is, m, where the tiles have it too low for its `storeys`: it is put in as a tile is read (raster/heights.ts), so it needs no new tiles.
+  // `building` is what the map draws there: a mapped building, or a landmark of the pack (`landmark/<slug>`) that stands in its place. `old` marks one
+  // that looked so before today's map: in those years it keeps its walls, without its shops, and all others have made-up ones.
+  facades?: { building: string; name: string; color?: string; trim?: string; base?: string; glass?: string; material?: 'plaster' | 'stone' | 'brick' | 'wood';
     style?: 'house' | 'block' | 'balcony' | 'ribbon' | 'curtain' | 'blank' | 'school' | 'hospital' | 'church' | 'arcade' | 'hall';
-    storeys?: number; sign?: string; source: Source }[];
+    storeys?: number; height?: number; old?: true; ground?: 'shops' | 'arcade' | 'glass' | 'gates' | 'windows' | 'wall'; faces?: number[]; sign?: string;
+    shops?: { sign?: string; color?: string; ink?: string; front?: 'open' | 'glass' | 'shut' }[]; source: Source }[];
   // Big LED screens (SPEC.md §4), at most 12. `at` is the middle of the foot, off the street and clear of houses; `facing` is where
   // it shines, degrees clockwise from north; `high` its middle, m (default 9, as `width`); `tall` how tall it is, m (default 5);
   // `foot` how high up it stands, m, if on a roof; `hours` from when to when it is on.

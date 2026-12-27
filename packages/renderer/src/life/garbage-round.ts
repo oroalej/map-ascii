@@ -15,7 +15,7 @@ import { PARKED } from './config';
 import type { Point } from './occupancy';
 import type { Call, Outing, OutingState, OutingStop, Outings } from './outings';
 import { drawSeedOf, hashString, sample } from './random';
-import { sameStreet } from './service-roads';
+import { sameStreet, type Street } from './service-roads';
 import type { ServiceBody, ServiceRun, ServiceSpot, ServiceVehicles } from './service-vehicles';
 import type { LifeEnv, VisibleAgent } from './simulate';
 import { Paint, VEHICLES } from './vehicles';
@@ -248,6 +248,8 @@ type Truck = {
   done?: boolean;
   /** It is a long way to the next one from here. */
   away?: boolean;
+  /** It was called, but couldn't stop where it was to: it goes on to another place from there. */
+  elsewhere?: boolean;
   /** A stop it comes by on its way to one farther on. */
   nearer?: Stop | undefined;
 };
@@ -349,14 +351,14 @@ export class GarbageRound {
         id,
         seed,
         craft: ROUND.craft,
-        ...(this.called && { soon: true as const, goes: true as const }),
+        ...(this.called && { soon: true as const }),
       },
       paint: PAINTS[Math.floor(sample(seed, 0, 1) * PAINTS.length)]!,
       next: (run) => this.where(run),
     });
     this.truck = { run, wait: 0, aimless: 0, aimed: 0 };
     // Somebody waits for it.
-    if (this.calledFor) run.pace = ROUND.called.pace;
+    if (this.calledFor) [run.pace, run.goes] = [ROUND.called.pace, true];
     const { stuck } = this;
     if (this.calledFor && stuck) run.avoids = (street) => stuck.avoid.some((on) => sameStreet(on, street)); // prettier-ignore
   }
@@ -427,16 +429,18 @@ export class GarbageRound {
       // It drives up no faster than any other.
       if (this.calledFor && left !== undefined && left < ROUND.called.slows) delete run.pace;
       if (this.calledFor && nobody(stop)) this.putOut(stop);
-      // It stops where it comes by the place itself, rather than go round the block for its other side.
-      const round = left !== undefined && left > ROUND.called.round,
+      // It stops where it comes by the place itself, rather than go round the block for its other side,
+      // or past it while it has no way to where it was to stop.
+      const round = left === undefined || left > ROUND.called.round,
         held = stop.still > ROUND.called.stuck;
       if (this.calledFor && (round || held) && this.stayHere(run, held)) return;
-      if (
-        this.calledFor &&
-        stop.still > ROUND.called.jammed &&
-        (this.stuck?.ids.length ?? 0) < ROUND.called.others
-      )
-        return this.another(run);
+      const others = (this.stuck?.ids.length ?? 0) < ROUND.called.others;
+      if (this.calledFor && others) {
+        if (stop.still > ROUND.called.jammed)
+          return this.another(run, this.world.service.heldOn(run));
+        // From where it is now it would have to go all round the neighborhood.
+        if (truck.elsewhere && (left ?? 0) > ROUND.far) return this.another(run, []);
+      }
       if (stop.noWay > ROUND.noWay || past || !(this.open || stop.neighbors) || nobody(stop)) {
         this.skip();
         this.world.service.askAgain(run);
@@ -515,15 +519,20 @@ export class GarbageRound {
     this.world.service.askAgain(run);
     return true;
   }
-  /** That one is stuck too far away: it leaves when it can, and another one comes by another way. */
-  private another(run: ServiceRun) {
-    const { ids, avoid } = this.stuck ?? { ids: [], avoid: [] },
-      on = this.world.service.heldOn(run);
+  /** That one is too far away: it leaves when it can, and another one comes, not by the streets it is stuck `on`. */
+  private another(run: ServiceRun, on: Street[]) {
+    const { ids, avoid } = this.stuck ?? { ids: [], avoid: [] };
     this.stuck = { ids: [...ids, run.id], on, avoid: [...avoid, ...on], asks: true };
     this.leave();
     this.truck = undefined;
     this.wait = 0;
+    this.calm(run);
     this.world.service.cancel(run.id);
+  }
+  /** Nobody waits for that one any more: it drives like any other. */
+  private calm(run: ServiceRun) {
+    delete run.pace;
+    delete run.goes;
   }
   /** On its way to a stop far off it takes one that comes before that. */
   private passBy(truck: Truck, dt: number) {
@@ -593,6 +602,7 @@ export class GarbageRound {
   private look(truck: Truck, dt: number) {
     if (this.calledFor) {
       if (!this.aim(truck)) truck.done = true;
+      truck.elsewhere = true;
       this.world.service.askAgain(truck.run);
       return;
     }
@@ -692,7 +702,7 @@ export class GarbageRound {
       }
       stop.stood = true;
       if (this.called) this.arrived = true;
-      delete run.pace;
+      this.calm(run);
       Object.assign(stop.looks, at(PLACE.crew[0].behind, 0));
     }
     // The ground here may be another tile's by now: then they have nobody to wait for.

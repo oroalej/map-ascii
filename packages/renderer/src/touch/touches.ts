@@ -65,6 +65,8 @@ export type Touch = {
   floats?: true;
   /** A new one takes the place of the one with the same key. */
   key?: string;
+  /** It isn't over before its time, however many come after it. */
+  stays?: true;
   /**
    * An emoji bubble over `at`, between two ages, so many characters up: somebody's, unless it says
    * whose, and only close up. A `sign` shows from farther out, one with `afar` from anywhere, and a
@@ -175,7 +177,8 @@ export class Touches {
   add(touches: readonly Touch[], now: number) {
     this.live = this.live.filter(({ key }) => !key || !touches.some((touch) => touch.key === key));
     for (const touch of touches) this.live.push({ ...touch, id: ++this.serial, born: now });
-    this.live.splice(0, this.live.length - MOST);
+    let over = this.live.length - MOST;
+    if (over > 0) this.live = this.live.filter(({ stays }) => stays || over-- <= 0);
   }
   /** The one with that key is over. */
   drop(key: string) {

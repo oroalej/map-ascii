@@ -234,8 +234,10 @@ export type AtlasOptions = {
   climate?: ClimateConfig;
   /** Which names show first and where they keep off (its pack's `names`). */
   names?: CityNames | undefined;
-  /** What some buildings' walls look like (its pack's `facades`), once the map is tilted. */
-  facades?: readonly FacadeLook[];
+  /** Fetches what some buildings' walls look like (its pack's `facades`), asked for once the map is tilted. */
+  facades?: () => Promise<readonly FacadeLook[]>;
+  /** How high some buildings are, in meters, by their ids, where the tiles have them too low. */
+  buildingHeights?: Readonly<Record<string, number>>;
   /** Its big LED screens (its pack's `screens`). */
   screens?: readonly ScreenLook[];
   /** The billboards along its highways, for a map that leans (its pack's `billboards`). */
