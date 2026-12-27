@@ -1,7 +1,7 @@
 import type * as DrawingsModule from '../drawings';
 import { isFocused } from '../focus';
 import { focusLinked } from '../gpu-context';
-import { linking } from '../optional-programs';
+import { linkAhead as linkNext, linking } from '../optional-programs';
 import type { View } from '../passes';
 import type * as RoadsModule from '../roads';
 import type * as SurfacesModule from '../surfaces';
@@ -166,6 +166,14 @@ export const mapSettled = (atlas: AtlasState, now: number) => {
       !linking(picture.programs)) ||
       now - (atlas.readyAt ?? now) >= LIFE_START_MS)
   );
+};
+
+/** Gets ready what a closer or farther view is drawn with, while this one is at rest. */
+export const linkAhead = ({ modules, picture, knobs, wild, gl }: AtlasState) => {
+  if (!modules.drawings || !knobs.surfaces) return;
+  // Each park's own come with what they draw.
+  const links = [modules.drawings.AHEAD, wild.fields?.ahead, wild.water?.ahead];
+  for (const some of links) if (some && !linkNext(gl, picture.programs!, some)) return;
 };
 
 /** Before anything else asks for a program, and with a frame for each that has linked. */

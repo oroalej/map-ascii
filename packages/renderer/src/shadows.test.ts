@@ -87,7 +87,8 @@ const setup = () => {
   const leaves = {};
   // Of another size, so that the first pass makes its own target and keeps the crowns' shapes.
   const programs = {
-    shadows: { width: 1, height: 1, texture: {}, framebuffer: {}, leaves },
+    shadows: { width: 1, height: 1, texture: {}, framebuffer: {} },
+    leaves,
   } as unknown as Programs;
   const program = { program: {}, uniformSetters: {} };
   const raster = { classTex: {}, attrTex: {} };
@@ -140,7 +141,7 @@ it('draws what is cast again only when the view, the tiles, the size or the sun 
   const first = layers();
   const sun = { azimuth: 120, altitude: 30 };
   expect(pass(view(), first, sun)).toEqual([7, 3]);
-  expect(programs.shadows!.leaves).toBe(leaves);
+  expect(programs.leaves).toBe(leaves);
   expect(spies.equation).toHaveBeenLastCalledWith('FUNC_ADD');
   expect(pass(view(), first, sun)).toEqual([]);
   expect(pass(view(), first, { azimuth: 120.1, altitude: 30.1 })).toEqual([]);

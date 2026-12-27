@@ -55,6 +55,11 @@ function targetOf(gl: GL, info: ProgramInfo, slots: readonly [number, number]): 
   return anew;
 }
 
+export const linkShore = (gl: GL, programs: Programs) =>
+  optionalProgram(gl, programs, 'shore', shoreVertex, shoreFragment);
+export const linkShoreTrees = (gl: GL, programs: Programs) =>
+  optionalProgram(gl, programs, 'shore-trees', mirroredVertex, mirroredFragment);
+
 /** Draws it, if a river is near; the picks of what stands still are bound again after it. */
 export function castShore(
   gl: GL,
@@ -66,8 +71,8 @@ export function castShore(
   const { layers, slots, box, offset, base, view, grid, placement, metersPerPx, weather } = frame;
   // None of it in past years: what the banks are like is an impression of today's.
   if (!frame.brooks || !layers.tiles.some(({ mesh }) => mesh.shore)) return;
-  const info = optionalProgram(gl, programs, 'shore', shoreVertex, shoreFragment);
-  const trees = optionalProgram(gl, programs, 'shore-trees', mirroredVertex, mirroredFragment);
+  const info = linkShore(gl, programs);
+  const trees = linkShoreTrees(gl, programs);
   if (!info || !trees) return;
   const own = targetOf(gl, info, slots);
   shown.set(programs, own.texture);

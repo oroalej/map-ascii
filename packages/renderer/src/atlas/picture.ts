@@ -32,7 +32,7 @@ import { themes } from '../theme';
 import { themeUniforms } from '../theme-uniforms';
 import { lampsDay } from './day';
 import { lampShow } from './lights';
-import { linkDrawings } from './modules';
+import { linkAhead, linkDrawings } from './modules';
 import { resetQualitySamples } from './pace';
 import { clearLifePointer } from './pointer';
 import type { AtlasState } from './state';
@@ -41,6 +41,8 @@ import { cssSize, sameCamera, view } from './view';
 
 /** How close to a cell-size step, in zoom levels, its glyphs get built ahead of the crossing. */
 const GLYPH_PREBUILD_ZOOM = 0.5;
+/** How long the visitor leaves the map alone before it gets ready what other views need, ms. */
+const AHEAD_REST_MS = 1000;
 
 /** What a frame's glyph pass drew from, for the morph to draw it once more. */
 export type GlyphPassInput = {
@@ -359,5 +361,6 @@ export const stepShaders = (atlas: AtlasState, now: number): BootStage | undefin
     picture.programs.waiting = false;
     atlas.drawDirty = true;
   } else if (linkLater(picture.programs)) atlas.drawDirty = true;
+  else if (!atlas.travel.flight && now - atlas.lastInput >= AHEAD_REST_MS) linkAhead(atlas);
   return bootStage;
 };

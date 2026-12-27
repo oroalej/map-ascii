@@ -4,13 +4,16 @@ import {
   compilerMoved,
   deleteOptionalPrograms,
   laterProgram,
+  linkAhead,
   linkLater,
   linksAtOnce,
   linking,
   optionalProgram,
+  type AheadLink,
   type LinkQueue,
   type OptionalLinks,
 } from './optional-programs';
+import type { Programs } from './gpu-context';
 import type { ProgramInfo } from './program-info';
 
 vi.mock('./gpu', () => ({ prepareProgram: vi.fn() }));
@@ -163,6 +166,51 @@ it('hurries a program that could come later once it is needed, and has none on a
     expect(linkLater(slow)).toBe(false);
   }
   expect(prepareProgram).toHaveBeenCalledOnce();
+});
+
+it('gets ready what other views need one after the other, while nothing else is missing', () => {
+  const programs = { optional: new Map() as OptionalLinks } as Programs;
+  const [one, two, bad] = [link(false), link(false), link()];
+  bad.finish.mockImplementation(() => {
+    throw new Error('no');
+  });
+  vi.mocked(prepareProgram).mockReturnValueOnce(one).mockReturnValueOnce(bad).mockReturnValueOnce(two); // prettier-ignore
+  let paints = 0;
+  const asks: AheadLink[] = [
+    ...['one', 'bad'].map((name) => () => optionalProgram(context, programs, name, 'v', 'f')),
+    // It has work of its own, some of it in each step.
+    () => ++paints === 3,
+    () => optionalProgram(context, programs, 'two', 'v', 'f'),
+  ];
+  const step = (times = 1) => {
+    let all = false;
+    for (let i = 0; i < times; i++) all = linkAhead(context, programs, asks);
+    return all;
+  };
+  programs.waiting = true;
+  step();
+  expect(prepareProgram).not.toHaveBeenCalled();
+  programs.waiting = false;
+  step(3);
+  expect(prepareProgram).toHaveBeenCalledOnce();
+  // The map waits for none of it.
+  expect([linking(programs), programs.waiting]).toEqual([false, false]);
+  one.ready.mockReturnValue(true);
+  // It finishes, the next one fails, and the painting takes three.
+  step(1 + 2 + 3);
+  expect([one.finish, bad.finish].map(({ mock }) => mock.calls.length)).toEqual([1, 1]);
+  expect(paints).toBe(3);
+  expect(step(2)).toBe(false);
+  // A zoom that needs it before it is there hurries it.
+  expect(optionalProgram(context, programs, 'two', 'v', 'f')).toBeUndefined();
+  expect([linking(programs), programs.waiting]).toEqual([true, true]);
+  two.ready.mockReturnValue(true);
+  programs.waiting = false;
+  expect(step(2)).toBe(true);
+  expect(prepareProgram).toHaveBeenCalledTimes(3);
+  for (const why of [{ weak: true }, { blocks: true }, { boot: {} }])
+    linkAhead(context, { optional: new Map(), ...why } as Programs, asks);
+  expect(prepareProgram).toHaveBeenCalledTimes(3);
 });
 
 it('deletes linked programs, cancels pending ones, and touches no GL handle after loss', () => {

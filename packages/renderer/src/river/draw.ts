@@ -15,7 +15,7 @@ import { rainMid } from '../life/rain-front';
 import { muddyUniforms } from '../life/river-look';
 import { createTexture, setChangedUniforms, type CellTargets, type GL } from '../gpu';
 import type { Programs } from '../gpu-context';
-import { optionalProgram } from '../optional-programs';
+import { optionalProgram, type AheadLink } from '../optional-programs';
 import type { ProgramInfo } from '../program-info';
 import { fullscreenVertex } from '../shaders/fullscreen';
 import { nightfall } from './glint-colors';
@@ -338,6 +338,36 @@ function boxed(frame: DrawingFrame, [west, south, east, north]: LngLatBounds) {
   ] as [number, number, number, number];
 }
 
+const linkBanks = (gl: GL, programs: Programs) =>
+  optionalProgram(gl, programs, 'river-banks', fullscreenVertex, banksFragment);
+const linkWash = (gl: GL, programs: Programs) =>
+  optionalProgram(gl, programs, 'river-wash', washVertex, washFragment);
+const linkCrests = (gl: GL, programs: Programs) =>
+  optionalProgram(gl, programs, 'river-crests', crestVertex, crestFragment);
+const linkGlow = (gl: GL, programs: Programs) =>
+  optionalProgram(gl, programs, 'river-glow', glowVertex, glowFragment);
+const linkGleam = (gl: GL, programs: Programs) =>
+  optionalProgram(gl, programs, 'river-gleam', fullscreenVertex, gleamFragment);
+const linkRain = (gl: GL, programs: Programs) =>
+  optionalProgram(gl, programs, 'river-rain', fullscreenVertex, rainFragment);
+const linkMats = (gl: GL, programs: Programs) =>
+  optionalProgram(gl, programs, 'river-mats', matVertex, matFragment);
+const linkStreaks = (gl: GL, programs: Programs) =>
+  optionalProgram(gl, programs, 'river-streaks', streakVertex, streakFragment);
+const linkWakes = (gl: GL, programs: Programs) =>
+  optionalProgram(gl, programs, 'river-wakes', wakeVertex, wakeFragment);
+/** What a view that is close to a river may need of them; the rain's comes with the rain. */
+export const RIVER_AHEAD: readonly AheadLink[] = [
+  linkBanks,
+  linkStreaks,
+  linkMats,
+  linkWash,
+  linkCrests,
+  linkWakes,
+  linkGlow,
+  linkGleam,
+];
+
 /** Draws the light on the water and the boats' waves. */
 export function drawRiver(
   gl: GL,
@@ -349,7 +379,7 @@ export function drawRiver(
   const { box, slots, metersPerPx, weather, lighting } = frame;
   const near = waterLit(frame);
   if (!near || !programs.roads || !water) return;
-  const banks = optionalProgram(gl, programs, 'river-banks', fullscreenVertex, banksFragment);
+  const banks = linkBanks(gl, programs);
   if (!banks) return;
   const place = placeUniforms(programs.roads, targets, frame);
   const dark = place.u_lamps * near;
@@ -361,36 +391,19 @@ export function drawRiver(
   layFlow(flowing, frame, water, !!(curls || whirls));
   strips.length = 0;
   if (trails.size) layTrails(trails, clock, frame);
-  const wash = strips.length
-    ? optionalProgram(gl, programs, 'river-wash', washVertex, washFragment)
-    : undefined;
-  const crest = strips.length
-    ? optionalProgram(gl, programs, 'river-crests', crestVertex, crestFragment)
-    : undefined;
-  const glow = shines
-    ? optionalProgram(gl, programs, 'river-glow', glowVertex, glowFragment)
-    : undefined;
-  const gleam = shines
-    ? optionalProgram(gl, programs, 'river-gleam', fullscreenVertex, gleamFragment)
-    : undefined;
+  const wash = strips.length ? linkWash(gl, programs) : undefined;
+  const crest = strips.length ? linkCrests(gl, programs) : undefined;
+  const glow = shines ? linkGlow(gl, programs) : undefined;
+  const gleam = shines ? linkGleam(gl, programs) : undefined;
   const rain =
-    frame.time && (weather.rain > 0 || weather.bursts?.length)
-      ? optionalProgram(gl, programs, 'river-rain', fullscreenVertex, rainFragment)
-      : undefined;
+    frame.time && (weather.rain > 0 || weather.bursts?.length) ? linkRain(gl, programs) : undefined;
   const mats = 1 - ramp(wide, MATS.far);
   piles.clear();
   if (mats && flowing.jams.length) layPiles(flowing.jams, frame, water);
   const fringed = mats && flowing.holds && flows.all.length;
-  const mat =
-    fringed || piles.all.length
-      ? optionalProgram(gl, programs, 'river-mats', matVertex, matFragment)
-      : undefined;
-  const streak = flows.all.length
-    ? optionalProgram(gl, programs, 'river-streaks', streakVertex, streakFragment)
-    : undefined;
-  const wake = wakes.all.length
-    ? optionalProgram(gl, programs, 'river-wakes', wakeVertex, wakeFragment)
-    : undefined;
+  const mat = fringed || piles.all.length ? linkMats(gl, programs) : undefined;
+  const streak = flows.all.length ? linkStreaks(gl, programs) : undefined;
+  const wake = wakes.all.length ? linkWakes(gl, programs) : undefined;
   if (!crest && !gleam && !rain && !streak && !wake && !mat) {
     // The ground is another now, and whoever needs its banks next has to draw them.
     if (frame.fresh) held.known = false;

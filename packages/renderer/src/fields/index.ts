@@ -36,7 +36,9 @@ import { Drying } from './crews/drying';
 import { Cattle } from './crews/cattle';
 import { Growers } from './crews/growers';
 import { DustWhirls } from './crews/whirls';
-import { drawPaddies, FARTHEST, type Patch } from './drawing';
+import type { AheadLink } from '../optional-programs';
+import { linkFieldGlyphs } from '../gpu-context';
+import { drawPaddies, FARTHEST, linkPaddies, type Patch } from './drawing';
 import {
   atWork,
   coverOf,
@@ -179,6 +181,8 @@ export class Fields {
   private tiles: readonly LifeTile[] = [];
   private taken: Taken | undefined;
   private view: FieldView | undefined;
+  /** Its programs, for `linkAhead`. */
+  readonly ahead: readonly AheadLink[] = [linkPaddies, linkFieldGlyphs];
   private crews: readonly Crew[];
   /** The texels of the blocks that nobody works, by their farms: they stay as they are. */
   private still = new WeakMap<Farm, { other: Farm; texels: Uint8Array }>();

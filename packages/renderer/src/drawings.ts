@@ -10,9 +10,9 @@ import { isFar } from './characters';
 import { drawMoving as drawMovers, layMoving, linkAgents } from './drawings/agents';
 import { drawBlackout } from './drawings/blackout';
 import { drawBlocks } from './drawings/blocks';
-import { linkBlocks } from './drawings/calm';
+import { linkBlocks, linkCalm } from './drawings/calm';
 import { linkClouds, shadeGround as shadeCharacters } from './drawings/clouds';
-import { drawDrifts } from './drawings/drifts';
+import { drawDrifts, linkDrifts } from './drawings/drifts';
 import { drawFirelight } from './drawings/firelight';
 import { drawFog } from './drawings/fog';
 import { drawLots } from './drawings/lots';
@@ -21,11 +21,13 @@ import { drawMud } from './drawings/mud';
 import { grounded, Marked, type Drawing, type DrawingFrame } from './drawings/frame';
 import { drawHandover, linkHandover } from './drawings/handover';
 import { linkGlide } from './drawings/glide';
+import { linkBridges } from './drawings/bridges';
 import { drawDrips } from './drawings/drips';
+import { linkShore, linkShoreTrees } from './drawings/shore';
 import { drawGlow } from './drawings/glow';
 import { drawGold } from './drawings/gold';
 import { drawHeadlightShadows } from './drawings/headlight-shadows';
-import { drawHeadlights } from './drawings/headlights';
+import { drawHeadlights, linkBeams, linkLit } from './drawings/headlights';
 import { drawLeafShadows } from './drawings/leaf-shadows';
 import {
   drawRoofs,
@@ -53,11 +55,13 @@ import {
   linkMarks,
 } from './drawings/streets';
 import {
+  AHEAD as TREES_AHEAD,
   drawBeds,
   drawFarPetals,
   drawLeaves,
   drawTrees,
   linkBeds,
+  linkLeaves,
   linkTrees,
 } from './drawings/trees';
 import { drawSunshine } from './drawings/sunshine';
@@ -67,8 +71,9 @@ import { findShown, linkLeans, linkTilt, markLeans, shownOf } from './drawings/t
 import { drawWallWeather } from './drawings/wall-weather';
 import type { GL } from './gpu';
 import type { Programs } from './gpu-context';
-import { compilerFull } from './optional-programs';
+import { compilerFull, type AheadLink } from './optional-programs';
 import { roadProgram } from './roads';
+import { SHADOWS_AHEAD } from './shadows';
 
 export { printMoving } from './drawings/agents';
 export { handingOver, keepGround } from './drawings/handover';
@@ -223,6 +228,31 @@ const NEAR = [
   linkHandover,
 ];
 const STREETS = [roadProgram, linkGround, linkFoul];
+/** What other views than the one on the screen take, in the order in which a zoom would miss them. */
+export const AHEAD: readonly AheadLink[] = [
+  roadProgram,
+  linkGround,
+  ...TREES_AHEAD,
+  linkRoofs,
+  linkWalls,
+  ...SHADOWS_AHEAD,
+  linkAgents,
+  linkGlide,
+  linkShade,
+  linkClouds,
+  linkMarks,
+  linkBeds,
+  linkHandover,
+  linkCalm,
+  linkLines,
+  linkShore,
+  linkShoreTrees,
+  linkBridges,
+  linkLeaves,
+  linkDrifts,
+  linkBeams,
+  linkLit,
+];
 
 /**
  * Asks for what this view is drawn with: before anything else does, since few programs compile at a

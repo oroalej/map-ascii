@@ -136,6 +136,9 @@ type Street = {
   /** When it comes on in the dusk, 0-1. */
   slot: number;
   lamps: Lamp[];
+  /** Where each of the heads is that it was made of (`keyOf`), and whose head that is. */
+  keys: readonly number[];
+  heads: readonly Lamp[];
   /** From its first lamp to its last, m. */
   length: number;
   on: boolean;
@@ -161,14 +164,12 @@ export type WaveScene = {
   told: unknown;
 };
 
-const keyOf = (lng: number, lat: number) => `${lng} ${lat}`;
-/** That of each lamp and streetlight, which are asked for again with every tile that comes. */
-const keys = new WeakMap<object, string>();
-const keyed = (one: object, lng: number, lat: number) => {
-  let key = keys.get(one);
-  if (key === undefined) keys.set(one, (key = keyOf(lng, lat)));
-  return key;
-};
+/**
+ * A place to a tenth of a meter as one whole number, as thousands of lamps are asked for again with
+ * every tile that comes. It is the same again some 33 degrees farther east.
+ */
+const keyOf = (lng: number, lat: number) =>
+  (Math.round((lng + 180) * 1e6) % 2 ** 25) * 2 ** 28 + Math.round((lat + 90) * 1e6);
 const ordinary = ({ state }: VisibleLamp) =>
   state === LampState.working || state === LampState.flicker || state === LampState.dead;
 
@@ -176,7 +177,7 @@ export class LampWave {
   /** Goes up with every change in what burns. */
   version = 0;
   private streets = new Map<number, Street>();
-  private lamps = new Map<string, Lamp>();
+  private lamps = new Map<number, Lamp>();
   /** The lamps that came last, and each one's own if it is a streetlight. */
   private known: { of: readonly VisibleLamp[]; own: readonly (Lamp | undefined)[] } | undefined;
   /** How many of the streets are on, 0-1, by how dark it is; none is known yet. */
@@ -269,7 +270,7 @@ export class LampWave {
   private know(lamps: readonly VisibleLamp[]) {
     if (this.known?.of === lamps) return;
     const before = this.lamps;
-    const streets = new Map<number, { at: LngLat; lamp: VisibleLamp; key: string }[]>();
+    const streets = new Map<number, { lamps: VisibleLamp[]; keys: number[] }>();
     for (const lamp of lamps) {
       if (!ordinary(lamp)) continue;
       const { patch } = WAVE;
@@ -277,23 +278,34 @@ export class LampWave {
         lamp.street ||
         Math.floor(sample(Math.floor(lamp.lng / patch), Math.floor(lamp.lat / patch), 0) * 2 ** 32);
       const all = streets.get(id);
-      const one = { at: [lamp.lng, lamp.lat] as const, lamp, key: keyed(lamp, lamp.lng, lamp.lat) };
-      if (all) all.push(one);
-      else streets.set(id, [one]);
+      const key = keyOf(lamp.lng, lamp.lat);
+      if (all) {
+        all.lamps.push(lamp);
+        all.keys.push(key);
+      } else streets.set(id, { lamps: [lamp], keys: [key] });
     }
     this.lamps = new Map();
     const last = this.streets;
     this.streets = new Map();
-    for (const [id, all] of streets) {
+    for (const [id, { lamps: all, keys }] of streets) {
+      const had = last.get(id);
+      // Most tiles that come bring no other lamps to most streets.
+      if (had?.keys.length === keys.length && had.keys.every((key, i) => key === keys[i])) {
+        keys.forEach((key, i) => this.lamps.set(key, had.heads[i]!));
+        this.streets.set(id, had);
+        continue;
+      }
       const { shares, length } = alongStreet(
-        all.map(({ at }) => at),
+        all.map(({ lng, lat }) => [lng, lat]),
         sample(id, 0, DRAWS.way) < 0.5,
       );
       const slot = sample(id, 0, DRAWS.slot);
-      const street: Street = last.get(id) ?? {
+      const street: Street = had ?? {
         id,
         slot,
         lamps: [],
+        keys: [],
+        heads: [],
         length,
         on: slot < (this.target ?? 0),
         at: -Infinity,
@@ -303,13 +315,14 @@ export class LampWave {
       };
       const roll = sample(id, 0, DRAWS.kind);
       street.length = length;
-      street.lamps = all.flatMap(({ at, lamp, key }, i) => {
+      street.lamps = all.flatMap((lamp, i) => {
+        const key = keys[i]!;
         // The heads of one post share it.
         if (this.lamps.has(key)) return [];
         const own =
           before.get(key) ??
           this.arrive(street, {
-            at,
+            at: [lamp.lng, lamp.lat],
             tip: lamp.pool,
             kind:
               roll < SHARE.sodium
@@ -326,12 +339,14 @@ export class LampWave {
         this.lamps.set(key, own);
         return [own];
       });
+      street.keys = keys;
+      street.heads = keys.map((key) => this.lamps.get(key)!);
       this.streets.set(id, street);
     }
     this.known = {
       of: lamps,
       own: lamps.map((lamp) =>
-        ordinary(lamp) ? this.lamps.get(keyed(lamp, lamp.lng, lamp.lat)) : undefined,
+        ordinary(lamp) ? this.lamps.get(keyOf(lamp.lng, lamp.lat)) : undefined,
       ),
     };
     this.count();
@@ -510,9 +525,7 @@ export class LampWave {
       hardware?.of === fixtures && hardware.known === known
         ? hardware.own
         : fixtures.map((fixture) =>
-            fixture.kind === 'streetlight'
-              ? this.lamps.get(keyed(fixture, ...fixture.base))
-              : undefined,
+            fixture.kind === 'streetlight' ? this.lamps.get(keyOf(...fixture.base)) : undefined,
           );
     const looks = Float32Array.from(own, (lamp) => (lamp?.whole ? lookOf(lamp) : LIT_LOOK));
     let out = hardware?.of === fixtures ? hardware.out : undefined;
