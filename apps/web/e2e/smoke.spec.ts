@@ -419,7 +419,7 @@ for (const city of cities) {
         await canvas.focus();
         await page.keyboard.press('ArrowRight');
         await page.keyboard.press('ArrowUp');
-        await openMenu(page);
+        await openMenu(page, 'Map');
         await coordinatesToggle(page).click();
         const coords = (await coordinatesReadout(page).textContent())!;
         // The URL follows the camera after a short debounce: wait until it shows this view.
@@ -442,7 +442,7 @@ for (const city of cities) {
           await other.goto(shared);
           await mapReady(other);
           await expect(other.getByLabel('Zoom')).toHaveText(/^z 15\.5 /);
-          await openMenu(other);
+          await openMenu(other, 'Map');
           await coordinatesToggle(other).click();
           await expect(coordinatesReadout(other)).toHaveText(coords);
         } finally {
