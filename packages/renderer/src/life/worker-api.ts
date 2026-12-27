@@ -190,7 +190,7 @@ export function configureLifeWorld(
   // Before the first of them comes, or they would be somewhere else a moment later.
   world.setFarmland(options.farmland);
   world.setRides(options.rides);
-  if (options.parking) world.setParking(options.parking);
+  if (options.parking) world.setParking(options.parking, options.crowds?.terminals);
   const stages = new LifeStages([
     () => world.setSeasons(options.seasons ?? []),
     () => {

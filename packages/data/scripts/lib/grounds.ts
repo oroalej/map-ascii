@@ -480,6 +480,7 @@ export const groundsOf = (packs: readonly LaidGrounds[], mapped: readonly Featur
   sites: packs.flatMap(({ id, site }) => (site ? [siteOf(id, site)] : [])),
   gardens: packs.flatMap(({ id, garden }) => (garden ? [gardenOf(id, garden)] : [])),
   forests: packs.flatMap(({ id, forest }) => (forest ? [forestOf(id, forest)] : [])),
+  yards: packs.flatMap(({ id, yards = [] }) => yards.map(({ ring }, i) => ({ id: `${id.replace('grounds/', '')}-${i + 1}`, ring: toMeter(open(ring)) }))), // prettier-ignore
 });
 
 /** What of them says where nothing else may be drawn (`takenBy`, greens.ts): mown ground, and water. */

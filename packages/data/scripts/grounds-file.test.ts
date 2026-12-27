@@ -1,6 +1,6 @@
 import { gzipSync } from 'node:zlib';
 import { expect, it } from 'vitest';
-import { groundsFrom, isWorked } from '@atlas/shared';
+import { groundsFrom, isWorked, type RuntimeTerminal } from '@atlas/shared';
 
 const generated = import.meta.glob('../../../apps/web/public/tiles/naga.grounds.json', {
   eager: true,
@@ -140,4 +140,23 @@ it('ships the road’s lights for as long as its pack says, inside the line that
       expect(spot[i]).toBeLessThan(Math.max(...box) + 1e-4);
     }
   }
+});
+
+const cities = import.meta.glob('../../content/cities/naga/city.json', {
+  eager: true,
+  import: 'default',
+});
+it('ships paved ground under all that stands in the yards of the eastbound terminal and by LCC', () => {
+  type Pack = { life: { crowds: { terminals: RuntimeTerminal[] } } };
+  const [{ life }] = Object.values(cities) as [Pack],
+    { yards = [] } = groundsFrom(file)!;
+  expect(yards).toHaveLength(3);
+  const [, ...paved] = life.crowds.terminals;
+  for (const { rows, lines } of paved)
+    for (const place of [
+      ...rows.flatMap(({ from, to }) => [from, to]),
+      ...lines.map(({ bay }) => bay),
+    ])
+      // prettier-ignore
+      expect(yards.some(({ ring }) => inRing(place, ring)), place.join()).toBe(true);
 });
