@@ -167,9 +167,9 @@ function shaken({ touches = [], placement, grid, view }: DrawingFrame): number[]
   return Array.from({ length: SHAKEN }, (_, i) => now.at(-1 - i) ?? [0, 0, 0, 0]).flat();
 }
 
-/** How much of the leaves' shadows there is: none by day, from afar, or in the legend's focus. */
-export const leafShade = ({ view, lighting, focused, crowned }: DrawingFrame): number =>
-  focused || crowned || isFar(view.camera) || lighting.u_lampDay > 0.75
+/** How much of the leaves' shadows there is: none by day, from afar, in the legend's focus, or on a slow machine. */
+export const leafShade = ({ view, lighting, focused, crowned, beams }: DrawingFrame): number =>
+  focused || crowned || beams === false || isFar(view.camera) || lighting.u_lampDay > 0.75
     ? 0
     : lighting.u_lampShow * (1 - ramp(characterMeters(view.camera), FAR));
 

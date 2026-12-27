@@ -72,9 +72,9 @@ export function grounded(gl: GL, { shown }: Pick<DrawingFrame, 'shown'>, draw: (
   gl.disable(gl.STENCIL_TEST);
 }
 
-/** So many lights of `stride` numbers each. */
 /** The light on a stage (stage-pass.ts), a texel a character, and how many characters the map has moved since. */
 export type StageLight = { texture: WebGLTexture; moved: readonly [number, number] };
+/** So many lights of `stride` numbers each. */
 export type ColoredLights = { list: Float32Array; stride: number; count: number };
 
 export type DrawingFrame = PickGrid & {

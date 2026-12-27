@@ -552,7 +552,8 @@ void main() {
   // Of a shadow that another light has thrown nothing is left in the beam: it is ground like that beside it.
   if (lit > 0.0 && inked(pick.rgb)) {
     pick.rgb = mix(pick.rgb, vec3(peakOf(pick.rgb)) * vec3(${BEAM.tint.map(float).join(', ')}), min(2.0 * lit, 1.0));
-    if (lit > 0.5) glyph = (glyph & 128) | ${LETTERS.indexOf(':')};
+    int own = glyph & 127;
+    if (lit > 0.5 && (own == ${LETTERS.indexOf('%')} || own == ${LETTERS.indexOf('&')})) glyph = (glyph & 128) | ${LETTERS.indexOf(':')};
   }
   glyph = heavier(glyph, pick.rgb, lit);
   bool drawn = glyph >= 128;

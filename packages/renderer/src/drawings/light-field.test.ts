@@ -46,6 +46,7 @@ const frame = (over: object = {}) =>
     slots: [80, 20],
     metersPerPx: PER_PX,
     agents: [],
+    weather: { lampDay: 0 },
     ...over,
   }) as unknown as DrawingFrame;
 function find(lamps: VisibleLamp[]) {
@@ -71,6 +72,20 @@ it('has a lamp shine on past its pool, a lantern less far, and counts little of 
   expect(flood!.reach).toBeCloseTo(12, 0);
 });
 
+it('has the lamps come on with the dark, and a market shine onto the screen from far off it', () => {
+  const at = (lampDay: number) => {
+    findLights(frame({ lamps: [lamp()], weather: { lampDay } }), place);
+    const { lights, count } = lightsFound();
+    return count ? lights[0]!.bright : 0;
+  };
+  expect(at(0)).toBe(1);
+  expect(at(0.5)).toBeGreaterThan(0.2);
+  expect(at(0.5)).toBeLessThan(0.8);
+  expect(at(0.76)).toBe(0);
+  const market = lamp(-70, { state: LampState.shop, east: east(-70 + 30) });
+  expect(find([market])).toHaveLength(1);
+});
+
 let draw: Mock;
 let gl: GL;
 let programs: Programs;
@@ -78,12 +93,10 @@ const targets = { cols: 10, rows: 10, sub: {}, subBase: {}, glyphTex: 'any' } as
 beforeEach(() => {
   vi.clearAllMocks();
   draw = vi.fn();
-  gl = new Proxy(
-    { drawArraysInstanced: draw },
-    {
-      get: (known, key: string) => (known[key] ??= /^[A-Z]/.test(key) ? key : vi.fn(() => ({}))),
-    },
-  ) as unknown as GL;
+  const known: Record<string, unknown> = { drawArraysInstanced: draw };
+  gl = new Proxy(known, {
+    get: (known, key: string) => (known[key] ??= /^[A-Z]/.test(key) ? key : vi.fn(() => ({}))),
+  }) as unknown as GL;
   programs = { optional: new Map([['light-field', { info: { program: {} } }]]) } as never;
 });
 const fire = { at: [17, 20], reach: 20, strength: 1 };

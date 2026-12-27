@@ -11,6 +11,7 @@ import { BULB, FLOOD, ROW_PAIR, SHOP } from '../life/config';
 import { tileAt } from '../life/headlight-shadows';
 import { LAMP_SHADE, RULE, TAIL, type Light } from '../life/lamp-shadows';
 import { LampState, type VisibleLamp } from '../life/lights';
+import { smoothstep } from '../life/sky';
 import { optionalProgram } from '../optional-programs';
 import type { ProgramInfo } from '../program-info';
 import { lngLatToTile, metersPerUnit } from '../raster/tile-space';
@@ -23,8 +24,8 @@ import { POLE } from './poles';
 
 /** At most so many lights a frame, and so many lamps and shops among them. */
 export const MOST = { lights: 400, lamps: 240 } as const;
-/** How far off the screen a light may be, m, that still counts on it. */
-const OUT = 22;
+/** From how dark it is on the lamps shine, to where they are at full. */
+const COMES = [0.25, 0.8] as const;
 /** Two lights nearer to each other than this, m, are one: a lone lamp's pool, and its color. */
 const SAME = 1.5;
 /** The heads of one post, which come one after the other, are one light too: less far apart than this, m. */
@@ -90,7 +91,9 @@ export function findLights(
   const [east, south] = [view.width * metersPerPx, view.height * metersPerPx];
   const seen = (x: number, y: number, by: number) =>
     x > -by && y > -by && x < east + by && y < south + by;
-  if (lamps?.length) {
+  // They come on as their pools do (shaders/glyph.ts `lamps`).
+  const lit = smoothstep(...COMES, 1 - (frame.weather.lampDay ?? frame.daylight));
+  if (lamps?.length && lit > 0) {
     const { tile, at } = placeLamps(lamps);
     const [wide, tall, left, top] = place(tile);
     const unit = metersPerUnit(tile);
@@ -100,12 +103,12 @@ export function findLights(
         (at[i + 1]! * tall + top) * metersPerPx,
       ];
       const reach = at[i + 2]! * unit;
-      if (!seen(x, y, Math.min(reach, OUT))) continue;
+      if (!seen(x, y, reach)) continue;
       const light = found < MOST.lamps && another();
       if (!light) break;
       const state = at[i + 4]!;
       const inside = state === LampState.shop;
-      Object.assign(light, { x, y, reach, bright: at[i + 3]!, inside, soft: state === LampState.flood }); // prettier-ignore
+      Object.assign(light, { x, y, reach, bright: at[i + 3]! * lit, inside, soft: state === LampState.flood }); // prettier-ignore
       light.high = inside ? LAMP_SHADE.high.low : LAMP_SHADE.high.lamp;
       light.up = at[i + 5]!;
     }
@@ -118,9 +121,10 @@ export function findLights(
   const { low } = LAMP_SHADE.high;
   if (fire) {
     const [x, y] = spot(fire.at);
-    const light = seen(x, y, OUT) && another();
+    const reach = fire.reach * TAIL.low;
+    const light = seen(x, y, reach) && another();
     // The house that burns stands round it.
-    if (light) Object.assign(light, { x, y, reach: fire.reach * TAIL.low, high: low, up: low, bright: fire.strength, inside: true }); // prettier-ignore
+    if (light) Object.assign(light, { x, y, reach, high: low, up: low, bright: fire.strength, inside: true }); // prettier-ignore
   }
   for (const { kind, vehicle, peddler, lng, lat } of agents) {
     if (kind !== 'person' || (vehicle !== 'cart' && !peddler?.lamp)) continue;
@@ -160,7 +164,7 @@ export function findLights(
       }
       if (pair) continue;
     }
-    if (light) Object.assign(light, { bright: Math.max(light.bright, bright), reach: all[at + 4]! * TAIL.low }); // prettier-ignore
+    if (light) Object.assign(light, { bright: Math.max(light.bright, bright) });
     else if (!(light = another())) return;
     else Object.assign(light, { x, y, bright, wayX: all[at + 2]!, wayY: all[at + 3]!, reach: all[at + 4]! * (round ? TAIL.low : 1), half: all[at + 5]!, high: Math.min(all[at + 6]!, LAMP_SHADE.high.lamp), up: all[at + 6]!, widens: all[at + 14]!, both: !!all[at + 16] }); // prettier-ignore
     light.wash = true;

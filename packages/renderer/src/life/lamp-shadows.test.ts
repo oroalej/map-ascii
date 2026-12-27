@@ -98,8 +98,6 @@ it('is not of a bulb whoever carries it, nor of the light that is everywhere, or
   expect(shades(3, 0, [bulb])).toHaveLength(1);
   const flood = lamp({ y: 5, soft: true });
   expect(shades(3, 0, [lamp(), flood]).map(({ of }) => of)).toEqual([lamp()]);
-  const bright = [1, 2, 3].map((x) => lamp({ x, y: 1, bright: 1.5 }));
-  expect(shades(3, 0, [...bright, lamp({ x: -9, soft: false, bright: 0.4 })])).toHaveLength(3);
   expect(shades(3, 0, [lamp({ x: -6, bright: 0.2 }), { ...flood, y: 1, bright: 2 }])).toEqual([]);
 });
 

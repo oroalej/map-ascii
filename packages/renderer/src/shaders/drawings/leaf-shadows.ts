@@ -38,7 +38,7 @@ const LEAF = {
 /** The light: how much larger a leaf is thrown for each m from the lamp's foot; and how much of it is light enough to read by. */
 const LIT = { grows: 0.012, full: 0.34 } as const;
 /** What a house leaves of the color of the ground behind it, where no other lamp shines. */
-const BEHIND = [0.4, 0.46, 0.66] as const;
+const BEHIND = [0.42, 0.45, 0.54] as const;
 /** The characters a leaf is drawn with: the target holds which one, by its place here. */
 const LEAVES = ["'", ',', '%', '&', '-', '|', '/', '\\'] as const;
 /** How many fronds a palm's shadow has, and how many limbs a tree's without leaves. */
@@ -179,7 +179,8 @@ void main() {
   vec2 all = fieldAt(slot);
   // How much of the light it is that comes to this place, and none behind a house.
   float light = lightAt(far);
-  light *= 1.0 - smoothstep(0.4, 0.8, (all.y - all.x) / max(light, 0.001));
+  // Whose light it is that they stop is not known: where enough comes for this one to be there, it is.
+  light *= max(1.0 - smoothstep(0.4, 0.8, (all.y - all.x) / max(light, 0.001)), smoothstep(0.6, 1.0, all.x / max(light, 0.001)));
   if (light < 0.02) discard;
   vec2 q = g / (v_crown.y * (1.0 + far * GROWS)) - stem, still = q;
   for (int i = 0; i < 3; i++) q = still - leanAt(q);

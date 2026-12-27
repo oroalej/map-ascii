@@ -3,7 +3,7 @@
  * away from every light near them, longer the farther off they are from it, and only as dark as that
  * light is among all there are. All of it is in m from the canvas's corner.
  */
-import { ramp } from './sky';
+import { ramp, smoothstep } from './sky';
 
 export const LAMP_SHADE = {
   /**
@@ -52,7 +52,7 @@ export const RULE = {
 } as const;
 /** How dark a shadow is where `own` of the light is kept off and `all` of it, with that, would be there. */
 export const darkOf = (own: number, all: number): number =>
-  ramp(own / (all + RULE.around), ...RULE.share) * ramp(own, ...RULE.from);
+  smoothstep(...RULE.share, own / (all + RULE.around)) * smoothstep(...RULE.from, own);
 
 /**
  * How far a lamp's light still throws shadows and thins those of others, to the radius of the pool that
@@ -114,7 +114,7 @@ export function rayTo(light: Light, x: number, y: number, ray: Ray): Ray {
   if (light.widens) {
     const across = side / (Math.max(half, 0.3) + light.widens * front);
     ray.light *= Math.max(0, 1 - across * across) ** 2;
-  } else if (!round) ray.light *= ramp(front / Math.max(ray.far, 0.001), 0, 0.6);
+  } else if (!round) ray.light *= smoothstep(0, 0.6, front / Math.max(ray.far, 0.001));
   return ray;
 }
 
