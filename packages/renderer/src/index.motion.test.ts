@@ -179,12 +179,18 @@ vi.mock('./scene', async (load) => {
 vi.mock('./ascii', async (load) => ({ ...(await load<object>()), asciiPass: vi.fn() }));
 const leaning = vi.hoisted(() => ({ shown: undefined as object | undefined }));
 const planted = vi.hoisted(() => ({ ready: false }));
-vi.mock('./screens/draw', () => ({ drawScreens: vi.fn(), lightsNow: vi.fn() }));
+vi.mock('./screens/draw', () => ({
+  drawScreens: vi.fn(),
+  lightsNow: vi.fn(),
+  LIGHT_AHEAD: [],
+  SCREENS_AHEAD: [],
+}));
 vi.mock('./drawings/tilt', () => ({ shownOf: () => leaning.shown }));
 vi.mock('./drawings', async () => ({
   TiltRead: (await import('./tilt-read')).TiltRead,
   linkDrawings: () => 0,
   AHEAD: [],
+  WEATHER_AHEAD: [],
   treesReady: () => planted.ready,
   streetsLined: () => false,
   awakeRoofs: () => new Float32Array(1),

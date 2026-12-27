@@ -10,6 +10,7 @@ import { drawUprights, pictures, tileAround, Uprights } from '../../drawings/upr
 import type { Box, Ground, Spot } from '../../fields/land';
 import { Way } from '../../fields/way';
 import { blocksOf, worksOn, type Block, type Works } from '../../life/rebuilding/plan';
+import { optionalProgram, type AheadLink } from '../../optional-programs';
 import { REBUILT_LOOK, rebuiltFragment, rebuiltVertex } from '../../shaders/grounds/rebuilt';
 import { besideWay } from '../roadwork/layout';
 import { drawRibbons, viewOf, type Laid } from '../drawing';
@@ -23,6 +24,9 @@ const LAID: Laid = {
   fragment: rebuiltFragment,
   far: REBUILT_LOOK.far,
 };
+/** Its program, for `linkAhead`: such a street is long, and soon in view. */
+export const linkRebuilt: AheadLink = (gl, programs) =>
+  optionalProgram(gl, programs, LAID.name, LAID.vertex, LAID.fragment);
 /** How far beside its curbs any of it is, m, and a lamp may be seen on a map that leans. */
 const BESIDE = 3.6;
 const LEANS = 12;

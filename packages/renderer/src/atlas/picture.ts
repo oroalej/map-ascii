@@ -356,15 +356,13 @@ export const stepShaders = (atlas: AtlasState, now: number): BootStage | undefin
     atlas.drawDirty = true;
     resetQualitySamples(atlas);
   }
+  const rests =
+    !atlas.travel.flight && now - Math.max(atlas.lastInput, atlas.readyAt ?? now) >= AHEAD_REST_MS;
   // A pass went without its program: draw again once another has linked, as nothing else may.
   if (moved && picture.programs.waiting) {
     picture.programs.waiting = false;
     atlas.drawDirty = true;
-  } else if (linkLater(picture.programs)) atlas.drawDirty = true;
-  else if (
-    !atlas.travel.flight &&
-    now - Math.max(atlas.lastInput, atlas.readyAt ?? now) >= AHEAD_REST_MS
-  )
-    linkAhead(atlas);
+  } else if (linkLater(picture.programs, rests)) atlas.drawDirty = true;
+  else if (rests) linkAhead(atlas);
   return bootStage;
 };

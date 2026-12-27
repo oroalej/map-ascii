@@ -10,6 +10,7 @@ import { OPEN_LOOK } from '../shaders/grounds/open';
 import type { Drawing } from '../drawings/frame';
 import { Ground, meet, type Box, type Spot } from '../fields/land';
 import { bandOf } from '../fields/way';
+import type { AheadLink } from '../optional-programs';
 import type { LngLatBounds } from '../life/procession';
 import type { skyAnchor } from '../life/sky';
 import type { LngLat, Troop } from '../wildlife/scene';
@@ -34,7 +35,7 @@ import { Open, type OpenDay } from './open';
 import { Studs } from './studs';
 import { Power } from './power';
 import { PowerPeople } from './power/people';
-import { dayOf, Rebuilt, streetOf } from './rebuilt';
+import { dayOf, linkRebuilt, Rebuilt, streetOf } from './rebuilt';
 import { Rebuilders } from './rebuilt/crew';
 import { RoadWork } from './roadwork';
 import { layRoads } from './roadwork/layout';
@@ -73,6 +74,8 @@ export class Grounds extends Troops {
   private readonly draws: readonly Drawing[];
   private readonly ground: Ground;
   private readonly open: Open;
+  /** The programs of what a zoom is most likely to meet, for `linkAhead`. */
+  readonly ahead: readonly AheadLink[];
 
   constructor(anchor: ReturnType<typeof skyAnchor>, laid: Laid) {
     super();
@@ -103,6 +106,7 @@ export class Grounds extends Troops {
     const [day, roads] = [() => this.day, laid.roads ?? []];
     const works = dayOf(day);
     const rebuilt = new Rebuilt(streets, ground, works);
+    this.ahead = streets.length ? [linkRebuilt] : [];
     // Each road that they pave has a crew and barriers of its own.
     const paved = roads.filter((road) => road.paving);
     const slabs = new Slabs(paved.map((road) => ({ way: layRoads([road], (at) => ground.meters(at)).site!.way, wide: road.wide, paving: road.paving! })), ground, day); // prettier-ignore

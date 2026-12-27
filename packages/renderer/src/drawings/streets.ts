@@ -26,7 +26,7 @@ import { mossiness } from '../life/moss';
 import { muddyUniforms, riverTone } from '../life/river-look';
 import { isSeasonalFixture } from '../life/seasonal';
 import { strawUniforms } from '../life/year';
-import { laterProgram, optionalProgram } from '../optional-programs';
+import { laterProgram, optionalProgram, type AheadLink } from '../optional-programs';
 import { ROAD_STRIDE, RoadRank } from '../raster/road-records';
 import { lngLatToTile, metersPerUnit } from '../raster/tile-space';
 import { roadPlace, type RoadTarget } from '../roads';
@@ -302,6 +302,10 @@ const linkWeather = (gl: GL, programs: Programs, foul: boolean) =>
 /** The whole ground in its turn, right after the fair one, while there is weather. */
 export const linkFoul = (gl: GL, programs: Programs) =>
   !programs.foul || linkWeather(gl, programs, true);
+/** The whole ground for a closer look, though nothing falls: the largest there is, so last of all. */
+export const WEATHER_AHEAD: readonly AheadLink[] = [
+  (gl, programs) => linkWeather(gl, programs, true),
+];
 /** Whether there is any of what the fair ground leaves out. */
 const isFoul = (uniforms: Readonly<Record<string, unknown>>) =>
   Object.keys(WEATHER).some((name) => {
