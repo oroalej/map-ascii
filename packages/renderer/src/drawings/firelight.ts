@@ -18,9 +18,9 @@ const link = (gl: GL, programs: Programs) =>
 /** Changes the picks by their color alone, as a blackout does (blackout.ts). */
 export const drawFirelight: Drawing = (gl, programs, targets, frame) => {
   const { fires, view, grid, placement, metersPerPx } = frame;
-  const glow = lampGlow(frame.lighting);
   if (!fires?.length || frame.focused) return;
   const info = link(gl, programs);
+  const glow = lampGlow(frame.lighting);
   if (!info || !glow) return;
   const around = new Array<number>(4 * MOST_FIRES).fill(0);
   let count = 0;
