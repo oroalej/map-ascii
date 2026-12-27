@@ -14,7 +14,17 @@ Before is `753067aa`, after `eba762fe`, which asks for it and for six smaller pr
 | Worst second, frames | 10, 11 | 15, 15, 14, 13 |
 | Frames a second on average | 41.6, 45.2 | 35.0, 38.0, 35.2, 34.3 |
 
-The lower average compares unlike things: "after" had a browser profile in which that program had never finished, so the driver compiled it all through the zoom, while "before" had it from the cache. (The 45.2 also started 5 s earlier than the others, with fewer people on the map.) A visitor's first zoom would have paid the same, so since `03ca65e2` a fair day doesn't ask for it until nobody has touched the map for 20 s. **Not measured yet:** the average of that version. At night nearly all runs were disturbed.
+The lower average compares unlike things: "after" had a browser profile in which that program had never finished, so the driver compiled it all through the zoom, while "before" had it from the cache. (The 45.2 also started 5 s earlier than the others, with fewer people on the map.) A visitor's first zoom would have paid the same, so since `03ca65e2` a fair day doesn't ask for it until nobody has touched the map for 20 s.
+
+A last round, `bff16a5e` (main) against `03ca65e2`, was cut short. By day, the quiet runs:
+
+| | Main, program in the cache | Main, program still compiling | After |
+| --- | --- | --- | --- |
+| Frames a second on average | 34.2 | 35.8, 32.0 | 42.6, 37.8, 42.3, 37.0 |
+| Longest gap, ms | 333 | 167, 183 | 133, 200, 100, 150 |
+| Worst second, frames | 10 | 15, 12 | 17, 14, 21, 15 |
+
+An uncounted run of main with the program in the cache had 39.0 on average. So the zoom is no slower than before, and whether it is faster can't be told from so few. There is no comparison at night.
 
 ## A steadier zoom, and the night, on a real PC (2026-12-27)
 
