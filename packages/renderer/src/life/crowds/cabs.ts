@@ -19,7 +19,6 @@ import {
   onward,
   placeIn,
   spacing,
-  STANDS,
   type Craft,
   type Lane,
   type Stand,
