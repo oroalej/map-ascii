@@ -92,7 +92,7 @@ void main() {
       float most = wide / max(length(ray), 0.05), times = up < 0.999 * l.high ? min(l.high / (l.high - up), most) : most;
       corner = from + ray * times;
       // As much of what is wide shines on a place as that is far from it.
-      soft = max(0.5 * l.size, row ? min(l.across, length(ray) * times) : 0.0) * (min(times, 30.0) - 1.0);
+      soft = max(0.5 * l.size, row ? 2.0 * min(l.across, length(ray) * times) : 0.0) * (min(times, 30.0) - 1.0);
     }
     low = min(low, corner - soft);
     high = max(high, corner + soft);
@@ -138,6 +138,7 @@ void main() {
   vec2 off = at - l.at, aside = vec2(l.way.y, -l.way.x);
   // Of what is wide the parts farther along than it is off hardly shine there.
   float side = dot(off, aside), spread = min(l.across, distance(from, at));
+  float facing = clamp(side, spread - l.across, l.across - spread);
   bool row = rowOf(l);
   vec2 front = l.at + l.way * clamp(dot(off, l.way), -l.along, l.along);
   int inside = 0, under = 0;
@@ -147,7 +148,7 @@ void main() {
     if (v_high.x <= 0.0 && all(lessThan(abs(foot), vec2(1.0)))) under++;
     if (dark <= 0.02 || top <= v_high.x) continue;
     // A pair of headlights throws two; what is wide is looked at all along.
-    float along = l.lamps ? l.across * float((i & 1) * 2 - 1) : clamp(side + spread * LOOKS[i].z, -l.across, l.across);
+    float along = l.lamps ? l.across * float((i & 1) * 2 - 1) : facing + spread * LOOKS[i].z;
     vec2 lamp = (row ? front + aside * along : from) + 0.5 * l.size * LOOKS[i].xy;
     // How far the ray goes, in its own two ways, for each m it is higher.
     vec2 rise = v_own * (moon ? -l.way : (lamp - v_at - here) / l.high);
