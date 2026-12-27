@@ -27,6 +27,7 @@ import {
   type Lane,
   type Stand,
 } from './stands';
+import { YARDS, type Yards } from './yards';
 import type { CrowdWalkers, Traffic, Trip } from './walkers';
 
 export const LINES = {
@@ -73,6 +74,7 @@ export const WAITS = {
   tricycle: 'Tricycle waiting in line (simulated)',
   pedicab: 'waiting for passengers (simulated)',
   jeepney: 'Jeepney waiting for passengers (simulated)',
+  van: 'Van waiting for passengers (simulated)',
   fare: 'Waiting for a ride (simulated)',
 } as const;
 
@@ -150,12 +152,16 @@ export class Lines {
     private readonly traffic: CabTraffic,
     /** Where pedicabs belong (rides.ts). */
     private readonly pedicabs: PedicabAreas = [],
-    /** The pack's own, and who walks there. */
-    private readonly marked?: { all: readonly RuntimeStand[]; walkers: CrowdWalkers },
+    /** The pack's own, who walks there, and the yards, which keep other lines away. */
+    private readonly marked?: {
+      all: readonly RuntimeStand[];
+      walkers: CrowdWalkers;
+      yards?: Yards;
+    },
   ) {}
 
   clear() {
-    for (const life of this.tiles()) life.called = life.scenes.lined = undefined;
+    for (const life of this.tiles()) life.called = life.kept = life.scenes.lined = undefined;
     for (const { cabs } of this.all) cabs.gone();
     this.all.length = 0;
     this.known = undefined;
@@ -301,6 +307,7 @@ export class Lines {
       apart = craft === 'tricycle' ? clears.tricycle : clears.others;
     return (
       // One of the pack's own that found no place keeps nobody away.
+      !this.marked?.yards?.middles.some((middle) => dist(middle, at) < YARDS.clears) &&
       this.middles.every((middle, i) => dist(middle, at) > apart || this.barren.has(ownKey(i))) &&
       !!this.leaves(net, craft, at, {
         x: at.x + at.hx * STANDS.joins,
@@ -311,14 +318,16 @@ export class Lines {
   }
 
   /** Has tricycles that drive by somewhere near rather turn into the streets of lines that are short. */
-  private call(hour: Hour, view: View, { plan }: CrowdNet) {
+  private call(hour: Hour, view: View, net: CrowdNet) {
+    const { plan } = net;
     for (const life of this.tiles()) {
-      life.called = undefined;
+      life.called = life.kept = undefined;
       life.scenes.lined = (spot) => {
         const p = plan.from(life.tile, spot);
         return this.all.some(({ stand, cabs }) => cabs.line.length > 0 && alongside(stand, p));
       };
     }
+    this.marked?.yards?.call(net, view);
     for (const line of this.all) {
       const { cabs, stand, comers } = line;
       if ((stand.craft === 'jeepney' && !comers) || cabs.line.length >= this.wants(line, hour))

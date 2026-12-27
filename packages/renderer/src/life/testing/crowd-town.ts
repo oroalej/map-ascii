@@ -58,6 +58,7 @@ export function crowdTown(
   rain = 0,
   rides?: RuntimeRides,
   stands?: RuntimeCrowds['stands'],
+  terminals?: RuntimeCrowds['terminals'],
 ) {
   const town = serviceTown(
     STREETS,
@@ -93,7 +94,7 @@ export function crowdTown(
     rain,
     date: { epochDay: 20_000, weekday, preview: false },
   });
-  world.setCrowds({ ...CROWDS, ...(stands && { stands }) });
+  world.setCrowds({ ...CROWDS, ...(stands && { stands }), ...(terminals && { terminals }) });
   const [[west, north], [east, south]] = [at([VIEW[0], VIEW[1]]), at([VIEW[2], VIEW[3]])];
   const bounds: [number, number, number, number] = [west, south, east, north];
   const crowds = () => world.crowds!;
@@ -102,8 +103,8 @@ export function crowdTown(
     crowds,
     bounds,
     parts: () => {
-      const { walkers, lines, trains, waves, net } = crowds() as unknown as CrowdParts;
-      return { walkers, lines, trains, waves, net: net! };
+      const { walkers, lines, yards, trains, waves, net } = crowds() as unknown as CrowdParts;
+      return { walkers, lines, yards, trains, waves, net: net! };
     },
     /** Everything the visitor sees, close up. */
     sees: (zoom = 18.5) =>
@@ -114,6 +115,7 @@ type Crowds = NonNullable<ReturnType<typeof serviceTown>['world']['crowds']>;
 type CrowdParts = {
   walkers: Crowds['walkers'];
   lines: Crowds['lines'];
+  yards: Crowds['yards'];
   trains: Crowds['trains'];
   waves: Crowds['waves'];
   net: Crowds['net'];

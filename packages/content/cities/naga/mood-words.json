@@ -3206,7 +3206,7 @@
     {
       "moods": ["honk"],
       "subjects": ["driver"],
-      "rides": ["car"],
+      "rides": ["car", "van"],
       "lines": [
         {
           "bcl": "Beep beep!",
@@ -3735,7 +3735,7 @@
     {
       "moods": ["angry"],
       "subjects": ["driver"],
-      "rides": ["jeepney", "tricycle"],
+      "rides": ["jeepney", "van", "tricycle"],
       "lines": [
         {
           "bcl": "Sayang an byahe!",
@@ -3940,7 +3940,7 @@
     {
       "moods": ["crying"],
       "subjects": ["driver"],
-      "rides": ["jeepney", "tricycle"],
+      "rides": ["jeepney", "van", "tricycle"],
       "lines": [
         {
           "bcl": "Huhu, mga pasahero ko...",
@@ -3998,7 +3998,7 @@
     {
       "moods": ["bored"],
       "subjects": ["driver"],
-      "rides": ["jeepney", "tricycle"],
+      "rides": ["jeepney", "van", "tricycle"],
       "lines": [
         {
           "bcl": "Mayo pang pasahero.",
@@ -4051,7 +4051,7 @@
     {
       "moods": ["rushing"],
       "subjects": ["driver"],
-      "rides": ["car", "jeepney", "tricycle", "motorcycle", "bus", "truck"],
+      "rides": ["car", "van", "jeepney", "tricycle", "motorcycle", "bus", "truck"],
       "lines": [
         {
           "bcl": "Vroooom!",
@@ -4150,7 +4150,7 @@
     {
       "moods": ["happy"],
       "subjects": ["driver"],
-      "rides": ["jeepney", "tricycle", "bus"],
+      "rides": ["jeepney", "van", "tricycle", "bus"],
       "lines": [
         {
           "bcl": "Salamat sa paglunad!",
@@ -4167,7 +4167,7 @@
     {
       "moods": ["smoke"],
       "subjects": ["driver"],
-      "rides": ["car", "motorcycle", "tricycle"],
+      "rides": ["car", "van", "motorcycle", "tricycle"],
       "lines": [
         {
           "bcl": "Vrrrrm!",
@@ -4322,7 +4322,7 @@
     {
       "moods": ["music"],
       "subjects": ["driver"],
-      "rides": ["car", "jeepney", "tricycle", "bus", "truck"],
+      "rides": ["car", "van", "jeepney", "tricycle", "bus", "truck"],
       "lines": [
         {
           "bcl": "Kusogan an radyo!",
@@ -4339,7 +4339,7 @@
     {
       "moods": ["calling"],
       "subjects": ["driver"],
-      "rides": ["jeepney"],
+      "rides": ["jeepney", "van"],
       "lines": [
         {
           "bcl": "Igwa pang lugar!",
@@ -4548,7 +4548,7 @@
     {
       "moods": ["hot"],
       "subjects": ["driver"],
-      "rides": ["jeepney", "tricycle", "truck"],
+      "rides": ["jeepney", "van", "tricycle", "truck"],
       "lines": [
         {
           "bcl": "Mayong aircon!",
@@ -4615,7 +4615,7 @@
     {
       "moods": ["rained"],
       "subjects": ["driver"],
-      "rides": ["car", "tricycle", "jeepney", "bus", "truck"],
+      "rides": ["car", "van", "tricycle", "jeepney", "bus", "truck"],
       "lines": [
         {
           "bcl": "Kakusog kan uran!",
@@ -4781,7 +4781,7 @@
     {
       "moods": ["hungry"],
       "subjects": ["driver"],
-      "rides": ["car", "jeepney", "tricycle", "motorcycle", "bus", "truck"],
+      "rides": ["car", "van", "jeepney", "tricycle", "motorcycle", "bus", "truck"],
       "lines": [
         {
           "bcl": "Gutom an drayber!",
@@ -4855,7 +4855,7 @@
     {
       "moods": ["tired"],
       "subjects": ["driver"],
-      "rides": ["car", "jeepney", "tricycle", "motorcycle", "bus", "truck"],
+      "rides": ["car", "van", "jeepney", "tricycle", "motorcycle", "bus", "truck"],
       "lines": [
         {
           "bcl": "Garahe na kita.",
@@ -8061,6 +8061,62 @@
           "bcl": "Milaor, Milaor! Larga na!",
           "en": "Milaor, Milaor! Leaving!",
           "fil": "Milaor, Milaor! Larga na!"
+        }
+      ]
+    },
+    {
+      "moods": ["calling"],
+      "subjects": ["driver"],
+      "rides": ["jeepney"],
+      "bound": "iriga",
+      "lines": [
+        {
+          "bcl": "Iriga! Iriga!",
+          "en": "Iriga! Iriga!",
+          "fil": "Iriga! Iriga!"
+        },
+        {
+          "bcl": "Iriga, may lugar pa!",
+          "en": "Iriga, still room!",
+          "fil": "Iriga, may lugar pa!"
+        },
+        {
+          "bcl": "Iriga, lunad na!",
+          "en": "Iriga, hop on!",
+          "fil": "Iriga, sakay na!"
+        },
+        {
+          "bcl": "Saro pa, Iriga!",
+          "en": "One more, Iriga!",
+          "fil": "Isa pa, Iriga!"
+        }
+      ]
+    },
+    {
+      "moods": ["calling"],
+      "subjects": ["driver"],
+      "rides": ["van"],
+      "bound": "lagonoy",
+      "lines": [
+        {
+          "bcl": "Lagonoy! Lagonoy!",
+          "en": "Lagonoy! Lagonoy!",
+          "fil": "Lagonoy! Lagonoy!"
+        },
+        {
+          "bcl": "Lagonoy, may lugar pa!",
+          "en": "Lagonoy, still room!",
+          "fil": "Lagonoy, may lugar pa!"
+        },
+        {
+          "bcl": "Lagonoy, lunad na!",
+          "en": "Lagonoy, hop on!",
+          "fil": "Lagonoy, sakay na!"
+        },
+        {
+          "bcl": "Saro pa, Lagonoy!",
+          "en": "One more, Lagonoy!",
+          "fil": "Isa pa, Lagonoy!"
         }
       ]
     },

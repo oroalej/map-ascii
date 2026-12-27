@@ -11,6 +11,7 @@ import {
   type RuntimeAccidents,
   type RuntimeCrowds,
   type RuntimeRides,
+  type RuntimeTerminal,
   type RuntimeRoutes,
   type WorkedGrounds,
   type RebuiltStreet,
@@ -279,6 +280,7 @@ export class LifeWorld {
     takeOff: (life, m) => this.takeOff(life, m),
     handOver: (from, to) => this.inspection?.handOver(from, to),
     crossings: () => this.junctions,
+    terminals: () => this.terminals,
     talk: () => ({
       emoji: this.emojiObserver,
       dialogue: this.momentOptions?.enabled === false ? undefined : this.momentOptions?.dialogue,
@@ -374,8 +376,11 @@ export class LifeWorld {
   setFlyways(config: readonly FlywayConfig[] | undefined) {
     this.flyways = config ?? [];
   }
+  /** Whose yards are no lots for others: known before there are crowds. */
+  private terminals: readonly RuntimeTerminal[] = [];
   /** The hours of the lots are in the levels of `visible()`; without them no car comes or goes. */
-  setParking(config: LotConfig | undefined) {
+  setParking(config: LotConfig | undefined, terminals: LifeWorld['terminals'] = []) {
+    this.terminals = terminals;
     this.lots.configure(config);
   }
   /** Whatever is in the way over part of a street. */

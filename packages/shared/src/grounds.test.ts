@@ -228,6 +228,18 @@ it('takes only a loading yard that is whole', () => {
     expect(takes(wrong), JSON.stringify(wrong)).toBe(false);
 });
 
+it('takes only a paved yard that has an outline', () => {
+  const takes = (yard: unknown) => isGrounds({ courses: [], ponds: [], yards: [yard] });
+  expect(takes({ id: 'terminal-1', ring })).toBe(true);
+  for (const wrong of [
+    { ring },
+    { id: 'terminal-1' },
+    { id: 'terminal-1', ring: ring.slice(1) },
+    null,
+  ])
+    expect(takes(wrong), JSON.stringify(wrong)).toBe(false);
+});
+
 it('takes only works whose things are whole', () => {
   const at = [...place, 0];
   const fan = { kind: 'fan', at, long: 1, wide: 1, high: 1, on: 6 };

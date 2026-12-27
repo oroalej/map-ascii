@@ -42,6 +42,7 @@ export const GroundKind = {
   closed: 'highway=construction',
   power: 'power=substation',
   docks: 'service=loading',
+  yard: 'amenity=bus_station',
   garden: 'highway=footway',
 } as const;
 /** How wide the carts' paths are, m, where the map only has a line. */
@@ -102,6 +103,7 @@ function groundsIn(
     streets: rebuilt = [],
     gardens = [],
     forests = [],
+    yards = [],
   }: Grounds,
   tile: TileAddress,
   era: number | undefined,
@@ -196,6 +198,17 @@ function groundsIn(
       cleared.push({ of: 'tree', in: [ring] });
       // The trucks stand where the map may still have a shed.
       if (paved) cleared.push({ of: 'building', in: [ring] });
+    }
+  if (era === undefined)
+    for (const { id, ring } of yards) {
+      area(ring, {
+        id: `grounds:${id}`,
+        class: 'paving',
+        kind: GroundKind.yard,
+        variant: 'concrete',
+        closed: true,
+      });
+      cleared.push({ of: 'tree', in: [ring.map(put)] });
     }
   if (era === undefined)
     for (const { id, bare, things } of works) {
