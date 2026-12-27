@@ -29,8 +29,12 @@ export function captureTap(
   f: TapCaptureFrame,
   readback: Pick<Readback, 'request'>,
   attachment: number,
+  /** Whether those in the picture that was clicked are still the ones the map knows. */
   current: () => boolean,
-  done: (tap: Omit<LifeTap, 'id'>) => void,
+  /** Called once: with nothing if they no longer are, or a read was dropped. */
+  done: (tap: Omit<LifeTap, 'id'> | undefined) => void,
+  /** Whether that picture is still there to be read, for what is only asked for after an answer. */
+  shown: () => boolean = current,
 ): boolean {
   // A click doesn't wait for room among the reads: what it pushes out is a hover's or a bubble's,
   // which are asked for again.
@@ -41,7 +45,7 @@ export function captureTap(
   if (nameHides(point, f)) return false;
   const folklore = folkloreHit(f.folklore, point, f.dpr);
   if (folklore && folklore.kind !== 'lower-half') {
-    if (current()) done({ ...tap, folklore: folklore.id });
+    done(current() ? { ...tap, folklore: folklore.id } : undefined);
     return true;
   }
   // Whoever is in the pointed cell first, then its crowd and fixtures, then whose drawing is there.
@@ -49,16 +53,17 @@ export function captureTap(
   const { col, row, sx, sy } = own;
   const fixture = () => {
     if (!tap.signal && !tap.carnival && !tap.candle) {
-      if (current()) done(tap);
+      done(current() ? tap : undefined);
       return;
     }
+    if (!shown()) return done(undefined);
     readLifeSurface(
       reads,
       attachment,
       surfaceOf(f),
       { col, row, sx, sy, cls: classId('life_person'), flags: CellBit.person, exposeCoarse: true },
       (visible, coarse) => {
-        if (visible === undefined || !current()) return;
+        if (visible === undefined || !current()) return done(undefined);
         done(
           visible
             ? tap
@@ -95,7 +100,7 @@ export function captureTap(
         surfaceOf(f),
         { col, row, sx, sy, cls: classId('life_person'), flags: CellBit.person },
         (visible) => {
-          if (visible === undefined || !current()) return;
+          if (visible === undefined || !current()) return done(undefined);
           if (visible) done({ ...tap, crowd: true });
           else fixture();
         },
@@ -123,7 +128,7 @@ export function captureTap(
       flags: f.life[offset + 2]! & LIFE_AGENT_MASK,
     },
     (visible) => {
-      if (visible === undefined || !current()) return;
+      if (visible === undefined || !current()) return done(undefined);
       if (visible) done({ ...tap, agent: f.agents.indexOf(agent) });
       else fixture();
     },

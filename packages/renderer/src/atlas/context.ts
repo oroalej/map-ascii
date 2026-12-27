@@ -42,6 +42,7 @@ export const onContextLost = (atlas: AtlasState, event: Event) => {
   bubbles.emoji.clear();
   atlas.canvas.style.cursor = pointer.hoverCursor = atlas.tools.on ? TOOL_CURSOR : '';
   pointer.hoverIndex = 0;
+  pointer.hoverPlace = undefined;
   atlas.emit('hover', { featureId: null, feature: null, point: null });
   cancelAnimationFrame(atlas.raf);
   if (picture.programs) deletePrograms(atlas.gl, picture.programs);
