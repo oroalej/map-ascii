@@ -23,6 +23,7 @@ import type {
   FestiveSeen,
   FestiveSound,
   FestiveTapKind,
+  MainsTap,
   Festivity,
   Parted,
 } from './festive/types';
@@ -265,7 +266,7 @@ export class Festive {
   }
 
   /** The one that answers a click, if any: whatever lies on top comes first. */
-  tap(clicked: FestiveClick): FestiveTapKind | undefined {
+  tap(clicked: FestiveClick): FestiveTapKind | MainsTap | undefined {
     const { frame } = this;
     if (!frame) return undefined;
     const click = this.stood(clicked);

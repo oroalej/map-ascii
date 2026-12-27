@@ -88,6 +88,21 @@ describe('blocks that are clicked', () => {
     expect(power.outages.map(({ id }) => id)).toEqual([2]);
   });
 
+  it('stay dark beside one that a light of the season trips, which a click on any of its lights ends', () => {
+    click(0);
+    power.trip(at(240), town, start, false);
+    power.tick(start + SECOND, false);
+    expect([0, 120, 240].map((east) => power.darkAt(at(east)))).toEqual([true, false, true]);
+    expect(power.whole).toBe(false);
+    // It has only just gone, and where there is light there is none to bring back.
+    expect(power.wake(at(240), start + SECOND, false)).toBe(false);
+    expect(power.wake(at(120), start + 2 * SECOND, false)).toBe(false);
+    expect(power.wake(at(240), start + 2 * SECOND, false)).toBe(true);
+    expect(power.revived).toBe(power.outage);
+    power.tick(start + 9 * SECOND, false);
+    expect([0, 240].map((east) => power.darkAt(at(east)))).toEqual([true, false]);
+  });
+
   it('never have a light flash, however fast somebody clicks', () => {
     let bright = 0;
     let on = true;
