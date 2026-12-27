@@ -18,7 +18,7 @@ vi.mock('../optional-programs', () => ({ optionalProgram: vi.fn() }));
 vi.mock('./headlights', () => ({ MOST: 60, headlightsNow: vi.fn() }));
 
 const lamps = (x: number, over: object = {}) =>
-  ({ x, y: 5, way: [1, 0], light: { reach: 24, strength: 1, ...over } }) as unknown as headlights.Lamps; // prettier-ignore
+  ({ x, y: 5, way: [1, 0], light: { reach: 24, strength: 1, cool: 0.25, ...over } }) as unknown as headlights.Lamps; // prettier-ignore
 const someone = { x: 20, y: 5, half: [0.35, 0.35], way: [1, 0] } as const;
 const camera = { lng: 123.19, lat: 13.62, zoom: 20 };
 const frame = (over: object = {}) =>
@@ -87,7 +87,7 @@ it('packs each vehicle whose light shows, with who stands in it', () => {
   const all = [lamps(10), lamps(12, { strength: 0.01 }), lamps(30)];
   expect(packHeadlightShadows(out, all, [someone], [], 10, 0.5)).toBe(2);
   expect([...out.subarray(0, 4)]).toEqual([100, 50, 1, 0]);
-  expect(out[6]).toBe(0.5);
+  expect([...out.subarray(6, 8)]).toEqual([0.5, 0.25]);
   // Straight ahead, some 10 m off; and the other one has passed them.
   expect([...out.subarray(8, 10)]).toEqual([1, 0]);
   expect(out[10]).toBeGreaterThan(10);

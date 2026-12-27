@@ -8,6 +8,7 @@ import {
   IN_WAY,
   inTheEyes,
   inTheWay,
+  leaning,
   type Stander,
 } from './headlights';
 import type { VisibleAgent } from './simulate';
@@ -30,6 +31,7 @@ it('gives lamps to motor vehicles that are out on the road, and to nobody else',
     expect(hasHeadlights(vehicle(type))).toBe(true);
   expect(hasHeadlights(vehicle('bicycle'))).toBe(false);
   expect(hasHeadlights(vehicle('car', { parked: true }))).toBe(false);
+  expect(hasHeadlights(vehicle('car', { dim: true }))).toBe(false);
   expect(hasHeadlights(vehicle('locomotive', { kind: 'train' }))).toBe(false);
   expect(hasHeadlights(vehicle('cart', { kind: 'person' }))).toBe(false);
 });
@@ -80,6 +82,14 @@ it('makes a short cone of fog, shorter by day but there, and the light swallowed
   expect(headlightsOf(vehicle('jeepney'), 1, 1, 0)).toBeUndefined();
   const braking = vehicle('jeepney', { lamps: { kind: 'brake' } });
   expect(headlightsOf(braking, 1, 1, 1)!.tail).toBeGreaterThan(day.tail);
+});
+
+it('comes from the side of the lamp that burns, or burns better', () => {
+  expect(leaning({ off: 0.7, lamps: [1, 1] })).toBe(0);
+  expect(leaning({ off: 0.7, lamps: [0, 1] })).toBeCloseTo(0.7);
+  expect(leaning({ off: 0.7, lamps: [1, 0] })).toBeCloseTo(-0.7);
+  expect(leaning({ off: 0.7, lamps: [1, 0.5] })).toBeLessThan(0);
+  expect(leaning({ off: 0, lamps: [1, 1] })).toBe(0);
 });
 
 const someone = (x: number, y: number, half: Stander['half'] = [0.35, 0.35]): Stander => ({
@@ -133,5 +143,7 @@ it('is in the eyes of whoever faces it, near and in the beam', () => {
   expect(minds(6, 4)).toBe(false);
   expect(minds(-6, 0)).toBe(false);
   expect(minds(IN_EYES.near + 1, 0)).toBe(false);
+  // One that glares is minded from farther off.
+  expect(minds(IN_EYES.near + 1, 0, [-1, 0], 1.2)).toBe(true);
   expect(minds(6, 0, [-1, 0], IN_EYES.strength / 2)).toBe(false);
 });

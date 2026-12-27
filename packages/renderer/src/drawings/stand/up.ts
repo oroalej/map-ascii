@@ -131,9 +131,9 @@ export function standUp(
     drawn[one] = slot;
     list[at] = list[at]! + dx + slot.from[0];
     list[at + 1] = list[at + 1]! + dy + slot.from[1];
-    // With how dim they are (movers/crowd.ts `dim`).
+    // With how dim they are (movers/crowd.ts `dim`), and what their headlights are like.
     list[at + 2] = slot.x + (list[at + 2]! % 1);
-    list[at + 3] = slot.y;
+    list[at + 3] = slot.y + (list[at + 3]! % 1);
     list[at + 4] = slot.cols;
     list[at + 5] = slot.rows;
     list[at + 9]! |= Flag.stands;
