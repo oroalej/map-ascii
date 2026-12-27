@@ -52,7 +52,13 @@ const LINES = ['got-off', 'after-mass', 'under-cover', 'next-ride'].map(
   }),
 );
 
-export function crowdTown(minutes: number, weekday = 2, rain = 0, rides?: RuntimeRides) {
+export function crowdTown(
+  minutes: number,
+  weekday = 2,
+  rain = 0,
+  rides?: RuntimeRides,
+  stands?: RuntimeCrowds['stands'],
+) {
   const town = serviceTown(
     STREETS,
     VIEW,
@@ -87,7 +93,7 @@ export function crowdTown(minutes: number, weekday = 2, rain = 0, rides?: Runtim
     rain,
     date: { epochDay: 20_000, weekday, preview: false },
   });
-  world.setCrowds(CROWDS);
+  world.setCrowds({ ...CROWDS, ...(stands && { stands }) });
   const [[west, north], [east, south]] = [at([VIEW[0], VIEW[1]]), at([VIEW[2], VIEW[3]])];
   const bounds: [number, number, number, number] = [west, south, east, north];
   const crowds = () => world.crowds!;

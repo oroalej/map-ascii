@@ -23,8 +23,11 @@ export const STANDS = {
   /** Whoever leaves needs so much of the street ahead, m, and joins it so far on. */
   ahead: 27,
   joins: 9,
-  /** People wait for a ride so far behind the line, m from the carriageway, and so far apart. */
-  queue: { off: 2.9, apart: 0.75, most: 10 },
+  /**
+   * People wait for a ride so far behind the line, m from the carriageway, and so far apart; and so
+   * far behind the door at the back of a jeepney.
+   */
+  queue: { off: 2.9, apart: 0.75, most: 10, door: 0.4 },
 } as const;
 
 /** The lane of a street that goes one way past a place, as the traffic knows it. */
@@ -39,8 +42,16 @@ export type Lane = {
 export type Stand = {
   craft: Craft;
   link: Link;
+  /** On the right (1) or the left (-1) of whoever drives that way. */
+  side: 1 | -1;
   /** Where the first one stands, m along the street; the others are behind it. */
   head: number;
+  /** How far on it joins the traffic, m. */
+  joins: number;
+  /** How far in the street they stand, where its lanes leave them room by the curb, m. */
+  inset?: number;
+  /** People wait before the first one instead of behind it. */
+  ahead?: boolean;
   slots: number;
   /** Doors nearby that passengers come from. */
   doors: readonly Point[];
@@ -53,14 +64,32 @@ export function beside(link: Link, at: number, off: number) {
   const { x, y, hx, hy } = pointOn(link, clamp(at, 0, link.length));
   return { x: x - hy * off, y: y + hx * off, hx, hy };
 }
+/** The middle of a street so far along it, or straight on from where this piece of it ends. */
+export function onward(link: Link, at: number) {
+  const p = beside(link, at, 0),
+    over = Math.max(0, at - link.length);
+  return { ...p, x: p.x + p.hx * over, y: p.y + p.hy * over };
+}
 /** Where one stands that is so far behind the first, m. */
 export const placeIn = (
-  { craft, link, head }: Pick<Stand, 'craft' | 'link' | 'head'>,
+  { craft, link, side, head, inset = 0 }: Pick<Stand, 'craft' | 'link' | 'side' | 'head' | 'inset'>,
   back: number,
-) => beside(link, head - back, link.width / 2 + STANDS.curb + VEHICLES[craft].width / 2);
+) =>
+  beside(
+    link,
+    head - back,
+    side * (link.width / 2 + STANDS.curb - inset + VEHICLES[craft].width / 2),
+  );
+/** How far behind the middle of a vehicle one gets in, m. */
+export const doorOf = (craft: Craft) =>
+  craft === 'jeepney' ? VEHICLES[craft].length / 2 + STANDS.queue.door : 0;
 /** Where the `i`th passenger waits. */
-export const waitsAt = ({ link, head }: Stand, i: number) =>
-  beside(link, head - i * STANDS.queue.apart, link.width / 2 + STANDS.queue.off);
+export const waitsAt = ({ craft, link, side, head, inset = 0, ahead }: Stand, i: number) =>
+  beside(
+    link,
+    head - doorOf(craft) - i * STANDS.queue.apart * (ahead ? -1 : 1),
+    side * (link.width / 2 + STANDS.queue.off - inset),
+  );
 
 export function laneAt(
   plan: Plan,
@@ -115,11 +144,11 @@ export function leadingTo(stand: Stand): { link: Link; pull: number }[] {
 }
 
 /** The doors along a street that those in line there are nearest to. */
-function doorsBy({ ground }: CrowdNet, link: Link, head: number): Point[] {
+export function doorsBy({ ground }: CrowdNet, link: Link, head: number, side: 1 | -1 = 1): Point[] {
   const doors: Point[] = [];
   for (let at = Math.max(1, head - 45); at < Math.min(link.length - 1, head + 14); at += 4) {
-    const from = beside(link, at, link.width / 2 + STANDS.queue.off);
-    const door = doorFrom(from, { x: -from.hy, y: from.hx }, ground, 16);
+    const from = beside(link, at, side * (link.width / 2 + STANDS.queue.off));
+    const door = doorFrom(from, { x: -from.hy * side, y: from.hx * side }, ground, 16);
     if (door) doors.push(door);
   }
   return doors;
@@ -150,7 +179,7 @@ export function standNear(
     for (const link of [one, one.back]) {
       let open = 0;
       for (let at = step; at <= link.length - STANDS.ahead; at += step) {
-        const place = placeIn({ craft, link, head: at }, 0);
+        const place = placeIn({ craft, link, side: 1, head: at }, 0);
         const lie = net.ground.at(place, VEHICLES[craft].width - 0.1, place, step);
         open = lie === 'open' ? open + 1 : 0;
         const slots = Math.min(most, (open + 1) >> 1);
@@ -161,7 +190,7 @@ export function standNear(
         // Right by one corner it is this street or none, so better one where somebody lives.
         if (craft === 'pedicab' && !doorsBy(net, link, at).length) continue;
         score = worth;
-        best = { craft, link, head: at, slots };
+        best = { craft, link, side: 1, head: at, joins: STANDS.joins, slots };
       }
     }
   }
