@@ -3,9 +3,18 @@ import { between, clamp, dist, type Point } from '../../math';
 import { GOALS, type Goal } from './goals';
 import type { CrowdNet } from './net';
 import type { Place } from './streets';
-import { backAlong, doorFrom, legsOf, trailAlong, type Door, type Leg, type Trail } from './trails';
+import {
+  backAlong,
+  doorFrom,
+  legsOf,
+  trailAlong,
+  type Door,
+  type Leg,
+  type Onto,
+  type Trail,
+} from './trails';
 import type { Company, CrowdScene } from './afoot';
-import type { CrowdWalkers } from './walkers';
+import type { CrowdWalkers, Trip } from './walkers';
 
 export const STREAMS = {
   /** How far a goal is at least, m. */
@@ -27,10 +36,17 @@ export type Stream = {
   /** How many are still to come, and s until the next. */
   left: number;
   wait: number;
+  /** What becomes of whoever got there, if they don't go in. */
+  then?: Trip['then'];
 };
 
-export function trailTo(net: CrowdNet, legs: readonly Leg[] | undefined, spread: number) {
-  const trail = legs && trailAlong(legs, net.ground, spread);
+export function trailTo(
+  net: CrowdNet,
+  legs: readonly Leg[] | undefined,
+  spread: number,
+  onto?: Onto,
+) {
+  const trail = legs && trailAlong(legs, net.ground, spread, onto);
   return trail && trail.length >= STREAMS.far ? trail : undefined;
 }
 /** From a place on a street to a goal, or the other way. */
@@ -65,13 +81,19 @@ export function pickGoal(
   return near[Math.floor(clamp(share ** 1.6, 0, 0.999) * near.length)]?.goal;
 }
 
-export type Who = { company: Company; pace: number; label: string; seed: number };
+export type Who = {
+  company: Company;
+  pace: number;
+  label: string;
+  seed: number;
+  umbrella?: boolean;
+};
 
 /** Sends the next one of a stream. `halfway`: they are somewhere on their way already. */
 export function sendAlong(
   walkers: CrowdWalkers,
-  { trail, scene, out, in: into, most }: Stream,
-  { company, pace, label, seed }: Who,
+  { trail, scene, out, in: into, most, then }: Stream,
+  { company, pace, label, seed, umbrella }: Who,
   rng: () => number,
   halfway = false,
 ): boolean {
@@ -85,7 +107,8 @@ export function sendAlong(
       ...{ out: from, in: to, from: from.at, to: to.at },
       aside: between(STREAMS.aside, rng()),
       rank: rng(),
-      umbrella: rng() < STREAMS.umbrella,
+      umbrella: umbrella ?? rng() < STREAMS.umbrella,
+      ...(then && { then }),
     },
     halfway ? from.at + rng() * (to.at - from.at) : undefined,
   );

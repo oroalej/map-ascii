@@ -123,6 +123,7 @@ export class Crowds {
           traffic.handBack(life, m, line, dir, at, v, this.guard),
       },
       world.rides?.config.pedicabs?.areas,
+      { all: config.stands ?? [], walkers: this.walkers },
     );
     this.trains = new TrainCrowds(this.walkers, this.lines, tiles, () => world.tracks.trains());
     this.waves = new Waves(tiles);
@@ -282,7 +283,7 @@ export class Crowds {
     const { plan } = net,
       view = bounds && new View(plan, bounds);
     const shown: Shown[] = [];
-    for (const { cab, craft, moves, calls } of this.lines.vehicles()) {
+    for (const { cab, craft, moves, calls, bound } of this.lines.vehicles()) {
       if (view && !view.near(cab, 5)) continue;
       const { x, y, hx, hy, mover } = cab,
         [lng, lat] = plan.lngLat(cab);
@@ -295,7 +296,7 @@ export class Crowds {
       };
       this.world.rides?.dress(mover, agent, seedOf(mover));
       if (craft === 'pedicab') agent.fieldLabel = `${agent.craftName} ${WAITS[craft]}`;
-      shown.push({ owner: mover, agent, doing: calls ? 'cab' : undefined });
+      shown.push({ owner: mover, agent, doing: calls ? 'cab' : undefined, bound });
     }
     return shown;
   }
@@ -330,7 +331,12 @@ function doingOf(one: CrowdWalker, wet: boolean): Doing | undefined {
   if (one.phase === 'stands') return 'cover';
   if (wet && soaks(one)) return 'soaked';
   const { scene } = one;
-  return scene === 'train' ? 'arrives' : scene === 'crossing' ? undefined : scene;
+  // On the way to a line nobody is in it yet.
+  return scene === 'train'
+    ? 'arrives'
+    : scene === 'crossing' || scene === 'line'
+      ? undefined
+      : scene;
 }
 
 function driven(plan: Plan, life: TileLife, m: Mover): Driven {
