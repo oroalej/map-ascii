@@ -173,7 +173,7 @@ export const linkAhead = ({ modules, picture, knobs, wild, gl }: AtlasState) => 
   if (!modules.drawings || !knobs.surfaces) return;
   // Each park's own come with what they draw.
   const links = [modules.drawings.AHEAD, wild.fields?.ahead, wild.water?.ahead];
-  for (const some of links) if (some && !linkNext(gl, picture.programs!, some)) return;
+  for (const some of links) if (some && linkNext(gl, picture.programs!, some)) return;
 };
 
 /** Before anything else asks for a program, and with a frame for each that has linked. */

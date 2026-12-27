@@ -104,7 +104,7 @@ export type Programs = LinkQueue & {
   compiling?: number;
   later?: LinkQueue['later'];
   ahead?: LinkQueue['ahead'];
-  asksAhead?: boolean;
+  asksAhead?: LinkQueue['asksAhead'];
   /**
    * The cells' light (shaders/cell-light.ts) hasn't linked: no shadows or water depth yet.
    */
