@@ -248,7 +248,7 @@ function dropsPass(
   // Behind the edge of a rain that comes over the city it pours at once.
   const rain = weather.front?.rain ?? weather.rain;
   const info = rain > 0 && optionalProgram(gl, programs, 'drops', fullscreenVertex, dropsFragment);
-  if (!info) return { u_rains: false, u_drops: lights };
+  if (!info) return { u_rains: false, u_drops: lights, u_veil: 0 };
   const px = metersPerCssPx(view.camera) / view.dpr;
   const middle = tilt?.middle.map((at, i) => (at + offset[i]!) / box[i]! - 0.5) as [number, number];
   const falls = weather.kind ?? 'downpour';
@@ -310,6 +310,8 @@ function dropsPass(
     u_rains: true,
     u_drops: target.drops.picks,
     u_rainColor: drops.ink.map((part, i) => part * rainColor[i]!),
+    // The lamps of the city shine through it.
+    u_veil: ramp(meters, ASCII.veil) * (weather.gloom ?? rain) * (1 - 0.6 * (frame.dark?.[0] ?? 0)),
   };
 }
 

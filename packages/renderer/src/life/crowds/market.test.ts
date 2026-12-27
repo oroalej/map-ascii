@@ -291,10 +291,13 @@ describe('those out for a walk by the river', () => {
     t.signs.rain = 1;
     t.step(0.05);
     expect(looks()).toBe(0);
+    // Counted, as an `expect` for each of them in each step takes most of the test's time.
+    let looked = 0;
     later(60, () => {
       t.step(0.05);
-      for (const [, , doing] of t.people()) expect(doing).not.toBe('view');
+      for (const [, , doing] of t.people()) if (doing === 'view') looked++;
     });
+    expect(looked).toBe(0);
     expect(t.folk().length).toBeGreaterThan(20);
   });
 });

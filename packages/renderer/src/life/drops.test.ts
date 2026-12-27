@@ -77,6 +77,23 @@ describe('drops', () => {
     expect(seen.length / cells.length).toBeLessThan(0.4);
   });
 
+  it('are fewer from far up, and still fewer of them bright', () => {
+    const from = (meters: number) => {
+      const drops = dropsOf('downpour', 1, blowing(60, 1.5), meters);
+      const seen = cells.flatMap(([x, y]) => dropOn(x, y, 100, drops) ?? []);
+      return [seen.length, seen.filter(({ bright }) => bright > 0.7).length / seen.length] as const;
+    };
+    const [close, far] = [from(0.4), from(4)];
+    expect(far[0]).toBeLessThan(0.75 * close[0]);
+    expect(far[1]).toBeLessThan(0.6 * close[1]);
+  });
+
+  it('never land as an `o` where people are one', () => {
+    expect(dropsOf('downpour', 1, null, 0.6).lands).toBe('o');
+    expect(dropsOf('downpour', 1, null, 1.2).lands).toBe(DROP_LOOKS.downpour.taps);
+    expect(dropsOf('drizzle', 1, null, 1.2).lands).toBe(DROP_LOOKS.drizzle.lands);
+  });
+
   it('come farther one after another as a wind gets up', () => {
     const seen = (strength: number) =>
       cells.map(([x, y]) => dropOn(x, y, 100, full('downpour', strength))?.glyph);
@@ -139,7 +156,7 @@ describe('drops on a map that leans', () => {
     expect(lettersAt([70, 2], calm)[0]).toBe('|');
     expect(lettersAt([110, 60], calm)[0]).toBe('\\');
     expect(lettersAt([110, 4], calm)[0]).toBe('/');
-    expect(lettersAt(MIDDLE, { ...calm, leans: { ...calm.leans, blown: [0, 0] } })).toEqual(['o']);
+    expect(lettersAt(MIDDLE, { ...calm, leans: { ...calm.leans, blown: [0, 0] } })).toEqual(['.']);
   });
 
   it('come from farther the farther out they are, and with the wind', () => {
