@@ -1,10 +1,9 @@
 import { describe, expect, it, vi } from 'vitest';
 import { STAMPS, type StampKind } from '../drawings/furniture';
 import type { StreetFixture } from '../life/fixtures';
-import { LampState } from '../life/lights';
 import { signalIdentity, type SignalOffsets, type SignalShift } from '../life/signals';
-import type { LampFixture } from '../power/lamps';
-import { pressed, SPARKS, sparks, TrafficLights, type Sight, type SignalFixture } from './signal';
+import type { Sight } from '../street-heads';
+import { pressed, SPARKS, sparks, TrafficLights, type SignalFixture } from './signal';
 import { marksAt } from './testing';
 import type { Pen } from './touches';
 
@@ -19,18 +18,12 @@ const head = (x: number, y: number, more: Partial<SignalFixture> = {}) =>
     midBlock: false,
     ...more,
   }) as unknown as SignalFixture;
-const lamp = (x: number, y: number) =>
-  ({
-    ...at(x, y),
-    kind: 'streetlight',
-    state: LampState.working,
-    seed: 0,
-  }) as unknown as LampFixture;
 /** A degree is a px here, and a character 8 by 14 of them. */
 const sight = (meters: number, walk = true): Sight => ({
-  project: (point) => point,
+  seen: ([x, y], high) => [x, y - 10 * high],
   box: [8, 14],
   meters,
+  leans: false,
   walk,
 });
 const NEAR = sight(0.08); // two rows of three characters
@@ -70,21 +63,33 @@ describe('a click on a traffic light', () => {
     expect(reach(sight(0.08, false), true).under(100, 100)).toBeDefined();
   });
 
+  it('is up on its post where the map leans, and not at its foot', () => {
+    const lights = new TrafficLights();
+    const under = (kind: SignalFixture['kind'], y: number, stands?: boolean) =>
+      lights.under([head(100, 100, { kind })], [100, y], { ...NEAR, leans: true, stands }, false, () => undefined); // prettier-ignore
+    expect(under('signal', 100 - 46)?.on).toBe(true);
+    expect(under('pedestrian-signal', 100 - 26)?.on).toBe(true);
+    expect(under('signal', 100)).toBeUndefined();
+    expect(under('signal', 100 - 46, false)?.on).toBe(false);
+    expect(under('signal', 100 - 46 + 12, true)?.on).toBe(true);
+  });
+
   it('knows whether it is right on it', () => {
     const { under } = reach(NEAR, false);
     expect(under(100, 90)!.on).toBe(true);
-    expect(under(115, 90)!.on).toBe(false);
+    // It keeps to whole characters, so half of one more may still be its drawing.
+    expect(under(115, 90)!.on).toBe(true);
+    expect(under(117, 90)!.on).toBe(false);
   });
 
   it('is for the nearest one, unless a streetlight is nearer', () => {
     const lights = new TrafficLights();
     const [one, other] = [head(100, 100), head(130, 100, { seed: 2 })];
-    const under = (x: number, lampAt: () => LampFixture | undefined = () => undefined) =>
-      lights.under([one, lamp(0, 0), other], [x, 100], NEAR, false, lampAt)?.signal;
+    const under = (x: number, lampAt: () => { off: number } | undefined = () => undefined) =>
+      lights.under([one, other], [x, 100], NEAR, false, lampAt)?.signal;
     expect([113, 114, 117, 118].map((x) => under(x))).toEqual([one, one, other, other]);
-    // The head of a lamp is at the end of its arm, and as wide.
-    expect(under(120, () => lamp(135, 100))).toBe(other);
-    expect(under(80, () => lamp(65, 100))).toBeUndefined();
+    expect(under(80, () => ({ off: 9 }))).toBe(one);
+    expect(under(80, () => ({ off: 7 }))).toBeUndefined();
     // Nobody asks for lamps where there is no traffic light, or right on one.
     const asked = vi.fn(() => undefined);
     under(300, asked);
@@ -136,7 +141,7 @@ describe('those that are out', () => {
     head(50, 0),
     head(5, 0),
     head(6, 0),
-    lamp(1, 1),
+    { ...at(1, 1), kind: 'streetlight', seed: 0 } as unknown as StreetFixture,
     head(7, 0, { seed: 2 }),
     head(8, 0, { seed: 2, midBlock: true }),
   ];

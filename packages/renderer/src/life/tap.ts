@@ -165,6 +165,8 @@ export type TapNote = {
   agent?: VisibleAgent;
   /** Where the thing that was tapped is, if the click only came near it. */
   at?: readonly [number, number];
+  /** How high up that is drawn on a map that leans, m. */
+  up?: number | undefined;
   /** Runs if nothing simulated answered. */
   otherwise?: () => void;
 };
