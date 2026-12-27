@@ -32,7 +32,7 @@ import { HELD_CLOCK_BASE, ORDINARY_CLOCK } from '../life/effect-clocks';
 import { DUSK } from '../life/lamp-day';
 import { headCellsGlsl, lampTintGlsl, LampState, lightByte, TORCH_LIGHT } from '../life/lights';
 import { PALAY_COVER_PAINT, PALAY_PAINT } from '../life/config';
-import { FixturePart, SIGNAL_LIGHT } from '../life/fixtures';
+import { FixturePart } from '../life/fixtures';
 import { BRAKE_COLOR, BRAKE_GLOW, FLASH_BEAM, FLASH_COLOR } from '../life/lamps';
 import {
   CROWN_LIGHT,
@@ -311,9 +311,6 @@ uniform sampler2D u_light;
 uniform float u_lampShow;
 uniform sampler2D u_fixtures;
 uniform vec3 u_fixturePaints[11];
-uniform bool u_signalGlow;
-uniform sampler2D u_signalLight;
-uniform float u_dpr;
 // Device px per dither dot on the fine cell steps (density.ts), else 0: there every pixel is
 // either ink or background, and partial coverage becomes an ordered pattern of dots.
 uniform float u_dither;
@@ -545,40 +542,6 @@ bool fixtureSurface(int cls, float height) {
   if (cls == u_vehicleOccluders.x || cls == u_vehicleOccluders.y || cls == u_vehicleOccluders.z) return false;
   return (u_cellBits[cls] & ${CellBit.person}) != 0 ||
     ((u_cellBits[cls] & ${CellBit.grounds}) != 0 && height == 0.0);
-}
-
-// A short colored approach ray and nighttime halo. The cached lookup names one source;
-// CSS-pixel distances keep the light compact at every zoom and device pixel ratio.
-vec3 signalGlow(vec2 grid, ivec2 cell, float night, bool allowed) {
-  if (!u_signalGlow || !allowed) return vec3(0.0);
-  vec4 lookup = texelFetch(u_signalLight, cell, 0);
-  if (lookup.a == 0.0) return vec3(0.0);
-  ivec2 source = cell + ivec2(floor(lookup.rg * 255.0 + 0.5)) - 128;
-  ivec2 size = textureSize(u_fixtures, 0);
-  if (any(lessThan(source, ivec2(0))) || any(greaterThanEqual(source, size))) return vec3(0.0);
-  vec4 fixture = texelFetch(u_fixtures, source, 0);
-  if (fixture.a == 0.0) return vec3(0.0);
-  int part = int(fixture.g * 255.0 + 0.5) & 63;
-  int phase = int(fixture.b * 255.0 + 0.5);
-  // Phase 3 is dark.
-  if (part != ${FixturePart.signal} || phase > 2) return vec3(0.0);
-  int cls = int(texelFetch(u_glyphs, source, 0).g * 255.0 + 0.5) & 63;
-  if (!fixtureSurface(cls, texelFetch(u_attr, source, 0).r)) return vec3(0.0);
-  float angle = floor(lookup.b * 255.0 + 0.5) * 6.28318530718 / 256.0;
-  vec2 direction = vec2(cos(angle), sin(angle));
-  vec2 delta = (grid - (vec2(source) + 0.5) * u_cell) / u_dpr;
-  float forward = dot(delta, direction);
-  float across = abs(dot(delta, vec2(-direction.y, direction.x)));
-  float reach = mix(${float(SIGNAL_LIGHT.dayLength)}, ${float(SIGNAL_LIGHT.nightLength)}, night);
-  float width = ${float(SIGNAL_LIGHT.halfWidth)} + max(0.0, forward) * ${float(SIGNAL_LIGHT.spread)};
-  float beam = 0.0;
-  if (forward >= 0.0 && forward < reach) {
-    beam = (1.0 - smoothstep(0.0, reach, forward)) * (1.0 - smoothstep(0.0, width, across)) *
-      mix(${float(SIGNAL_LIGHT.dayStrength)}, ${float(SIGNAL_LIGHT.nightStrength)}, night);
-  }
-  float falloff = 1.0 - smoothstep(0.0, ${float(SIGNAL_LIGHT.haloRadius)}, length(delta));
-  float halo = falloff * falloff * ${float(SIGNAL_LIGHT.haloStrength)} * night;
-  return u_fixturePaints[3 + phase] * (beam + halo) * fixture.a;
 }
 
 ${seasonal ? festivePulseGlsl : ''}
@@ -965,9 +928,8 @@ void main() {
   bool held = u_focus && focusedClass(bgClass);
   if (u_focus) back = held ? mix(back, u_accent, 0.25 * focusPulse()) : back * ${float(FOCUS_DIM)};
   back += focusGlow;
-  // Only a fixture's ink or a signal's glow asks for the surface under them.
-  bool fixtureAllowed = (fixture.a != 0.0 || u_signalGlow) && fixtureSurface(cls, attr.r);
-  vec3 signalHalo = signalGlow(grid, cell, night, fixtureAllowed);
+  // Only a fixture's ink asks for the surface under it.
+  bool fixtureAllowed = fixture.a != 0.0 && fixtureSurface(cls, attr.r);
 
   vec4 life = texelFetch(u_life, cell, 0);
   int shadowByte = int(life.a * 255.0 + 0.5);
@@ -1097,7 +1059,7 @@ void main() {
     }
     else if (u_dither > 0.0 && !smoothed) coverage = step(ditherAt, coverage);
   }
-  vec3 seen = fixtureOver(mix(back, color, coverage), fixture, inCell, cell, cls, attr.r, fixtureAllowed, levels.x) + signalHalo;
+  vec3 seen = fixtureOver(mix(back, color, coverage), fixture, inCell, cell, cls, attr.r, fixtureAllowed, levels.x);
   // With something in focus, the scene is opaque only there: the characters are lit by that.
   o_color = vec4(${misted('rainOver(seen)')}, u_focus && !held ? 0.0 : 1.0);
 }

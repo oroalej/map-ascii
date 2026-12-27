@@ -1,5 +1,6 @@
 /** A billboard as lines and flat pieces (drawings/upright.ts): its steel, its lamps, and its tarps as they are. */
 import { BILLBOARD, type BillboardLook } from '@atlas/shared';
+import { boxOf, STEEL_RIM, topOf, type Character, type Rim } from '../drawings/board-top';
 import type { Spot, Uprights } from '../drawings/upright';
 import { letter } from '../shaders/drawings';
 import { ADS, WAVES, type AdPicture, type BoardPicture } from './ads';
@@ -8,11 +9,14 @@ export const STEEL = {
   /** How far out its posts stand, as a share of half its width; and what holds it up from behind, m. */
   posts: 0.64,
   leans: 5,
-  /** The walk in front of it, and its lamps before that, m. */
+  /** The walk in front of a side, and its lamps before that, m, or at least so many rows of characters. */
   walk: 1,
   lamps: 2.2,
+  rows: 1.2,
   ink: 0xc6d0dc,
   dim: 0x8c97a6,
+  /** What an empty one is of, which nothing lights by night but the city around it (`TOP.unlit`). */
+  bare: 0xdfe7f4,
 } as const;
 
 /** A tarp on one side of a board, or off it. */
@@ -47,6 +51,7 @@ export function raiseBoard(
   board: Board,
   tarps: Tarps,
   powered: boolean,
+  character: Character,
 ) {
   const { at, single } = board;
   const { width, low, top, foot } = sizeOf(board);
@@ -58,8 +63,9 @@ export function raiseBoard(
     y + (along[1] * right + out[1] * front) * list.meter,
     high,
   ];
-  const half = width / 2,
-    post = half * STEEL.posts;
+  const box = boxOf(width / 2, character);
+  const { half, deep } = box;
+  const post = half * STEEL.posts;
   for (const right of [-post, post]) {
     list.line(spot(right, 0, foot), spot(right, 0, low), { ink: STEEL.ink, thick: true });
     if (single)
@@ -67,23 +73,30 @@ export function raiseBoard(
   }
   // Where its lower edge is right over the roof there is no room for one.
   if (low > foot + 1.8)
-    list.sheet(spot(-post, 0, foot + 1.2), spot(post, 0, foot + 1.2), spot(-post, 0, low), { front: 'truss', every: 4.5, ink: STEEL.dim }); // prettier-ignore
+    list.sheet(spot(-post, 0, foot + 1.2), spot(post, 0, foot + 1.2), spot(-post, 0, low), { front: 'legs', every: 4.5, ink: STEEL.dim }); // prettier-ignore
 
   const panel = (side: Side, from: number, to: number) => {
     const way = side ? -1 : 1;
     return [
-      spot(-half * way, 0, from),
-      spot(half * way, 0, from),
-      spot(-half * way, 0, to),
+      spot(-half * way, deep * way, from),
+      spot(half * way, deep * way, from),
+      spot(-half * way, deep * way, to),
     ] as const;
   };
   const lit = powered ? 1 : 0;
+  const bare = {
+    front: 'frame',
+    back: null,
+    every: 3,
+    ink: STEEL.bare,
+    lit: STEEL_RIM.lit,
+  } as const;
+  const rims: [Rim<BoardPicture>, Rim<BoardPicture>] = [STEEL_RIM, STEEL_RIM];
   ([0, 1] as const).forEach((side) => {
     const tarp = tarps[side];
     const up = !tarp || tarp.loose || tarp.torn !== undefined ? 0 : (tarp.up ?? 1);
     const high = low + (top - low) * up;
-    if (up < 1)
-      list.sheet(...panel(side, high, top), { front: 'frame', back: null, every: 3, ink: STEEL.dim }); // prettier-ignore
+    if (up < 1) list.sheet(...panel(side, high, top), bare);
     if (!tarp) return;
     const { ink } = ADS[tarp.ad]!;
     const printed = { back: null, ink, lit };
@@ -91,16 +104,20 @@ export function raiseBoard(
       list.sheet(...panel(side, low, top), { front: tarp.torn ? 'shreds~' : 'shreds', ...printed });
     else if (up > 0)
       list.sheet(...panel(side, low, high), { front: pictureOf(tarp), ...printed, fits: true });
+    // From above only the edge is seen by which it is fastened up there.
+    if (up === 1) rims[side] = { ink, lit, words: `rim${tarp.ad}` };
     // Its roll, at the edge that is let down or pulled up.
     if (tarp.up !== undefined && up < 1) {
       const [from, to] = panel(side, high, high);
       list.line(from, to, { ink, glyph: letter('=') });
     }
     const way = side ? -1 : 1;
-    list.line(spot(-half, way * STEEL.walk, low), spot(half, way * STEEL.walk, low), { ink: STEEL.dim }); // prettier-ignore
+    const [walk, lamps] = [deep + STEEL.walk, deep + Math.max(STEEL.lamps, STEEL.rows * character[1])]; // prettier-ignore
+    list.line(spot(-half, way * walk, low), spot(half, way * walk, low), { ink: STEEL.dim });
     for (const share of [-0.7, 0, 0.7])
-      list.stamp(spot(share * half, way * STEEL.lamps, low), 'flood', { on: powered ? 0 : -1 });
+      list.stamp(spot(share * half, way * lamps, low), 'flood', { on: powered ? 0 : -1 });
   });
+  topOf(list, spot, box, [low, top], rims, character);
   for (const tarp of tarps) {
     if (!tarp?.loose) continue;
     const { corner, along: runs, up, lies } = tarp.loose;
@@ -109,7 +126,7 @@ export function raiseBoard(
       from[1] + south * list.meter,
       from[2] + high,
     ];
-    const start = place(corner);
+    const start = lies ? place(corner) : place(corner, spot(0, tarp === tarps[1] ? -deep : deep, 0)); // prettier-ignore
     const front: BoardPicture = lies ? 'heap' : pictureOf(tarp);
     list.sheet(start, place(runs, start), place(up, start), { front, back: lies ? 'heap' : 'blank', ink: ADS[tarp.ad]!.ink, ...(!lies && { fits: true, lit }) }); // prettier-ignore
   }

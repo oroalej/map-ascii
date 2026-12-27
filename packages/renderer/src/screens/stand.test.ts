@@ -32,15 +32,18 @@ const recordsOf = (list: ReturnType<typeof screenList>) =>
 it('stands on its foot, dark before and with its frame behind, each seen from its own side alone', () => {
   const list = screenList();
   list.begin(tileAround({ lng: 123.19, lat: 13.62 }));
-  standSteel(list, screen);
+  standSteel(list, screen, [0.5, 1]);
   const records = recordsOf(list);
-  const posts = records.filter((one) => one[9]! % KINDS === Upright.line);
+  // Its top comes after them (drawings/board-top.test.ts).
+  const posts = records.filter((one) => one[9]! % KINDS === Upright.line && one[2] === 7);
   expect(posts.map((one) => [one[2], one[5]])).toEqual([[7, 2], [7, 2]]); // prettier-ignore
-  const sheets = records.filter((one) => one[9]! % KINDS === Upright.sheet);
+  const sheets = records.filter((one) => one[9]! % KINDS === Upright.sheet).slice(0, 2);
   expect(sheets.map((one) => list.pictures.names[one[10]! & 255])).toEqual(['off', 'back']);
   // It shines south, so its left is in the west; its back goes the other way.
   expect(sheets.map((one) => Math.sign(one[3]!))).toEqual([1, -1]);
-  for (const one of sheets) expect([one[10]! >> 8, one[11]]).toEqual([NOTHING, 0]);
+  for (const one of sheets) expect(one[10]! >> 8).toBe(NOTHING);
+  // Nothing of it is lit in front, and from behind its steel is seen by night too.
+  expect(sheets.map((one) => one[11]! > 0)).toEqual([false, true]);
 });
 
 it('has its picture before its steel, from left to right, and none while it is off', () => {
@@ -49,8 +52,11 @@ it('has its picture before its steel, from left to right, and none while it is o
     showPictures(list, [{ ...screen, ...over, x: 500, y: 100 }], { middle: [500, 400] }, [1, 2]);
     return recordsOf(list);
   };
-  const front = show();
+  const all = show();
+  const [front, edge] = [Upright.sheet, Upright.line].map((kind) => all.filter((one) => one[9]! % KINDS === kind)) as [number[][], number[][]]; // prettier-ignore
   expect(front).toHaveLength(8);
+  // Its upper edge, which is what is seen of it in the middle of the view, has the same colors.
+  expect(edge.map((one) => one[12])).toEqual(front.map((one) => one[12]));
   expect(front.map((one) => one[12])).toEqual(columns.map((color) => (color === RED ? 0xff0000 : 0x0000ff))); // prettier-ignore
   const wests = front.map((one) => one[0]!);
   expect([...wests].sort((a, b) => a - b)).toEqual(wests);

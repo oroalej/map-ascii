@@ -183,7 +183,7 @@ describe('fixturePass with palay', () => {
   };
 
   it('packs on a change of state, not per frame, and clears with Life off', () => {
-    const targets = { cols: 100, rows: 100, fixtureTex: {}, signalLightTex: {} } as CellTargets;
+    const targets = { cols: 100, rows: 100, fixtureTex: {} } as CellTargets;
     const at = (share: number): PalayFixture => ({
       ...strip(share, 20),
       from: [40, 50],

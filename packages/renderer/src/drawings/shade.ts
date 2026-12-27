@@ -12,7 +12,8 @@ import { closedSky } from '../life/sky';
 import { optionalProgram } from '../optional-programs';
 import type { Weather } from '../passes';
 import type { ProgramInfo } from '../program-info';
-import { shadeFragment, shadeVertex } from '../shaders/drawings/shade';
+import { DRAWN } from '../shaders/drawings/lamp-shadows';
+import { FROM, shadeFragment, shadeVertex } from '../shaders/drawings/shade';
 import { FALL, shadowFall } from '../sunlight';
 import { coverUniforms } from './cover';
 import { drawingUniforms, type DrawingFrame } from './frame';
@@ -45,7 +46,7 @@ let cast: WebGLTexture | undefined;
 export const casters = {
   clear: () => {
     count = 0;
-    cast = nightly.cast = undefined;
+    cast = nightly.cast = nightly.kept = nightly.lost = undefined;
   },
   /**
    * `one` of the instances, or -1: where its middle is and how far it reaches from there, along and
@@ -136,12 +137,14 @@ export function sunShade(
 }
 
 /** What the lights of the night shade in this frame (lamp-shadows.ts), once that is drawn. */
-export const nightly: { cast?: WebGLTexture | undefined } = {};
+export const nightly: Partial<Record<'cast' | 'kept' | 'lost', WebGLTexture | undefined>> = {};
+/** So much plainer a shadow by night counts for those: from where its characters are its own (lamp-shadows.ts). */
+const BY_NIGHT = FROM / DRAWN.from;
 
 /** What `feetGlsl` asks for; `none` is any texture, for a frame without shadows. */
 export const feetUniforms = (frame: DrawingFrame, none: WebGLTexture) => ({
   u_shade: cast ?? nightly.cast ?? none,
-  u_shaded: cast ? sunShade(frame.view.camera, frame) : nightly.cast ? 1 : 0,
+  u_shaded: cast ? sunShade(frame.view.camera, frame) : nightly.cast ? BY_NIGHT : 0,
 });
 
 type Target = {
@@ -188,7 +191,7 @@ export function castShade(
   if (target.slots !== slots.join()) {
     if (target.slots) gl.deleteTexture(target.texture);
     target.slots = slots.join();
-    target.texture = createTexture(gl, gl.RG8, gl.RG, ...slots);
+    target.texture = createTexture(gl, gl.RGBA8, gl.RGBA, ...slots);
     gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, target.texture, 0);
   }
   gl.viewport(0, 0, ...slots);

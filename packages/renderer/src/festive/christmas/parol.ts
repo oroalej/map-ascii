@@ -4,7 +4,7 @@
  * really is, so from afar it is a single light.
  */
 import { clamp, dimmed, mix, On, type Ink, type Stage } from '../../scenes/stage';
-import { GOLD, GREEN, RED, shine, WARM, WHITE } from './light';
+import { GLIMMERS, GOLD, GREEN, RED, shine, WARM, WHITE } from './light';
 
 /** What each is made in: colors close to each other that its light runs through. */
 const MAKES: readonly (readonly [Ink, Ink, Ink])[] = [
@@ -83,6 +83,8 @@ export type Glow = {
   on?: number;
   /** How far it lights the ground, m; as far as its size makes it if not told. */
   reach?: number;
+  /** It is one of the large ones over a street or on a lamp's post. */
+  star?: boolean;
 };
 
 /** One of them, `size` m across, with its middle at a place. */
@@ -92,7 +94,7 @@ export function parol(
   x: number,
   y: number,
   size: number,
-  { night, out, shows = 0, late = 0, on = 0, reach = 2.2 + 1.5 * size }: Glow,
+  { night, out, shows = 0, late = 0, on = 0, reach = 2.2 + 1.5 * size, star }: Glow,
 ) {
   if (!stage.sees(x, y, reach + size)) return;
   const make = CHOICE[own % CHOICE.length]!;
@@ -105,7 +107,7 @@ export function parol(
   if (lit) {
     // Even a small one tints whatever is beside it.
     const far = Math.max(reach, 1.9 * stage.wide) * (1 + 0.5 * shows);
-    shine(stage, x, y, far, TURNS[make]![first]!, night * (0.75 * breath + 0.6 * shows));
+    shine(stage, x, y, far, TURNS[make]![first]!, night * GLIMMERS[star ? 'star' : 'parol'] * (breath + 0.6 * shows)); // prettier-ignore
   }
   const col = Math.floor(x / stage.wide),
     row = Math.floor(y / stage.tall);

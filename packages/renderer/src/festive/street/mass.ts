@@ -132,7 +132,7 @@ export function altarScene(
     if (!isMark(stage) && during(progress, MASS.lines)) lines(stage, place);
     return;
   }
-  stage.glow(x, y, SHINES, 0xffdca0, 0.35 + 0.75 * night);
+  stage.glow(x, y, SHINES, 0xffdca0, 0.35 + 0.75 * night, 3.5);
   if (night > 0.2) stage.glow(...placed(place, 3, 0), 12, 0xfff0d0, 0.45 * night);
   const reach = Math.hypot(PLATFORM.broad, PLATFORM.deep);
   const [col0, row0] = [Math.floor(x / wide), Math.floor(y / tall)];

@@ -97,6 +97,7 @@ const someone = (x: number, y: number, half: Stander['half'] = [0.35, 0.35]): St
   y,
   half,
   way: [0, 1],
+  tall: 1.6,
 });
 const light = { off: 0.6, reach: 24, spread: 0.2 };
 const east = { x: 0, y: 0, way: [1, 0] } as const;
@@ -107,7 +108,11 @@ it('finds who stands in a beam: how far ahead, on which side, and how wide', () 
   expect(from).toBeCloseTo(8.35);
   expect(side).toBe(1);
   expect(half).toBeCloseTo(0.35);
-  expect(gap).toBeGreaterThan(2);
+  // Whoever is as tall as the lamps hang, or taller, keeps the light off all that is behind.
+  expect(gap).toBeGreaterThan(24);
+  // A cat only does for as far again.
+  const cat = { ...someone(5, 0, [0.25, 0.1]), tall: 0.35 };
+  expect(inTheWay(east, light, [cat])[0]![3]).toBeCloseTo(5, 0);
   const beside = [someone(8, 4), someone(-3, 0), someone(26, 0), someone(0.1, 0)];
   expect(inTheWay(east, light, beside)).toEqual([]);
 });
@@ -120,7 +125,9 @@ it('lights the near end of a vehicle in the way, and is dark behind it as wide a
   const [ahead] = inTheWay(east, light, [{ ...someone(12, 0, [3.5, 1]), way: [-1, 0] }]);
   expect(ahead![0]).toBeCloseTo(12 - 3.5 + 1.4);
   expect(ahead![2]).toBeCloseTo(1);
-  expect(across![3]).toBeGreaterThan(ahead![3]);
+  // A low one, whose shadow ends: from its near end on.
+  const low = [{ ...someone(12, 0, [3.5, 1]), tall: 0.4 }];
+  expect(inTheWay(east, light, low)[0]![3]).toBeLessThan(24);
 });
 
 it('keeps to the nearest few, nearest first', () => {

@@ -35,18 +35,21 @@ it('lights what is round the house, less and less, as far as it reaches', () => 
   expect([at(21), at(15, 15)]).toEqual([[0, 0, 0, 0], [0, 0, 0, 0]]); // prettier-ignore
   // A small one shines less, and less far.
   const small = packed(0.4, 9);
-  expect(small(0)[0]).toBeLessThan(0.5 * lit[0]!);
+  expect(small(8)[0]).toBeLessThan(0.9 * at(8)[0]!);
   expect(small(10)[0]).toBe(0);
 });
 
 it('leaves the brighter lights and the lamps’ heads what they are', () => {
   const out = new Uint8Array(SIZE * SIZE * 4);
   const lamp = lightByte(LampState.working, 7);
-  out.set([250, lamp, 0, 255], 4 * indexOf(8));
+  out.set([250, lamp, 0, 255], 4 * indexOf(18));
   out.set([20, lamp, 0, 255], 4 * indexOf(9));
   out.set([20, lamp, 255, 255], 4 * indexOf(10));
   const at = packed(1, 20, out);
-  expect([at(8), at(10)]).toEqual([[250, lamp, 0, 255], [20, lamp, 255, 255]]); // prettier-ignore
+  expect(at(10)).toEqual([20, lamp, 255, 255]);
+  // Both shine there, and the cell stays the lamp's.
+  expect(at(18)[0]).toBeGreaterThan(250);
+  expect(at(18)[1]).toBe(lamp); // prettier-ignore
   expect(at(9)[1]).toBe(FIRE);
 });
 

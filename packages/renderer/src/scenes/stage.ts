@@ -127,6 +127,8 @@ function inkOf(role: number, { paint, accent = 0xe9dcb8, crown = 0x9a7a62 }: Pai
       return paint;
   }
 }
+/** How large a lamp or a small fire is, m. */
+const LAMP_SIZE = 0.3;
 /** What burns or shines by itself. */
 const LIT: ReadonlySet<number> = new Set([Role.flame, Role.beak]);
 
@@ -154,6 +156,16 @@ export type StageView = {
   tilt?: Tilt | undefined;
 };
 
+/** A light on a stage that somebody has a shadow of: where, how high up, how far it shines and how large it is, m, and how brightly, 0-1. */
+export type StageLamp = {
+  x: number;
+  y: number;
+  high: number;
+  reach: number;
+  strength: number;
+  size: number;
+};
+
 /** Of `Stage.hearts`: right here. */
 export const MIDDLE = 128;
 
@@ -175,6 +187,8 @@ export class Stage {
   hearts = new Uint8Array(0);
   /** Light that falls on what is there, and how much of its own color that keeps. */
   light = new Uint8ClampedArray(0);
+  /** Which of it comes from one place, so that whoever stands in it has a shadow by night. */
+  lamps: StageLamp[] = [];
   /** What acts are on now draws in the air, over the crowns of trees. */
   aloft = false;
   /** What stands up on it, while the map leans and is near enough (festive.ts). */
@@ -200,6 +214,7 @@ export class Stage {
     this.rules.fill(0);
     this.hearts.fill(MIDDLE);
     this.light.fill(0);
+    this.lamps = [];
     for (let i = 3; i < size * 4; i += 4) this.light[i] = 255 * (1 - 0.6 * night);
     this.walkers?.open(view, time);
   }
@@ -330,8 +345,13 @@ export class Stage {
       this.mark(from[0] + (dx * i) / steps, from[1] + (dy * i) / steps, drawn, color, on);
   }
 
-  /** Light of a color on everything within `reach` m, the most in the middle. */
-  glow(x: number, y: number, reach: number, color: Ink, strength = 1) {
+  /**
+   * Light of a color on everything within `reach` m, the most in the middle. `high`: how high up its lamp
+   * or flame is, m, if it has one; many bulbs in a row or a crowd's candles throw no shadow.
+   */
+  glow(x: number, y: number, reach: number, color: Ink, strength = 1, high = 0) {
+    if (high && this.sees(x, y, reach))
+      this.lamps.push({ x, y, high, reach, strength, size: LAMP_SIZE });
     const { wide, tall, cols, rows, light } = this;
     const [r, g, b] = [(color >> 16) * strength, ((color >> 8) & 255) * strength, (color & 255) * strength]; // prettier-ignore
     const [left, right] = [Math.floor((x - reach) / wide), Math.ceil((x + reach) / wide)];

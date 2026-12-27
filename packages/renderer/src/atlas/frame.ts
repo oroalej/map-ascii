@@ -75,7 +75,6 @@ import { advanceNature, species } from './year';
 const SETTLE_MS = 150;
 /** How long a frame may take over fields that are new in the view, ms. */
 const FIELDS_MS = 3;
-const NO_POSTS: readonly never[] = [];
 
 /** Everybody who is drawn, with those who walk in a scene of the timeline or at an event. */
 const withStaged = (
@@ -156,14 +155,7 @@ const drawnNow = (
       screenSteel: atlas.screens.all?.drawSteel,
       venues: venuesNow(atlas),
       raised: inPast(atlas) ? undefined : atlas.raised.all,
-      boards: tilt && [
-        ...(atlas.billboards.all?.standing ?? []),
-        ...(atlas.screens.all?.standing ?? []),
-      ],
-      boardPosts: [
-        (tilt && atlas.billboards.all?.any && atlas.billboards.all.posts) || NO_POSTS,
-        atlas.screens.all?.posts ?? NO_POSTS,
-      ],
+      boards: [...(atlas.billboards.all?.standing ?? []), ...(atlas.screens.all?.standing ?? [])],
       boardLights: atlas.billboards.all?.glow,
       paddies: inPast(atlas) ? undefined : wild.fields?.draw,
       grounds: grounds?.draw,
@@ -194,8 +186,10 @@ const drawnNow = (
       blackout: outage ? true : told || atlas.weather.shower || atlas.tools.on ? false : undefined,
       veiled: !!atlas.mains.power?.veiled,
       storms: storming(atlas),
+      struck: atlas.weather.flash > 0 ? storm.bolts?.hit?.heard.at : undefined,
       fires: fire.shining,
       fieldFires: wild.fields?.fires,
+      beacon: outage?.beacon,
       nightLights: atlas.nightlife.all?.lights,
       screens: atlas.screens.all?.lit,
       lamps: atlas.lights.lampsShown ? atlas.lights.lit.all : undefined,
@@ -265,7 +259,7 @@ const drawOver = (
   stepScreens(atlas, time);
   // They are drawn with what stands still, and change no more often.
   if (fresh && !lifeActive(atlas)) stepRaised(atlas, []);
-  if (fresh) stepBillboards(atlas, !!tiltOf(atlas.tilt, v), weather.wind);
+  if (fresh) stepBillboards(atlas, weather.wind);
   const drawn = drawnNow(atlas, now, v, time, weather, playing, told, fresh);
   let printVehicles: (() => void) | undefined;
   asciiPass(gl, picture.programs, scene, picture.targets, {

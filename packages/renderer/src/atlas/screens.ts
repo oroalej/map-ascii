@@ -1,6 +1,7 @@
 import { characterMeters, isFar } from '../characters';
 import type { Screens, Tune } from '../screens';
 import { feelAt } from './answers';
+import { characterOf } from './billboards';
 import { type AtlasState, lifeActive } from './state';
 import { stormsHere } from './storm';
 import { groundAt, viewBounds } from './view';
@@ -28,6 +29,9 @@ const play = (atlas: AtlasState, { at, cue }: Tune, most: number) => {
   atlas.emit('cue', cue);
   feelAt(atlas, at, ['bigscreen'], 22, most);
 };
+
+/** Whether they are drawn, where there are any. */
+export const screensShow = (atlas: AtlasState) => !isFar(atlas.camera) && stormsHere(atlas);
 
 /** What the screens show now: they are of our own day, and no story is told with them. */
 export const stepScreens = (atlas: AtlasState, time: number) => {
@@ -69,7 +73,7 @@ export const screenAt = (atlas: AtlasState, point: Point, pointerType: string) =
   const { all } = atlas.screens;
   if (!all?.any || isFar(atlas.camera)) return false;
   const place = placeAt(atlas, point);
-  return !!place && !!all.at(place, slack(atlas, pointerType));
+  return !!place && !!all.at(place, slack(atlas, pointerType), characterOf(atlas));
 };
 
 /** The visitor clicked a screen: it goes on to its next ad, and whoever is before it looks up. */
@@ -77,7 +81,11 @@ export const pressScreen = (atlas: AtlasState, point: Point, pointerType: string
   if (!screenAt(atlas, point, pointerType)) return false;
   const now = performance.now() / 1000;
   const place = placeAt(atlas, point)!;
-  play(atlas, atlas.screens.all!.press(place, slack(atlas, pointerType), now)!, 2);
+  play(
+    atlas,
+    atlas.screens.all!.press(place, slack(atlas, pointerType), now, characterOf(atlas))!,
+    2,
+  );
   atlas.drawDirty = true;
   return true;
 };

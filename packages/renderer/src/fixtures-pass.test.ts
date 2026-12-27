@@ -11,7 +11,7 @@ it('updates flashing pedestrian lenses without reprojection and reports their in
   const upload = vi.fn(),
     project = vi.fn((x: number, y: number): [number, number] => [x, y]);
   const gl = { bindTexture: vi.fn(), pixelStorei: vi.fn(), texSubImage2D: upload } as unknown as GL;
-  const targets = { cols: 100, rows: 100, fixtureTex: {}, signalLightTex: {} } as CellTargets;
+  const targets = { cols: 100, rows: 100, fixtureTex: {} } as CellTargets;
   const resources = { map: { atlas: { index: () => 300 } } } as unknown as ThemeResources;
   const view: View = {
     camera: { lng: 0, lat: 0, zoom: 19 },
@@ -45,7 +45,7 @@ it('updates flashing pedestrian lenses without reprojection and reports their in
   expect(first.trafficSignals).toBe(false);
   // Its phases are the drawing's own (drawings/streets.ts).
   fixturePass(gl, targets, resources, view, placement, fixtures, flash + 0.5, false);
-  expect(upload).toHaveBeenCalledTimes(2);
+  expect(upload).toHaveBeenCalledTimes(1);
   expect(
     fixturePass(
       gl,
@@ -63,7 +63,7 @@ it('updates flashing pedestrian lenses without reprojection and reports their in
 it('keeps moving carnival coordinates cached', () => {
   const upload = vi.fn();
   const gl = { bindTexture: vi.fn(), pixelStorei: vi.fn(), texSubImage2D: upload } as unknown as GL;
-  const targets = { cols: 100, rows: 100, fixtureTex: {}, signalLightTex: {} } as CellTargets;
+  const targets = { cols: 100, rows: 100, fixtureTex: {} } as CellTargets;
   const resources = { map: { atlas: { index: () => 300 } } } as unknown as ThemeResources;
   const view: View = {
     camera: { lng: 0, lat: 0, zoom: 19.5 },
@@ -104,7 +104,7 @@ it('keeps moving carnival coordinates cached', () => {
   ).toBe(true);
   project.mockClear();
   fixturePass(gl, targets, resources, view, placement, fixtures, 5, false);
-  expect(upload).toHaveBeenCalledTimes(2);
+  expect(upload).toHaveBeenCalledTimes(1);
   expect(project).not.toHaveBeenCalled();
 });
 
@@ -115,7 +115,7 @@ it('caches viewport utility visibility and updates it when only the visible boun
     pixelStorei: vi.fn(),
     texSubImage2D: upload,
   } as unknown as GL;
-  const targets = { cols: 100, rows: 100, fixtureTex: {}, signalLightTex: {} } as CellTargets;
+  const targets = { cols: 100, rows: 100, fixtureTex: {} } as CellTargets;
   const resources = { map: { atlas: { index: () => 300 } } } as unknown as ThemeResources;
   const view: View = {
     camera: { lng: 0, lat: 0, zoom: 18.5 },
@@ -162,7 +162,7 @@ it('caches viewport utility visibility and updates it when only the visible boun
   expect(project).toHaveBeenCalled();
   targets.cols = 120;
   pass(zoomed, 2);
-  expect(upload.mock.calls.at(-2)!.at(-1)).toHaveLength(120 * 100 * 4);
+  expect(upload.mock.calls.at(-1)!.at(-1)).toHaveLength(120 * 100 * 4);
 });
 
 it('reports margin streetlights and signals once an offset-only pan brings them on screen', () => {
@@ -171,7 +171,7 @@ it('reports margin streetlights and signals once an offset-only pan brings them 
     pixelStorei: vi.fn(),
     texSubImage2D: vi.fn(),
   } as unknown as GL;
-  const targets = { cols: 100, rows: 100, fixtureTex: {}, signalLightTex: {} } as CellTargets;
+  const targets = { cols: 100, rows: 100, fixtureTex: {} } as CellTargets;
   const resources = { map: { atlas: { index: () => 300 } } } as unknown as ThemeResources;
   const view: View = {
     camera: { lng: 0, lat: 0, zoom: 19.5 },
@@ -221,7 +221,7 @@ it('caches projection and rebuilds only for phase, geometry, grid, or atlas chan
   const upload = vi.fn();
   // Only the texture-upload surface is needed by this CPU pass test.
   const gl = { bindTexture: vi.fn(), pixelStorei: vi.fn(), texSubImage2D: upload } as unknown as GL;
-  const targets = { cols: 100, rows: 100, fixtureTex: {}, signalLightTex: {} } as CellTargets;
+  const targets = { cols: 100, rows: 100, fixtureTex: {} } as CellTargets;
   const resources = { map: { atlas: { index: () => 300 } } } as unknown as ThemeResources;
   const view: View = {
     camera: { lng: 0, lat: 0, zoom: 19 },
@@ -259,23 +259,23 @@ it('caches projection and rebuilds only for phase, geometry, grid, or atlas chan
     },
   ];
   fixturePass(gl, targets, resources, view, placement, fixtures, 0, false);
-  expect(upload).toHaveBeenCalledTimes(2);
+  expect(upload).toHaveBeenCalledTimes(1);
   project.mockClear();
   fixturePass(gl, targets, resources, view, placement, fixtures, 0, false);
-  expect(upload).toHaveBeenCalledTimes(2);
+  expect(upload).toHaveBeenCalledTimes(1);
   expect(project).not.toHaveBeenCalled();
   const changed = Array.from({ length: 100 }, (_, i) => i).find(
     (t) => signalState(7, t).a !== signalState(7, 0).a,
   )!;
   fixturePass(gl, targets, resources, view, placement, fixtures, changed, false);
-  // Only its phase: what it lights stays where it is.
-  expect(upload).toHaveBeenCalledTimes(3);
+  // Only its phase.
+  expect(upload).toHaveBeenCalledTimes(2);
   expect(project).not.toHaveBeenCalled();
   fixturePass(gl, targets, resources, view, placement, fixtures, changed, true);
   expect(project).toHaveBeenCalled();
-  expect(upload).toHaveBeenCalledTimes(5);
+  expect(upload).toHaveBeenCalledTimes(3);
   fixturePass(gl, { ...targets }, resources, view, placement, fixtures, changed, false);
-  expect(upload).toHaveBeenCalledTimes(7);
+  expect(upload).toHaveBeenCalledTimes(4);
   fixturePass(
     gl,
     targets,
@@ -286,7 +286,7 @@ it('caches projection and rebuilds only for phase, geometry, grid, or atlas chan
     changed,
     false,
   );
-  expect(upload).toHaveBeenCalledTimes(9);
+  expect(upload).toHaveBeenCalledTimes(5);
   fixturePass(
     gl,
     targets,
@@ -297,11 +297,11 @@ it('caches projection and rebuilds only for phase, geometry, grid, or atlas chan
     changed,
     false,
   );
-  expect(upload).toHaveBeenCalledTimes(11);
+  expect(upload).toHaveBeenCalledTimes(6);
   fixturePass(gl, targets, resources, { ...view, dpr: 2 }, placement, fixtures, changed, false);
-  expect(upload).toHaveBeenCalledTimes(13);
+  expect(upload).toHaveBeenCalledTimes(7);
   fixturePass(gl, targets, resources, view, placement, [], changed, false);
-  expect(upload).toHaveBeenCalledTimes(15);
+  expect(upload).toHaveBeenCalledTimes(8);
   const empty = upload.mock.calls.at(-1)!.at(-1) as Uint8Array;
   expect(empty.every((b) => b === 0)).toBe(true);
 });

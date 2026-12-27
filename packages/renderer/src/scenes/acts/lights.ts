@@ -73,7 +73,7 @@ const CANDLE_SHINES = 5,
 function drawCandle(stage: Stage, { x, y, own, strength }: Light) {
   const beat = stage.beat(5, stage.dice(own, 3)) & 255;
   const flicker = 0.82 + 0.18 * stage.dice(own, 900 + beat);
-  stage.glow(x, y, CANDLE_SHINES, GLOW, strength * flicker * 0.7);
+  stage.glow(x, y, CANDLE_SHINES, GLOW, strength * flicker * 0.7, 0.3);
   if (strength < 0.35) return stage.mark(x, y, 'o', dimmed(WAX, 0.4));
   const flame = LICKS[Math.floor(stage.dice(own, 300 + beat) * LICKS.length)]!;
   stage.mark(x, y, flame, mix(FLAME, FLAME_HEART, flicker), On.lit);
@@ -85,7 +85,7 @@ function drawLantern(stage: Stage, { x, y, own, strength }: Light) {
   const swing = Math.sin(stage.time * 1.7 + stage.dice(own, 4) * 20) * 0.15;
   const red = dimmed(PAPER_RED, 0.75 * (1 - strength)),
     gold = dimmed(GOLD, 0.7 * (1 - strength));
-  stage.glow(x, y, LANTERN_SHINES, PAPER_RED, 0.6 * strength);
+  stage.glow(x, y, LANTERN_SHINES, PAPER_RED, 0.6 * strength, 2.2);
   const [col, row] = [Math.floor((x + swing) / wide), Math.floor(y / stage.tall)];
   if (wide < PAPER)
     for (const side of [-1, 1]) stage.set(col + side, row, side < 0 ? '(' : ')', red, On.lit);
@@ -99,7 +99,7 @@ const LAMP_SHINES = 9;
 /** A lamp over a door or a street: it burns steadily, and lights the ground all round it. */
 function drawLamp(stage: Stage, { x, y, own, strength }: Light) {
   const breath = 0.96 + 0.04 * Math.sin(stage.time * 7 + stage.dice(own, 10) * 20);
-  stage.glow(x, y, LAMP_SHINES, 0xffc070, strength * breath);
+  stage.glow(x, y, LAMP_SHINES, 0xffc070, strength * breath, 3);
   stage.mark(x, y, strength > 0.35 ? '*' : 'o', mix(0x8a7a60, 0xfff0c0, strength), On.lit | On.over); // prettier-ignore
 }
 

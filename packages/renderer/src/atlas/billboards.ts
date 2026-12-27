@@ -1,5 +1,7 @@
 import type { Billboards } from '../billboards';
+import { asciiBox } from '../ascii';
 import { characterMeters } from '../characters';
+import { metersPerCssPx } from '../grid';
 import type { WindNow } from '../life/wind';
 import { feelAt } from './answers';
 import { type AtlasState, lifeActive } from './state';
@@ -9,20 +11,31 @@ import { storming } from './weather';
 
 type Point = readonly [number, number];
 
-/** The billboards (billboards/): only a map that leans has any, so they are fetched with the first tilt. */
+/** From how much ground to a character on there are no billboards, m; before that they are fetched. */
+const FAR = 5;
+
+/** The billboards (billboards/), which are fetched once somebody is so near that they are drawn. */
 export class BillboardsState {
   all: Billboards | undefined;
   asked = false;
 }
 
-/** What they are like now: they are of our own day, and no story is told with them. */
-export const stepBillboards = (
-  atlas: AtlasState,
-  leans: boolean,
-  wind: WindNow | null | undefined,
-) => {
+/** How wide and tall a character is over the ground, m. */
+export const characterOf = ({ camera }: Pick<AtlasState, 'camera'>): [number, number] => {
+  const each = metersPerCssPx(camera);
+  const [wide, tall] = asciiBox(camera.zoom, 1);
+  return [wide * each, tall * each];
+};
+
+/** Whether they are drawn, where there are any: they are of our own day, and no story is told with them. */
+export const billboardsShow = (atlas: AtlasState) =>
+  characterMeters(atlas.camera) < FAR && stormsHere(atlas);
+
+/** What they are like now. */
+export const stepBillboards = (atlas: AtlasState, wind: WindNow | null | undefined) => {
   const { options, billboards, weather } = atlas;
-  if (!options.billboards?.length || (!leans && !billboards.all)) return;
+  const near = characterMeters(atlas.camera) < FAR;
+  if (!options.billboards?.length || (!near && !billboards.all)) return;
   if (!billboards.all) {
     if (billboards.asked) return;
     billboards.asked = true;
@@ -37,7 +50,7 @@ export const stepBillboards = (
     return;
   }
   const heard = billboards.all.step(
-    leans && stormsHere(atlas)
+    near && stormsHere(atlas)
       ? {
           time: atlas.people.lifePause.time,
           still: atlas.reducedMotion,
@@ -47,6 +60,7 @@ export const stepBillboards = (
           anchor: atlas.sky,
           agents: atlas.people.lifeAgents,
           zoom: atlas.camera.zoom,
+          character: characterOf(atlas),
           bounds: viewBounds(atlas),
           dark: atlas.mains.isDark,
         }
@@ -71,7 +85,12 @@ export const billboardAt = (atlas: AtlasState, point: Point) => {
   const seen = atlas.modules.tiltRead?.at(point);
   if (seen?.built || seen?.leaves) return undefined;
   const foot = seen?.thing ? seen.foot : point;
-  return all.at(groundAt(atlas, foot), atlas.sky, characterMeters(atlas.camera));
+  return all.at(
+    groundAt(atlas, foot),
+    atlas.sky,
+    characterMeters(atlas.camera),
+    characterOf(atlas),
+  );
 };
 
 /** The visitor clicked a billboard: its tarp waves, and whoever is near looks up. */

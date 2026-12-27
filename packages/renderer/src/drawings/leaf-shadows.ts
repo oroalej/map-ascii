@@ -1,6 +1,7 @@
 /**
  * The shadows of leaves in a streetlight by night (shaders/drawings/leaf-shadows.ts): each lamp that
- * burns throws those of the crowns beside it over the ground behind them. Which tree is beside which
+ * burns throws those of the leaves that hang lower than itself over the ground behind them; the trunks
+ * have theirs with all else that stands there (lamp-shadows.ts). Which tree is beside which
  * lamp is worked out here, and again only when the street hardware, the tiles or the leaves are
  * others. They are put on the ground as dark as the share of its light that they keep off (light-field.ts),
  * so another lamp that shines there makes them fainter, or leaves none; and so is what a house shades.
@@ -9,10 +10,10 @@ import { TREE_LOOKS } from '@atlas/shared';
 import { characterMeters, isFar, ramp } from '../characters';
 import { createTexture, setChangedUniforms, type GL } from '../gpu';
 import type { Programs } from '../gpu-context';
-import { STREETLIGHT } from '../life/config';
 import type { StreetFixture } from '../life/fixtures';
-import { TAIL } from '../life/lamp-shadows';
+import { ENDS, groundLight, reachOf, SOURCES } from '../life/light-sources';
 import { LampState, lightByte } from '../life/lights';
+import { CROWN_FROM, PALM_FROM } from '../life/still-casters';
 import type { YearNow } from '../life/year';
 import { optionalProgram, type AheadLink } from '../optional-programs';
 import type { ProgramInfo } from '../program-info';
@@ -28,32 +29,27 @@ import { crownOver, FLOOR } from '../trees';
 import { copyPicks, drawingUniforms, windUniforms, type Drawing, type DrawingFrame } from './frame';
 import { forgetField, lightField, linkField } from './light-field';
 
-/** Which trees are beside a lamp, m. */
+/** Which trees throw one in a lamp's light. */
 export const PAIR = {
-  /** From its head to their rim, and to their middle, at most. */
-  rim: 8,
-  middle: 14,
-  /** Heads as close together as this throw one shadow of a tree. */
+  /** There is to be so much of it where the shadow begins, lux. */
+  least: 1,
+  /** Heads as close together as this, m, throw one shadow of a tree. */
   heads: 3,
-  /**
-   * How much farther than a crown's far rim its shadow goes, of the way there from the lamp. A lantern
-   * hangs lower and throws it farther; a tree of less than so many m, less far.
-   */
-  past: { streetlight: 0.48, lantern: 0.62 },
-  tall: 5,
+  /** The leaves are in two layers: how far up they are of the part of a crown that is lower than the lamp. */
+  layers: [0.2, 0.7],
+  /** Of the way up to the lamp more than this counts for none: they would lie farther than its light goes. */
+  under: 0.92,
+  /** How large the sprays are that the shadow is drawn with, m: what a wide lamp blurs more than that is fainter. */
+  spray: 0.85,
 } as const;
-/**
- * The boughs of a tree whose rim is no more than so far from a head, m, hang about it, and throw their
- * leaves over the road too: how far round it they reach, m, how far the light throws them, and how
- * many leaves they have to the crown's.
- */
-export const BOUGHS = { rim: 3.5, radius: 2.9, reach: 9.5, leaves: 0.8 } as const;
+/** The lamps by the style of what they hang on. */
+const LAMPS = { streetlight: 'streetlight', lantern: 'lantern', bulb: 'lone' } as const;
 /** From how large a character is, m, the shadows go, to where they would be specks. */
 const FAR = [1.36, 1.6] as const;
 /** How far the leaves of a shaken tree swing, m, and how much later some boughs do, s. */
 const SWING = { far: 1.4, late: 0.07 } as const;
 
-/** Numbers a pair: the lamp, its byte and how far it would throw the shadow, m; the tree; how it is; the light. */
+/** Numbers a layer: the lamp, its byte and height; the tree; its leaves; the light (`leafShadowVertex`). */
 const PARTS = [4, 4, 4, 2] as const;
 export const STRIDE = 14;
 
@@ -69,14 +65,10 @@ export function leafPairs(
   const lamps = fixtures.flatMap((fixture) => {
     if (fixture.kind !== 'streetlight' || fixture.out || fixture.state === LampState.dead)
       return [];
-    const { style = 'streetlight' } = fixture;
-    // A lone bulb is too dim for one.
-    if (style === 'bulb') return [];
-    const { x, y } = lngLatToTile(on, ...fixture.tip);
-    const past = PAIR.past[style];
-    // No shadow goes farther than the light itself.
-    const reach = STREETLIGHT.radius * (style === 'lantern' ? TAIL.low : TAIL.lamp);
-    return [{ x, y, past, reach, byte: lightByte(fixture.state, fixture.seed) }];
+    const { style = 'streetlight', state, seed, tip } = fixture;
+    const { x, y } = lngLatToTile(on, ...tip);
+    const source = SOURCES[LAMPS[style]];
+    return [{ x, y, source, reach: reachOf(source, ENDS), byte: lightByte(state, seed) }];
   });
   const out: number[] = [];
   // Whose light already falls through a tree. Its seed is the same in each tile that has it.
@@ -89,26 +81,36 @@ export function leafPairs(
         const { x, y } = lngLatToTile(on, ...at);
         const [radius, tall] = [records[i + 2]! * metersPerUnit(tile), records[i + 3]!];
         const seed = records[i + 4]!;
+        const { look, kind } = treeLook(city, seed, records[i + 5]!);
+        const palm = TREE_LOOKS[look] === 'palm';
+        const from = tall * (palm ? PALM_FROM : CROWN_FROM);
+        const leaves = year ? treeNow(year, kind, seed).leaves : 1;
         for (const lamp of lamps) {
-          const far = Math.hypot(lamp.x - x, lamp.y - y) * unit;
-          // One may hang under a crown that is wider than that.
-          if (far > Math.max(PAIR.middle, radius) || far - radius > PAIR.rim) continue;
+          const { source, reach, byte } = lamp;
+          const { high, size, candela } = source;
+          // Leaves over a lamp shade the sky, and not the ground: of such a tree only the trunk is seen.
+          const top = Math.min(tall, PAIR.under * high);
+          if (from >= top) continue;
+          const [dx, dy] = [(lamp.x - x) * unit, (lamp.y - y) * unit];
+          if (Math.abs(dx) > reach + radius || Math.abs(dy) > reach + radius) continue;
+          const far = Math.hypot(dx, dy);
+          const layers = (palm ? [0] : PAIR.layers).flatMap((up) => {
+            const z = from + (top - from) * up;
+            // A crown is as round upright as it is from above.
+            const out = palm ? 0 : (2 * (z - from)) / (tall - from) - 1;
+            const wide = radius * Math.sqrt(Math.max(0, 1 - out * out));
+            const times = high / (high - z);
+            if (groundLight(source, Math.max(0, far - wide) * times) < PAIR.least) return [];
+            const blur = (size * z) / (high - z);
+            const plain = (PAIR.spray * times) / (PAIR.spray * times + blur);
+            return [[lamp.x, lamp.y, byte, high, x, y, wide, seed, +palm, leaves, z, plain, reach, candela]]; // prettier-ignore
+          });
+          if (!layers.length) continue;
           const others = lit.get(seed) ?? [];
           if (others.some((o) => Math.hypot(o.x - lamp.x, o.y - lamp.y) * unit < PAIR.heads))
             continue;
           lit.set(seed, [...others, lamp]);
-          const { look, kind } = treeLook(city, seed, records[i + 5]!);
-          const past = 1 + lamp.past * Math.min(1, tall / PAIR.tall);
-          const palm = Number(TREE_LOOKS[look] === 'palm');
-          const leaves = year ? treeNow(year, kind, seed).leaves : 1;
-          out.push(lamp.x, lamp.y, lamp.byte, (far + radius) * past, x, y, radius, seed);
-          out.push(palm, leaves, 0, 0, lamp.reach, 1);
-          if (palm || far - radius > BOUGHS.rim) continue;
-          // They grow from its side of the head.
-          const [east, south] = [x - lamp.x, y - lamp.y].map((way) => (way * unit) / (far || 1));
-          const [bx, by] = [lamp.x + east! / unit, lamp.y + south! / unit];
-          out.push(lamp.x, lamp.y, lamp.byte, BOUGHS.reach, bx, by, BOUGHS.radius, seed ^ 0x5a5a5a);
-          out.push(0, leaves * BOUGHS.leaves, (x - bx) * unit, (y - by) * unit, lamp.reach, 1);
+          for (const layer of layers) out.push(...layer);
         }
       }
     }
@@ -211,7 +213,7 @@ export const drawLeafShadows: Drawing = (gl, programs, targets, frame) => {
         u_shimmer: frame.lighting.u_shimmer,
         u_near,
         u_shaken: shaken(frame),
-        u_field: field,
+        u_field: field.field,
       },
       programs.fullUniforms,
     );
@@ -232,7 +234,7 @@ export const drawLeafShadows: Drawing = (gl, programs, targets, frame) => {
       ...drawingUniforms(targets, frame),
       u_picks: frame.picks,
       u_leaf: target.leaf,
-      u_field: field,
+      u_field: field.field,
       u_near,
       u_floor: FLOOR,
       u_over: crownOver(),

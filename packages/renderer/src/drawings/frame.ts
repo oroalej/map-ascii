@@ -21,10 +21,12 @@ import type { Sun } from '../life/sun';
 import type { FrameLighting, Weather } from '../passes';
 import type { RoadLayers } from '../roads';
 import type { SceneTarget } from '../scene';
+import type { StageLamp } from '../scenes/stage';
 import type { Heave, LngLat } from '../wildlife/scene';
 import type { CityTrees } from '../species';
 import type { Slapping } from '../storm/sights';
 import type { Tilt } from '../tilt';
+import type { Beacon } from '../power/beacon';
 import type { Stand } from './stand';
 import type { Beam } from '../touch/flashlight';
 import type { NightLight } from '../nightlife';
@@ -73,8 +75,24 @@ export function grounded(gl: GL, { shown }: Pick<DrawingFrame, 'shown'>, draw: (
   gl.disable(gl.STENCIL_TEST);
 }
 
-/** The light on a stage (stage-pass.ts), a texel a character, and how many characters the map has moved since. */
-export type StageLight = { texture: WebGLTexture; moved: readonly [number, number] };
+/**
+ * Draws light from below on whatever is there, but not on what hangs so high over the street that from
+ * right above it hides it, as the top of a billboard does (`Uprights.aloft`): that has both marks.
+ */
+export function belowBoards(gl: GL, draw: () => void) {
+  gl.enable(gl.STENCIL_TEST);
+  gl.stencilFunc(gl.NOTEQUAL, Marked.trees | Marked.stands, OFF_GROUND);
+  gl.stencilOp(gl.KEEP, gl.KEEP, gl.KEEP);
+  draw();
+  gl.disable(gl.STENCIL_TEST);
+}
+
+/** The light on a stage (stage-pass.ts), a texel a character, and its lamps, m from its corner; and how many characters the map has moved since. */
+export type StageLight = {
+  texture: WebGLTexture;
+  lamps: readonly StageLamp[];
+  moved: readonly [number, number];
+};
 /** So many lights of `stride` numbers each. */
 export type ColoredLights = { list: Float32Array; stride: number; count: number };
 
@@ -108,11 +126,9 @@ export type DrawingFrame = PickGrid & {
   raised?: { draw: Drawing; raises: (site: VisibleAgent) => boolean } | undefined;
   /** Draws the city's sports complexes (gatherings/). */
   venues?: Drawing | undefined;
-  /** Those and the LED screens that stand there, for what they shade (pole-shadows.ts). */
+  /** Those and the LED screens, for what they shade (pole-shadows.ts, standing.ts). */
   boards?: readonly Board[] | undefined;
-  /** Where they have posts on the ground: lists that are the same ones from frame to frame. */
-  boardPosts?: readonly (readonly (readonly [number, number])[])[] | undefined;
-  /** What the billboards throw on the ground by night (billboards/ `GLOW`). */
+  /** What the billboards throw on the ground by night (billboards/ `glowOf`). */
   boardLights?: readonly Shine[] | undefined;
   /** Draws the rice plots, in a city that has them (fields/). */
   paddies?: Drawing | undefined;
@@ -163,6 +179,10 @@ export type DrawingFrame = PickGrid & {
   screens?: readonly LitScreen[] | undefined;
   /** The lines of fire that creep over the fields by night (fields/burning.ts). */
   fieldFires?: readonly FieldFire[] | undefined;
+  /** Where the lightning whose light is on the map now has struck something in view (storm/bolt.ts). */
+  struck?: LngLat | undefined;
+  /** The amber light that turns on the truck of whoever mends a line (power/beacon.ts). */
+  beacon?: Beacon | undefined;
   /** The strings of bulbs where people sit outside (nightlife/lights.ts). */
   nightLights?: readonly NightLight[] | undefined;
   /** The lamps and shops that light the cells while it is dark (life/lights.ts `packLights`). */

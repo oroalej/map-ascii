@@ -5,7 +5,8 @@ import { DEFAULT_CELLS } from '../density';
 import { metersPerCssPx } from '../grid';
 import { gridArraysBuilt } from './testing/allocations';
 import type { TilePoint } from '../raster/geometry';
-import { BEAM, BULB, CANDLE, FLOOD, LANTERN, SHOP, STREETLIGHT } from './config';
+import { BEAM, CANDLE, FLOOD, STREETLIGHT } from './config';
+import { groundLight, POOLS, seenOf, SOURCES } from './light-sources';
 import {
   lampCondition,
   LAMP_STRIDE,
@@ -239,7 +240,7 @@ describe('packLights', () => {
 
   it('still lights a streetlight’s pool in the finest cells of the closest zoom', () => {
     const { width, height } = DEFAULT_CELLS.steps.at(-1)!;
-    const radius = STREETLIGHT.radius / metersPerCssPx({ lng: 0, lat: 45, zoom: MAX_ZOOM });
+    const radius = POOLS.streetlight.reach / metersPerCssPx({ lng: 0, lat: 45, zoom: MAX_ZOOM });
     const [rx, ry] = [radius / width, radius / height!];
     const wide = { ...grid, cols: Math.ceil(2 * rx) + 4, rows: Math.ceil(2 * ry) + 4 };
     const [x, y] = [Math.floor(wide.cols / 2) + 0.5, Math.floor(wide.rows / 2) + 0.5];
@@ -247,6 +248,25 @@ describe('packLights', () => {
     const near = lamp(x, y, LampState.working);
     packLights(out, wide, [{ ...near, east: [x + rx, y], north: [x, y - ry] }]);
     expect(out[(Math.floor(y) * wide.cols + Math.floor(x)) * 4]).toBe(255);
+  });
+
+  it('adds up the light of all lamps, and gives a cell the color of the strongest', () => {
+    const out = new Uint8Array(grid.cols * grid.rows * 4);
+    const at = (x: number, seed: number) => ({
+      ...lamp(x, 5.5, LampState.working, seed),
+      ...{ east: [x + 8, 5.5], north: [x, -2.5] },
+    });
+    const [left, right] = [at(3.5, 1), at(9.5, 2)] as Parameters<typeof packLights>[2][number][];
+    const packed = (lamps: Parameters<typeof packLights>[2]) => {
+      packLights(out, grid, lamps);
+      return [4, 6, 8].map((col) => cell(out, col, 5));
+    };
+    const [one, other, both] = [packed([left!]), packed([right!]), packed([left!, right!])];
+    // Two that are as bright there: twice the light is one step more, whichever came first.
+    expect(one[1]![0]).toBe(other[1]![0]);
+    expect(both[1]![0]! - one[1]![0]!).toBeCloseTo((255 * Math.log(2)) / Math.log(21), -0.5);
+    expect(packed([right!, left!]).map(([light]) => light)).toEqual(both.map(([light]) => light));
+    expect([both[0]![1], both[2]![1]]).toEqual([1, 2].map((seed) => lightByte(LampState.working, seed))); // prettier-ignore
   });
 
   it('moves a head off the road line when zoomed out', () => {
@@ -334,15 +354,10 @@ describe('compact candle pools', () => {
 });
 
 describe('packLights shops', () => {
-  it('lights an open shop at its own strength, with no head', () => {
+  it('lights an open shop from its middle out, with no head', () => {
     const out = new Uint8Array(grid.cols * grid.rows * 4);
     expect(packLights(out, grid, [lamp(5.5, 5.5, LampState.shop, 3)])).toBe(0);
-    expect(cell(out, 5, 5)).toEqual([
-      Math.round(255 * SHOP.strength),
-      lightByte(LampState.shop, 3),
-      0,
-      255,
-    ]);
+    expect(cell(out, 5, 5)).toEqual([255, lightByte(LampState.shop, 3), 0, 255]);
   });
 });
 
@@ -375,7 +390,7 @@ describe('packCandles', () => {
       { kind: 'person', lng: 15.5, lat: 5.5, flap: 0 },
     ];
     expect(packCandles(out, grid, people, 1)).toBe(1);
-    expect(cell(out, 5, 5)[0]).toBe(Math.round(255 * BULB.strength));
+    expect(cell(out, 5, 5)[0]).toBe(Math.round(255 * seenOf(groundLight(SOURCES.cart, 0))));
     expect(cell(out, 5, 5)[1]).toBe(lightByte(LampState.bulb, 0));
     expect(cell(out, 15, 5)).toEqual([0, 0, 0, 0]);
   });
@@ -449,12 +464,12 @@ describe('packCandles lanterns', () => {
     // 3 m ahead of the boat, to the east.
     const [col, row] = [36, 20];
     expect(at(col, row)).toBeGreaterThan(240);
-    const across = [2, 6, 10, 14].map((off) => at(col + off, row));
-    const down = [1, 3, 5, 7].map((off) => at(col, row + off));
+    const across = [2, 6, 8, 10].map((off) => at(col + off, row));
+    const down = [1, 3, 4, 5].map((off) => at(col, row + off));
     expect(across).toEqual([...across].sort((a, b) => b - a));
     expect(across[3]).toBeGreaterThan(0);
     across.forEach((light, i) => expect(Math.abs(light - down[i]!)).toBeLessThan(4));
-    expect(at(col + 2 * LANTERN.radius + 1, row)).toBe(0);
+    expect(at(col + 2 * Math.ceil(POOLS.boat.reach) + 1, row)).toBe(0);
     // Steady, unlike a candle's.
     expect(out[(row * water.cols + col) * 4 + 1]! & 7).toBe(LampState.flood);
   });
@@ -462,7 +477,7 @@ describe('packCandles lanterns', () => {
   it('burns up with its glow, and is nothing before it is lit or off the screen', () => {
     const [low, high] = [poolOf(0.3).at(36, 20), poolOf(0.8).at(36, 20)];
     expect(low).toBeGreaterThan(0);
-    expect(high).toBeGreaterThan(2 * low);
+    expect(high).toBeGreaterThan(low);
     expect(poolOf(0).lit).toBe(0);
     const [lng, lat] = from([500, 0]);
     const out = new Uint8Array(water.cols * water.rows * 4);

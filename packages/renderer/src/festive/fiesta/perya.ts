@@ -234,7 +234,7 @@ export class Perya {
     const ink = AWNINGS[seed % AWNINGS.length]!;
     const on = night > 0.3 ? On.lit : 0;
     const rush = this.rushes.how(key, time);
-    if (night > 0.05) stage.glow(place.x, place.y, 8, 0xffc070, night * (0.4 + 0.3 * rush));
+    if (night > 0.05) stage.glow(place.x, place.y, 8, 0xffc070, night * (0.4 + 0.3 * rush), 2.4);
     const age = time - (this.rocks.get(key) ?? -Infinity);
     if (style === 'tickets') {
       tickets(stage, place, half, night);
