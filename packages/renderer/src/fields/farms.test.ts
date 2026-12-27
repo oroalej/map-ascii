@@ -7,7 +7,7 @@ import {
   type FieldCropConfig,
 } from '@atlas/shared';
 import { City } from '@atlas/shared/schemas';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import {
   atWork,
   cornerOf,
@@ -179,6 +179,42 @@ describe('jobs', () => {
     farms.at([OPEN, -1, 0], 0);
     expect(farms.at([OPEN, 0, 0], 1)).toBe(second);
     expect(farms.at([OPEN, 0, 0], 0)).not.toBe(first);
+  });
+
+  it('has another look at one of a place that has changed, also when its shape is long gone', () => {
+    const farms = farmsOn(10);
+    const [here, there] = [[OPEN, 0, 0] as const, [OPEN, 1, 0] as const];
+    farms.at(here, 0);
+    farms.at(there, 0);
+    // The next day it is worked out last, and so of the shapes and the farms not the same ones go.
+    farms.update({ crops: CROPS, year: 2026, dayOfYear: 11 });
+    for (let i = 2; i < 8000; i++) for (const half of [0, 1] as const) farms.at([OPEN, i, 0], half);
+    const farm = farms.at(here, 0);
+    for (let i = 8000; i < 8004; i++) farms.at([OPEN, i, 0], 0);
+    expect(farms.at(here, 0)).toBe(farm);
+    farms.recover(() => true, [farm.box]);
+    expect(farms.at(here, 0)).not.toBe(farm);
+  });
+
+  it('shows one as it was while there is no time for it, however often the day changes', () => {
+    const lay = new FieldLay();
+    const farms = new Farms(
+      () => true,
+      () => false,
+      lay,
+    );
+    farms.update({ crops: CROPS, year: 2026, dayOfYear: 10 });
+    const [one, other] = [farms.at([OPEN, 0, 0], 0), farms.at([OPEN, 0, 0], 1)];
+    const left = vi.spyOn(lay.spare, 'left').mockReturnValue(false);
+    farms.update({ crops: CROPS, year: 2026, dayOfYear: 40 });
+    expect(farms.soon([OPEN, 0, 0], 0)).toBe(one);
+    left.mockReturnValueOnce(true);
+    const next = farms.soon([OPEN, 0, 0], 0);
+    expect(next).not.toBe(one);
+    farms.update({ crops: CROPS, year: 2026, dayOfYear: 70 });
+    expect(farms.soon([OPEN, 0, 0], 0)).toBe(next);
+    expect(farms.soon([OPEN, 0, 0], 1)).toBe(other);
+    expect(farms.soon([OPEN, 9, 9], 1)).toBeUndefined();
   });
 
   it('keeps a farm all day, and has another look at it the next', () => {

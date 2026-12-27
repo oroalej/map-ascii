@@ -240,7 +240,8 @@ function stageOn<Stage extends string>(
   dayOfYear: number,
 ): { stage: Stage; progress: number } {
   let known = stages.get(calendar);
-  if (!known) stages.set(calendar, (known = new Map()));
+  if (!known)
+    stages.set(calendar, (known = new Map<number, { stage: string; progress: number }>()));
   const day = epochDay(year, 1, 1) + dayOfYear;
   let on = known.get(day);
   if (!on) known.set(day, (on = stageAt(calendar, year, dayOfYear)));
@@ -521,14 +522,16 @@ export class Farms {
   recover(covered: Covered, parts: readonly Box[]) {
     this.covered = covered;
     this.news++;
-    for (const [key, { box }] of this.shapes) {
-      if (!parts.some((part) => meet(box, part))) continue;
-      this.mapped.delete(key);
-      const farm = this.farms.get(key);
-      if (!farm) continue;
-      this.farms.delete(key);
-      keep(this.old, key, farm);
-    }
+    // Of each kind the oldest are gone (`KEPT`), not always the same ones.
+    for (const all of [this.shapes, this.farms])
+      for (const [key, { box }] of all) {
+        if (!parts.some((part) => meet(box, part))) continue;
+        this.mapped.delete(key);
+        const farm = this.farms.get(key);
+        if (!farm) continue;
+        this.farms.delete(key);
+        keep(this.old, key, farm);
+      }
   }
   /** The city's date, and what grows there when. */
   update(calendar: Calendar) {
@@ -537,7 +540,8 @@ export class Farms {
     this.day = day;
     this.calendar = calendar;
     this.news++;
-    this.old = this.farms;
+    // Some may still be as they were on the day before that.
+    for (const [key, farm] of this.farms) keep(this.old, key, farm);
     this.farms = new Map();
     this.grown.clear();
   }

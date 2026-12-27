@@ -50,7 +50,7 @@ import { float } from './float';
 import { cellHashGlsl } from './hash';
 import { vegetationGlsl } from './vegetation';
 import { cloudGlsl, cloudUniformsGlsl, lampGlsl } from './glyph';
-import { SKY, skyNoiseGlsl } from '../life/sky';
+import { skyNoiseGlsl } from '../life/sky';
 import { LampState } from '../life/lights';
 import { BRAKE_GLOW } from '../life/lamps';
 

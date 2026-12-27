@@ -97,6 +97,32 @@ const draw = (fields: Fields) => {
   return patches;
 };
 
+describe('a frame with little time', () => {
+  it('gets on with the farms in every frame, also after a slow start, and ends with the same ground', () => {
+    const slow = new Fields(anchor, CROPS, []),
+      all = new Fields(anchor, CROPS, []);
+    all.look(viewOf());
+    const whole = draw(all).map(({ slot, texels }) => [slot, [...texels]]);
+    expect(all.late).toBe(false);
+    let now = 0;
+    const clock = vi.spyOn(performance, 'now').mockImplementation(() => (now += 0.5));
+    try {
+      let frames = 0;
+      do {
+        slow.look(viewOf({ budget: 3 }));
+        // Everything else that a slow machine does before it comes to the fields.
+        now += 40;
+        draw(slow);
+      } while (slow.late && ++frames < 500);
+      expect(frames).toBeGreaterThan(0);
+      expect(slow.late).toBe(false);
+      expect(patches.map(({ slot, texels }) => [slot, [...texels]])).toEqual(whole);
+    } finally {
+      clock.mockRestore();
+    }
+  });
+});
+
 describe('the agents', () => {
   it('are the very same list while nobody is out, and before there is a view', () => {
     const agents = [someone(1), someone(2)];
