@@ -56,6 +56,8 @@ export type ChristmasSeen =
 const NEAREST = 15.5;
 /** How fast parols join in after one that is clicked, m a second; how far; and for how long, s. */
 const WAVE = { speed: 24, reach: 110, lasts: 3.2 } as const;
+/** So many switches of one parol within so many s blow the fuse of its block, as a streetlight's do (power.ts `FUSE`). */
+const FUSE = { times: 5, within: 5 } as const;
 /** How far from its gate a house may be clicked, m. */
 const HOUSE = 22;
 /** From where on a character covers too much for what the people do, m. */
@@ -74,9 +76,15 @@ const SEVERAL = 4;
  */
 const HUNG: ReadonlySet<string> = new Set(['christmas-tree', 'light-string']);
 
+/** A number for a lamp's lantern, of the few meters it hangs in: lamps have only some 30 seeds. */
+const keyOf = ([lng, lat]: LngLat) => Math.round(lng * 2e4) * 1e7 + Math.round(lat * 2e4);
+
 type Wave = { at: LngLat; since: number };
 /** What a click may be on, as it was last drawn: m on the stage. What is `inner` to a ring isn't on it. */
 type Target = { x: number; y: number; reach: number; inner?: number; tap: () => ChristmasTap };
+
+/** A parol as it was last drawn, and whether a storm or a brownout has it out. */
+type Hung = { key: number; x: number; y: number; size: number; out: boolean };
 
 class Christmas implements Festivity {
   private waves: Wave[] = [];
@@ -91,7 +99,10 @@ class Christmas implements Festivity {
   /** How many umbrellas it has drawn. */
   private umbrellas = 0;
   private targets: Target[] = [];
-  private parols: number[] = [];
+  private parols: Hung[] = [];
+  /** Those that a visitor has switched off, and the one clicked last with when it was, by their `key`. */
+  private readonly off = new Set<number>();
+  private pressed: { key: number; times: number[] } | undefined;
   private stars: Star[] = [];
   private readonly shown = new Set<ChristmasSeen>();
   private heard: FestiveSound[] = [];
@@ -199,9 +210,18 @@ class Christmas implements Festivity {
     this.shown.add('christmas-lights');
     streets(stage, frame, shows, (star) => this.stars.push({ ...star, look: { ...star.look } }));
   }
-  private parol(stage: Stage, { own, x, y, size, look }: Star) {
-    parol(stage, own, x, y, size, look);
-    if (stage.sees(x, y)) this.parols.push(x, y, size);
+  private parol(stage: Stage, { own, key = own, x, y, size, look }: Star) {
+    const out = !!look.out;
+    // One that is off by day is as good as any other.
+    parol(
+      stage,
+      own,
+      x,
+      y,
+      size,
+      this.off.has(key) && look.night > 0.3 ? { ...look, out: true } : look,
+    );
+    if (stage.sees(x, y)) this.parols.push({ key, x, y, size, out });
   }
   private lanterns(stage: Stage) {
     // What a star of one takes at this scale, m.
@@ -234,7 +254,7 @@ class Christmas implements Festivity {
         const [x, y] = stage.spot([...forward]);
         if (stage.sees(x, y, 8) && (night > 0.3 || stage.wide < 2.4)) {
           const [dx, dy] = weather.cover ? swung(frame, time, seed, SWAYS) : [0, 0];
-          lamps.push({ own: seed, x: x + dx, y: y + dy, size: Math.max(1.4, stage.wide < FAR ? 2.75 * stage.wide : 0), look: { night, out: !!fixture.out || failed(seed, weather.gale, 0.3), shows: shows(x, y), late: seed * 0.1, reach: 8 } }); // prettier-ignore
+          lamps.push({ own: seed, key: keyOf(forward), x: x + dx, y: y + dy, size: Math.max(1.4, stage.wide < FAR ? 2.75 * stage.wide : 0), look: { night, out: !!fixture.out || failed(seed, weather.gale, 0.3), shows: shows(x, y), late: seed * 0.1, reach: 8 } }); // prettier-ignore
         }
       } else if (fixture.kind === 'season-installation') {
         const { record } = fixture;
@@ -418,15 +438,35 @@ class Christmas implements Festivity {
       }
       if (best) return best.tap();
     }
-    for (let i = 0; i < this.parols.length; i += 3)
-      if (near(this.parols[i]!, this.parols[i + 1]!, 0.7 * this.parols[i + 2]!) < 1) {
-        this.waves.push({ at, since: time });
-        this.voices.say(at, 'christmas', time);
-        return 'parol' as const;
-      }
+    const hung = this.parols.find((one) => near(one.x, one.y, 0.7 * one.size) < 1);
+    if (hung) {
+      // Without power there is nothing to switch; beside a dark streetlight it is that one's click.
+      if (frame.night > 0.3 && frame.dark(at)) return lamp ? undefined : 'light-dark';
+      // By day, and with a cord that a storm has torn, only the others answer.
+      const went = frame.night > 0.3 && !hung.out ? this.press(hung.key, time) : 'on';
+      if (went !== 'on') return went;
+      this.waves.push({ at, since: time });
+      this.voices.say(at, 'christmas', time);
+      return 'parol' as const;
+    }
     if (!lamp && ground === 'building' && frame.night > 0.3 && !frame.dark(at))
       this.knock(at, frame);
     return undefined;
+  }
+  /** Somebody switches a parol, off or on again. */
+  private press(key: number, time: number) {
+    const before = this.pressed?.key === key ? this.pressed.times : [];
+    const times = [...before.filter((at) => time - at <= FUSE.within), time];
+    this.pressed = { key, times };
+    if (times.length >= FUSE.times) {
+      this.pressed = undefined;
+      // With the light of its block back, so is its own.
+      this.off.delete(key);
+      return 'light-fuse' as const;
+    }
+    if (this.off.delete(key)) return 'on' as const;
+    this.off.add(key);
+    return 'light-off' as const;
   }
   /** Somebody knocks at a house: its lights and those around play, and carolers come to its gate. */
   private knock([lng, lat]: LngLat, { tiles, time, weather }: FestiveFrame) {
@@ -483,7 +523,8 @@ class Christmas implements Festivity {
     this.clicked.clear();
     this.cheered.clear();
     this.voices.clear();
-    this.call = this.knocked = undefined;
+    this.call = this.knocked = this.pressed = undefined;
+    this.off.clear();
   }
 }
 export const christmas = (): Festivity => new Christmas();

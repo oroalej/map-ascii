@@ -59,6 +59,11 @@ export type FestiveTapKind =
   | RiverTap
   | StreetTap
   | UndasTap;
+/**
+ * What a click did to a light of theirs that hangs on the mains (atlas/mains.ts `tapMains`): it went out,
+ * it was switched so often that the fuse goes, or it has no power to be switched.
+ */
+export type MainsTap = 'light-off' | 'light-fuse' | 'light-dark';
 /** What the legend lists of them (in-view.ts `Seen`). */
 export type FestiveSeen =
   | AssemblySeen
@@ -189,7 +194,7 @@ export interface Festivity {
   /** Whether it only fills what the others leave free, as a crowd does: a click is for it last then. */
   fills?: boolean;
   /** Answers a click, if it is on something of its own. */
-  tap?(click: FestiveClick, frame: FestiveFrame): FestiveTapKind | undefined;
+  tap?(click: FestiveClick, frame: FestiveFrame): FestiveTapKind | MainsTap | undefined;
   /** What of it is to be heard now. */
   sounds?(frame: FestiveFrame): readonly FestiveSound[];
   /** What its people say or feel just now, the newest first; a few seconds each (bubbles.ts). */

@@ -1,6 +1,7 @@
 import { asciiBox } from '../ascii';
 import { viewportFor } from '../camera';
 import { LIFE_TILE_MIN_ZOOM } from '../life/config';
+import type { LngLat, MainsTap } from '../festive/types';
 import type { VisibleAgent } from '../life/simulate';
 import { metersPerCssPx } from '../passes';
 import type { LampFixture, LampWave, Mains, Power } from '../power';
@@ -249,16 +250,30 @@ export const mainsAt = (
   return lamp && mains.power.mayCut(lamp) ? lamp : undefined;
 };
 
+/** A light of the season that hangs on the mains was clicked (festive/types.ts `MainsTap`). */
+export const tapMains = (atlas: AtlasState, did: MainsTap, at: LngLat) => {
+  const { power } = atlas.mains;
+  const [now, still] = [performance.now(), !lifeActive(atlas)];
+  if (did === 'light-dark') {
+    if (power?.wake(at, now, still)) reportOutage(atlas, false, power.revived!);
+  } else if (did === 'light-fuse' && power?.whole) {
+    power.trip(at, streetsAround(atlas), now, still);
+    reportOutage(atlas, true, power.outage!);
+  } else switched(atlas, at, did === 'light-fuse');
+};
+
+const switched = (atlas: AtlasState, [lng, lat]: LngLat, on: boolean) => {
+  atlas.emit('interact', { kind: 'lamp', on, lng, lat });
+  // Now and then someone looks up.
+  if (Math.random() < 0.4) feelAt(atlas, [lng, lat], [on ? 'happy' : 'confused'], 12, 1);
+};
+
 const switchLamp = (atlas: AtlasState, lamp: LampFixture) => {
-  const [lng, lat] = lamp.base;
   const went = atlas.mains.power!.press(lamp, performance.now(), !lifeActive(atlas));
   atlas.drawDirty = true;
   if (went === 'cut') return cutPower(atlas, lamp);
   if (went === 'back') return reportOutage(atlas, false, atlas.mains.power!.revived!);
-  if (!went) return;
-  atlas.emit('interact', { kind: 'lamp', on: went === 'on', lng, lat });
-  // Now and then someone looks up.
-  if (Math.random() < 0.4) feelAt(atlas, [lng, lat], [went === 'on' ? 'happy' : 'confused'], 12, 1);
+  if (went) switched(atlas, lamp.base, went === 'on');
 };
 
 /** Whether a tap is the streetlight's, if there is one: not where what is under it has facts. */

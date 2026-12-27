@@ -296,8 +296,7 @@ export class Power {
    * has only just gone.
    */
   press({ base: at }: LampFixture, now: number, still: boolean) {
-    const dark = this.darks.filter(({ outage }) => outAt(outage, at, now));
-    if (dark.length) return this.revive(dark, now, still) ? 'back' : undefined;
+    if (this.darkAt(at, now)) return this.wake(at, now, still) ? 'back' : undefined;
     let lamp = this.of(at);
     if (!lamp) this.switched.push((lamp = { at, on: true, since: -Infinity, times: [] }));
     lamp.times = [...lamp.times.filter((time) => now - time <= FUSE.ms), now];
@@ -310,6 +309,17 @@ export class Power {
     if (lamp.on && !still) this.blinksUntil = now + BLINK_MS;
     this.changed(now);
     return lamp.on ? 'on' : 'off';
+  }
+
+  /** Someone clicked what has no power there: whether the light comes back for that (`revived`). */
+  wake(at: LngLat, now: number, still: boolean): boolean {
+    const dark = this.darks.filter(({ outage }) => outAt(outage, at, now));
+    return dark.length > 0 && this.revive(dark, now, still);
+  }
+  /** Something else on the mains was switched once too often: the block it hangs in goes dark. */
+  trip(at: LngLat, tiles: readonly StreetTile[], now: number, still: boolean) {
+    const from: Mains = { base: [...at], roadCenter: [...at] };
+    this.cut(from, tiles, now, still, undefined, blockAt(at, tiles));
   }
 
   /** The brownout that a click on what is dark has just ended. */
