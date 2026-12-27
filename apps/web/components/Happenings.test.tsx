@@ -160,16 +160,13 @@ it('says how again once what a click called for is there', () => {
   try {
     show();
     const place = () => ({ from: [123.2, 13.6], at: [123.2, 13.6] }) as const;
-    tell({ on: 'garbage', said: 'comes', place: place() });
-    act(() => void vi.advanceTimersByTime(80_000));
-    // Another one.
-    tell({ on: 'garbage', said: 'comes', place: place() });
-    act(() => void vi.advanceTimersByTime(80_000));
-    expect(status()).toMatch(/on its way/);
-    act(() => void vi.advanceTimersByTime(45_000));
-    expect(status()).toMatch(/^Click a street, and the garbage truck/);
     tell({ on: 'accident', said: 'comes', place: place() });
-    act(() => void vi.advanceTimersByTime(26_000));
+    act(() => void vi.advanceTimersByTime(20_000));
+    // Another one.
+    tell({ on: 'accident', said: 'comes', place: place() });
+    act(() => void vi.advanceTimersByTime(20_000));
+    expect(status()).not.toMatch(/^Click a street/);
+    act(() => void vi.advanceTimersByTime(6_000));
     expect(status()).toMatch(/^Click a street, and two cars/);
   } finally {
     vi.useRealTimers();
@@ -194,4 +191,26 @@ it('jumps to when a school lets out, says so, and goes back once it is off', () 
   stop();
   const back = lifeSettings(useLifeStore.getState());
   expect([back.time, back.day, back.month]).toEqual([22 * 60, undefined, undefined]);
+});
+
+it('says that the garbage truck is on its way until it is there or gave up', () => {
+  vi.useFakeTimers();
+  try {
+    show();
+    const place = () => ({ from: [123.2, 13.6], at: [123.2, 13.6] }) as const;
+    for (const [came, line] of [
+      ['here', /is there/],
+      ['lost', /could not get through/],
+    ] as const) {
+      tell({ on: 'garbage', said: 'comes', place: place() });
+      act(() => void vi.advanceTimersByTime(290_000));
+      expect(status()).toMatch(/on its way/);
+      tell({ on: 'garbage', said: came, place: place() });
+      expect(status()).toMatch(line);
+      act(() => void vi.advanceTimersByTime(21_000));
+      expect(status()).toMatch(/^Click a street, and the garbage truck/);
+    }
+  } finally {
+    vi.useRealTimers();
+  }
 });

@@ -4,15 +4,7 @@
  */
 import { letter } from '../../shaders/drawings';
 import { type FigureName, Role, type Stamp } from '../stamps';
-import {
-  extrude,
-  type Lean,
-  type Mark,
-  postOf,
-  type Raised,
-  type Reach,
-  type Solid,
-} from './board';
+import { extrude, type Lean, postOf, type Raised, type Reach, type Solid } from './board';
 
 type Setting = {
   flat: Stamp;
@@ -40,25 +32,29 @@ const beside = ({ cells, cols, rows }: Stamp, at: number, role: Role) => {
   return false;
 };
 
-const faceOf = (toward: number): Mark => (toward < -0.5 ? [Role.crown, '@'] : [Role.skin, '@']);
+const HEAD = letter('@'),
+  SHOULDER = letter('8');
+/**
+ * Whether it is the head or a shoulder of whoever rides. They are seen from above, as all people are
+ * (people.ts): their shoulders stay beside their head.
+ */
+const isRider = ({ cells }: Stamp, at: number, role: Role) =>
+  cells[at * 2] === HEAD ||
+  (cells[at * 2] === SHOULDER && (role === Role.accent || role === Role.under));
 
 /** Two wheels, and whoever sits between them. */
 const cycle = (setting: Setting): Solid => ({
   top(at, role) {
     if (role === Role.clear) return 0;
-    if (role === Role.crown) return 1;
+    if (role === Role.crown || isRider(setting.flat, at, role)) return 1;
     if (role === Role.wheel) return 0.4;
     if (role === Role.signal || role === Role.tail || role === Role.brake) return 0.45;
     return beside(setting.flat, at, Role.crown) ? 0.75 : 0.55;
   },
   side(at, role, share) {
     if (role === Role.wheel) return [Role.wheel, 'O'];
-    if (role === Role.crown)
-      return share > 0.78
-        ? faceOf(setting.toward)
-        : share > 0.45
-          ? [Role.accent, '#']
-          : [Role.paint, '='];
+    if (role === Role.crown || setting.flat.cells[at * 2] === HEAD)
+      return share > 0.45 ? [Role.shade, '#'] : [Role.paint, '='];
     if (role === Role.paint || role === Role.trim)
       return share > 0.2 ? [Role.paint, '='] : undefined;
     return undefined;
@@ -75,6 +71,7 @@ const tricycle = (setting: Setting): Solid => {
       role === Role.roof ||
       role === Role.glass ||
       role === Role.skin) &&
+    !isRider(setting.flat, at, role) &&
     !beside(setting.flat, at, Role.crown);
   return {
     top: (at, role) => (car(at, role) ? 0.95 : own.top(at, role)),

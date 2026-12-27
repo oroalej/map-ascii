@@ -177,6 +177,10 @@ export class Touches {
     for (const touch of touches) this.live.push({ ...touch, id: ++this.serial, born: now });
     this.live.splice(0, this.live.length - MOST);
   }
+  /** The one with that key is over. */
+  drop(key: string) {
+    this.live = this.live.filter((one) => one.key !== key);
+  }
   /** Counts a click on `key`, and says how many came just before. */
   press(key: string, now: number): number {
     for (const [other, { at }] of this.presses) if (now - at > AGAIN_MS) this.presses.delete(other);

@@ -184,12 +184,12 @@ function block(stage: Stage, { n, x, y, down, share, from }: Placed, seed: numbe
     const at = place((ranks - 1) / 2 - rank, file - (FILES - 1) / 2, (i % ABREAST) - (ABREAST - 1) / 2, Math.floor(i / ABREAST) - (EACH / ABREAST - 1) / 2); // prettier-ignore
     const coat = mix(shirt, 0xffffff, waved ? 0.6 : 0);
     const hair = HAIR[Math.floor(stage.dice(n * EACH + i, 144) * HAIR.length)]!;
-    shouldered(stage, [coat, other, hair], ...at, there ? 0 : stage.beat(3.2) & 3);
+    shouldered(stage, [coat, other, hair], ...at, there ? '##' : stage.beat(3.2) & 3, 0, `${seed}/${n}/${i}`); // prettier-ignore
   }
   // The flag goes ahead of them, and stands beside them later.
   const holds = place(ranks / 2 + 2, 0, -ABREAST / 2 - 0.8, 0);
-  uniformed(stage, [0xf4f6fa, shirt, other], ...holds, from.angle, there ? undefined : stage.beat(3.2) & 3); // prettier-ignore
-  streamer(stage, holds, there ? FLIES : from.angle + Math.PI, FLAG, [shirt, other], seed * 64 + n);
+  uniformed(stage, [0xf4f6fa, shirt, other], ...holds, from.angle, there ? undefined : stage.beat(3.2) & 3, false, `${seed}/${n}`); // prettier-ignore
+  streamer(stage, holds, there ? FLIES : from.angle + Math.PI, FLAG, [shirt, other], seed * 64 + n, 0, there ? undefined : `flag${seed}/${n}`); // prettier-ignore
 }
 
 /** The track itself: red, with white lines between its lanes. */
@@ -231,6 +231,6 @@ function runners(stage: Stage, oval: Oval, band: number, time: number, seed: num
     const { x, y, angle } = oval.after(gone, ((i + 0.5) / RUNNERS - 0.5) * band);
     const shirt = TEAMS[(i * 5 + race * 3 + 1) % TEAMS.length]![0];
     const step = since > 0.3 ? stage.beat(7, stage.dice(own, 143)) & 3 : undefined;
-    uniformed(stage, [shirt, 0xf4f0e4, 0x5a4030], x, y, angle, step);
+    uniformed(stage, [shirt, 0xf4f0e4, 0x5a4030], x, y, angle, step, false, `runs${own}`);
   }
 }

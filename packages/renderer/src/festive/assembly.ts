@@ -98,8 +98,8 @@ export function assembly(): Festivity {
     const brollies: number[] = [];
 
     /** One of them with their middle there. */
-    const draw = ([x, y]: Meters, wears: Uniform, angle: number, arms: Arms, slim = true) =>
-      pupil(stage, wears, cx + x, cy + y, angle, arms, { slim });
+    const draw = ([x, y]: Meters, wears: Uniform, angle: number, arms: Arms, small = true) =>
+      pupil(stage, wears, cx + x, cy + y, angle, arms, { small });
 
     for (const one of rows.pupils) {
       const { own, row } = one;

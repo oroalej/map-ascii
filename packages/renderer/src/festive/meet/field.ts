@@ -1,8 +1,8 @@
 /** Who is on the field at a sports meet: the teams in blocks before the stand, their tents, and those who run it. */
 import { sample } from '../../life/random';
 import type { Frame, Oval } from '../../gatherings/oval';
-import { isMark } from '../../scenes/people';
-import { closeOf, shouldered, uniformed, type Uniform } from '../../scenes/ranks';
+import { alongside, isMark } from '../../scenes/people';
+import { clasped, closeOf, shouldered, uniformed, type Uniform } from '../../scenes/ranks';
 import { clamp, mix, On, type Ink, type Stage } from '../../scenes/stage';
 import { apart } from '../pupils';
 import { brolly, sheet, yields } from '../shelter';
@@ -105,11 +105,13 @@ export function drawTeams(
           brolly(stage, own, px, py, night, On.land);
           seen.covered = true;
         } else if (stand) {
-          const { relief, figure, SKIN } = stand;
+          const { relief, figure } = stand;
           relief.at(px, py);
-          const face = relief.faces(fx, fy) > 0.2 ? SKIN : undefined;
-          figure(relief, { coat: wears, legs: SHORTS, hair, face, arms: happy ? (jumps ? 'up' : 'out') : claps ? 'out' : 'down', slim: true, on: On.land }, jumps ? 0.3 : 0, 1.6); // prettier-ignore
-        } else shouldered(stage, [wears, SHORTS, hair], px, py, jumps ? '\\/' : claps ? '()' : '##', On.land); // prettier-ignore
+          figure(relief, { coat: wears, legs: SHORTS, hair, arms: happy ? (jumps ? 'up' : 'out') : claps ? 'out' : 'down', on: On.land }, jumps ? 0.3 : 0, 1.6); // prettier-ignore
+        } else {
+          shouldered(stage, [wears, SHORTS, hair], px, py, jumps ? '\\/' : '##', On.land);
+          if (claps && !jumps) clasped(stage, px, py, Math.atan2(fy, fx), On.land);
+        }
       }
     if (weather.gale > 0.5) continue;
     // Their banner, ahead of them.
@@ -166,14 +168,13 @@ export function drawOne(
     uniformed(stage, [coat, legs, hair], x, y, angle, step, !grass);
     if (grass && isMark(stage)) apart(stage, x, y);
     // An arm up, beyond the shoulder.
-    if (up && !isMark(stage)) stage.mark(x + 2 * stage.wide, y - stage.tall, '/', coat, On.land);
+    if (up && !isMark(stage)) alongside(stage, step === undefined ? undefined : `arm${coat}`, x + 2 * stage.wide, y - stage.tall, '/', coat, On.land); // prettier-ignore
     return;
   }
-  const { relief, figure, SKIN } = stage.stand;
+  const { relief, figure } = stage.stand;
   relief.at(x, y);
   if (grass) relief.trace();
-  const face = relief.faces(Math.cos(angle), Math.sin(angle)) > 0.2 ? SKIN : undefined;
-  figure(relief, { coat, legs, hair, face, arms: up ? 'right' : step === undefined ? 'down' : step & 1 ? 'left' : 'right', step, on: On.land }, 0, 1.65); // prettier-ignore
+  figure(relief, { coat, legs, hair, arms: up ? 'right' : 'down', on: On.land, ...(step !== undefined && { goes: [`goes${coat}`, x, y], heads: angle, strides: true }) }, 0, 1.65); // prettier-ignore
   if (grass) relief.rim(On.land);
 }
 

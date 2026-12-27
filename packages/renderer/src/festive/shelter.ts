@@ -30,13 +30,15 @@ export function brolly(
   night: number,
   on = 0,
   lamp = 0,
+  /** Who walks under it, if they do. */
+  who?: string,
 ) {
   const dark = night >= 0.3;
   const scale = scaleOf(stage);
-  if (scale < 2) return umbrella(stage, n, x, y, scale, dark ? on : on | On.lit);
+  if (scale < 2) return umbrella(stage, n, x, y, scale, dark ? on : on | On.lit, undefined, who); // prettier-ignore
   const own = dimmed(UMBRELLAS[Math.floor(stage.dice(n, 26) * 8)]!, dark ? 0.12 : 0);
   const lit = lamp && dark;
-  round(stage, n, x, y, on | On.lit, lit ? mix(own, lamp, 0.55) : own, lit ? lamp : undefined);
+  round(stage, n, x, y, on | On.lit, lit ? mix(own, lamp, 0.55) : own, lit ? lamp : undefined, who); // prettier-ignore
 }
 
 /**
@@ -57,7 +59,7 @@ export function goer(
   if (weather.cover > 0) {
     const dice = stage.dice(n & 0xffff, 131);
     if (dice < umbrellasOf(share, weather)) {
-      if (stage.sees(x, y)) brolly(stage, n, x, y, night, doing.on);
+      if (stage.sees(x, y)) brolly(stage, n, x, y, night, doing.on, 0, doing.walks === undefined ? undefined : `${who}${n}`); // prettier-ignore
       return true;
     }
     if (dice > 1 - raincoatsOf(weather)) {

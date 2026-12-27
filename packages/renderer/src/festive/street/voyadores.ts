@@ -42,18 +42,18 @@ export function chain(stage: Stage, x: number, y: number, { angle, sides }: Stre
     const { stand } = stage;
     if (stand) {
       // Their arms hooked into each other, and a cap on.
-      const out = stand.relief.stand(col, row).faces(u * cos - v * sin, u * sin + v * cos);
-      const looks = { coat, legs: mix(coat, 0, 0.35), hair: HAIR, face: out > 0.2 ? SKIN : undefined, hat: ['_', mix(coat, 0xffffff, 0.25)] as const }; // prettier-ignore
+      stand.relief.stand(col, row);
+      const looks = { coat, legs: mix(coat, 0, 0.35), hair: HAIR, hat: mix(coat, 0xffffff, 0.25) }; // prettier-ignore
       stand.figure(stand.relief, { ...looks, arms: 'out', on: On.land });
       continue;
     }
     if (!busts) {
-      stage.set(col, row, '#', coat, On.land);
+      stage.set(col, row, '8', coat, On.land);
       continue;
     }
     stage.set(col, row, '@', HAIR, On.land);
-    stage.set(col - 1, row, '#', coat, On.land);
-    stage.set(col + 1, row, '#', mix(coat, 0, 0.25), On.land);
+    stage.set(col - 1, row, '8', mix(coat, 0xffffff, 0.12), On.land);
+    stage.set(col + 1, row, '8', mix(coat, 0, 0.25), On.land);
   }
 }
 
@@ -104,7 +104,7 @@ export function climbers(
     const shirt = mix(SHIRTS[Math.floor(own * 97) % 3]!, 0, 0.3 * cover);
     const lies = Math.abs(sin) < 0.4 ? '=' : Math.abs(cos) < 0.4 ? '|' : cos * sin > 0 ? '\\' : '/';
     put(PARTS[3], lies, 0x6f7fa0);
-    put(PARTS[2], '#', mix(shirt, 0, 0.2), On.land | On.lit);
+    put(PARTS[2], '8', mix(shirt, 0, 0.2), On.land | On.lit);
     put(PARTS[1], '@', HAIR);
     if (back) put(PARTS[0], '*', 0xffffff, On.land | On.lit);
     else put(PARTS[0], lies === '=' ? '-' : lies, SKIN);

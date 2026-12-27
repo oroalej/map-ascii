@@ -71,17 +71,18 @@ const TEXTS: Record<Tool, { how: string } & Partial<Record<ToolSaid, string>>> =
   },
   garbage: {
     how: 'a street, and the garbage truck comes ringing its bell.',
-    comes: 'The garbage truck is on its way to the marked spot{off}. It can take a minute or two.',
+    comes: 'The garbage truck is on its way to the marked spot{off}. It can take a few minutes.',
+    here: 'The garbage truck is there. It drives on once the bags are in.',
+    lost: 'The garbage truck could not get through to that street. Try another one.',
     none: 'No street there that the truck gets to. Try another one.',
     full: 'That is as many garbage trucks as there can be. Wait until one has left.',
   },
 };
-/** For how long it says that something comes, s: by then that is there. */
+/** For how long it says that something comes, s: by then that is there. Some say so themselves. */
 const LASTS: Partial<Record<Tool, number>> = {
   accident: 25,
   repair: 25,
   train: 40,
-  garbage: 120,
   letout: 20,
   farm: 20,
   vendor: 40,
@@ -98,6 +99,8 @@ const WORK: Partial<Record<NonNullable<ToolChange['of']>, string>> = {
   burn: 'The rice is in, and the farmers burn the straw.',
 };
 const SLOW = 180;
+/** And that one is there, or got lost, s. */
+const CAME = 20;
 /** Why the map shows another moment than before, for as long as it does. */
 const JUMPS: Partial<Record<Tool, (when: string, of: ToolChange['of']) => string>> = {
   farm: (when) => `Morning on the farm: ${when}`,
@@ -135,10 +138,11 @@ export function ToolStatus() {
   const atlas = useAtlasInstance((s) => s.atlas);
   const mouse = useMouse();
   useEffect(() => {
-    if (said !== 'comes' && said !== 'slow') return;
-    const lasts = said === 'slow' ? SLOW : LASTS[on!];
+    const came = said === 'here' || said === 'lost',
+      lasts = came ? CAME : said === 'slow' ? SLOW : said === 'comes' ? LASTS[on!] : undefined;
+    if (!lasts) return;
     const over = () => useToolStore.setState({ said: undefined, place: undefined });
-    const timer = setTimeout(over, 1000 * lasts!);
+    const timer = setTimeout(over, 1000 * lasts);
     return () => clearTimeout(timer);
   }, [on, said, place]);
   if (!on)

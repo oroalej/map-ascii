@@ -4,6 +4,7 @@
  * stripes, and boats from the water up to their roofs.
  */
 import { VEHICLES, type CraftType } from '../../life/vehicles';
+import { letter } from '../../shaders/drawings';
 import { Role, type Lamps, type Stamp } from '../stamps';
 import { extrude, type Lean, type Mark, postOf, type Raised, type Reach } from './board';
 
@@ -490,6 +491,7 @@ const HULLS: Partial<Record<CraftType, Body>> = {
 /** How high a sailboat's hull is, of its height with the sail; and how far over a hull heads are, m. */
 const HULL = 0.22,
   SITS = 0.5;
+const SHOULDER = letter('8');
 
 /** What of a craft stands up, or nothing of one that is drawn flat all the same: a shrine on its boat, a stall. */
 export const standsUp = (craft: CraftType) => !!(BODIES[craft] ?? HULLS[craft]);
@@ -544,10 +546,13 @@ export function standCraft(flat: Stamp, standing: Standing): Raised {
   const post = postOf(lean);
   const sail = (role: Role) =>
     craft === 'sailboat' && (role === Role.accent || role === Role.under);
+  /** Whether that is the head or a shoulder of somebody in a boat. */
+  const sits = (at: number, role: Role) =>
+    boat && (role === Role.skin || (role === Role.accent && flat.cells[at * 2] === SHOULDER));
   const side = (at: number, role: Role, share: number): Mark | undefined => {
     const [u, v] = place(at);
+    if (sits(at, role)) return [Role.accent, '8'];
     if (sail(role) && share > HULL) return [role, role === Role.under ? '-' : '#'];
-    if (boat && role === Role.skin) return [Role.accent, '#'];
     const end = !boat && endOf(u, v, share);
     const art = end ? (toFront > 0 ? body.front : body.back) : body.side;
     const row = art[Math.min(art.length - 1, Math.floor((1 - share) * art.length))]!;
@@ -575,10 +580,9 @@ export function standCraft(flat: Stamp, standing: Standing): Raised {
       if (role === Role.signal) return 0.35;
       const [u, v] = place(at);
       if (boat && Math.abs(v - 0.5) > (craft === 'banca' ? 0.24 : 0.62)) return 0.12;
-      if (sail(role)) return 1;
       // Whoever sits in it, m over its hull.
-      if (boat && role === Role.skin)
-        return Math.min(1, highAt(u, v) + SITS / (reach[1] - reach[0]));
+      if (sits(at, role)) return Math.min(1, highAt(u, v) + SITS / (reach[1] - reach[0]));
+      if (sail(role)) return 1;
       return highAt(u, v);
     },
     side: (at, role, share) => (role === Role.signal ? undefined : side(at, role, share)),

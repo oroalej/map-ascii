@@ -464,7 +464,7 @@
     },
     {
       "id": "waiting-lines",
-      "shows": "Jeepneys that wait in line on Evangelista Street, and people who wait for a ride",
+      "shows": "Tricycles that wait in line on Evangelista Street, and people who wait for a ride",
       "camera": { "lat": 13.62294, "lng": 123.18462, "zoom": 20.5 }
     }
   ]

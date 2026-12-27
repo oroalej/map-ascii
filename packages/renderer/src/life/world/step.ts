@@ -261,6 +261,8 @@ export function step(
   if (world.stalled.paces.size) env.stalled = world.stalled.paces;
   const held = world.crash?.paces;
   if (held?.size) env.stalled = env.stalled ? new Map([...env.stalled, ...held]) : held;
+  const { paces } = world.service;
+  if (paces.size) env.stalled = env.stalled ? new Map([...env.stalled, ...paces]) : paces;
   for (const life of world.tiles.values()) life.rams = world.crash?.rams;
   const event = world.procession();
   const eventScene = event && world.scenes.get(event.id);

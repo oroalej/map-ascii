@@ -1,4 +1,5 @@
 /** The rides of a carnival from straight above, each as large as it is and going round by itself. */
+import { crew, hasShoulders } from '../../scenes/crafts';
 import { dimmed, ease, leanOf, mix, On, type Ink, type Stage } from '../../scenes/stage';
 import { disc, fill, lineOf, outOf, put, type Mark, type Place } from './place';
 
@@ -65,6 +66,23 @@ function bulbs(
     const [x, y] = outOf(place, cos(at) * radius, sin(at) * radius);
     stage.mark(x, y, '*', on ? mix(ink, 0xffffff, 0.5 + 0.4 * rush) : dimmed(ink, 0.35), lit(night)); // prettier-ignore
   }
+}
+const SHIRTS: readonly Ink[] = [0xffd9b0, 0xffffff, 0xffc0d8, 0xbfe0ff],
+  HAIR: Ink = 0xd09060;
+/** The `n`th of those on a ride; from further off no more than a head, in `ink` as `pale` as that. */
+function rider(
+  stage: Stage,
+  place: Place,
+  u: number,
+  v: number,
+  n: number,
+  ink: Ink,
+  pale: number,
+  night: number,
+) {
+  if (!hasShoulders(stage)) return put(stage, place, u, v, ['@', mix(ink, 0xffffff, pale), lit(night)]); // prettier-ignore
+  const [x, y] = outOf(place, u, v);
+  crew(stage, { x, y, angle: 0 }, 0, 0, SHIRTS[n & 3]!, HAIR, lit(night));
 }
 /** What a ride's lamps throw on the ground round it. */
 const shine = (stage: Stage, { x, y }: Place, reach: number, ink: Ink, { night, rush }: Going) => {
@@ -163,7 +181,8 @@ export const swings: Draws = (stage, place, [radius], going) => {
     lineOf(stage, place, at(canopy), at(out - 0.5, 0.05), 0x707f96);
     const ink = [red, gold, teal, pink][i % 4]!;
     if (stage.wide < 1.2) put(stage, place, ...at(out, 1 / out), ['#', ink]);
-    put(stage, place, ...at(out), [empty ? '-' : '@', mix(ink, 0xffffff, 0.25), lit(night)]); // prettier-ignore
+    if (empty) put(stage, place, ...at(out), ['-', mix(ink, 0xffffff, 0.25), lit(night)]);
+    else rider(stage, place, ...at(out), i, ink, 0.25, night);
   }
   const stripes = parts(stage, canopy, 8);
   fill(stage, place, [canopy, canopy], (u, v) => {
@@ -194,15 +213,14 @@ export const octopus: Draws = (stage, place, [radius], going) => {
     disc(stage, place, u, v, radius * 0.19, ['0', car, lit(night)]);
     // Those in it sit on one side, so one sees it spin.
     const spin = time * 3 + i;
-    if (!empty) put(stage, place, u + cos(spin) * 0.7, v + sin(spin) * 0.7, ['@', mix(car, 0xffffff, 0.75), lit(night)]); // prettier-ignore
+    if (!empty) rider(stage, place, u + cos(spin) * 0.7, v + sin(spin) * 0.7, i, car, 0.75, night);
   }
   disc(stage, place, 0, 0, radius * 0.2, ['#', violet, lit(night)]);
   put(stage, place, 0, 0, ['@', cream, lit(night)]);
 };
 const TUBS: readonly Ink[] = [gold, pink, green];
 
-const HULL: Ink = 0xe08a3c,
-  SHIRTS: readonly Ink[] = [0xffd9b0, 0xffffff, 0xffc0d8, 0xbfe0ff];
+const HULL: Ink = 0xe08a3c;
 /** A boat hung from its middle swings to one end and back, and is shortest where it is highest. */
 export const ship: Draws = (stage, place, [long, half], going) => {
   const { time, night, rush, empty } = going;
@@ -220,7 +238,8 @@ export const ship: Draws = (stage, place, [long, half], going) => {
     lineOf(stage, place, [0, 0], [0, v], steel, { glyph: '|', on });
     put(stage, place, 0, v, ['*', gold, on]);
   }
-  const line = max(1.5, 2 * stage.wide);
+  const busts = hasShoulders(stage);
+  const line = max(1.5, (busts ? 4 : 2) * stage.wide);
   fill(stage, { ...place, x, y }, [reach, broad], (u, v) => {
     const far = Math.abs(u) / reach;
     const side = broad * (1 - far ** 3.2);
@@ -233,9 +252,9 @@ export const ship: Draws = (stage, place, [long, half], going) => {
     // Their benches, across it.
     const bench = floor((u + reach) / line);
     const seat = floor((u + reach - bench * line) / stage.wide);
-    return seat || empty
-      ? ['|', dimmed(HULL, 0.4)]
-      : ['o', SHIRTS[(bench * 5 + (v > 0 ? 2 : 0)) & 3]!, on];
+    const shirt = SHIRTS[(bench * 5 + (v > 0 ? 2 : 0)) & 3]!;
+    if (empty || seat > (busts ? 2 : 0)) return ['|', dimmed(HULL, 0.4)];
+    return busts && seat !== 1 ? ['8', dimmed(shirt, seat ? 0.3 : 0.1), on] : [busts ? '@' : 'o', busts ? HAIR : shirt, on]; // prettier-ignore
   });
 };
 
@@ -297,7 +316,7 @@ export const bumpers: Draws = (stage, place, [half, long], going, seed) => {
   all.forEach(({ u, v }, i) => {
     const ink = CARS[i % CARS.length]!;
     disc(stage, place, u, v, 1.15, ['#', ink, lit(night)]);
-    if (!empty) put(stage, place, u, v, ['@', mix(ink, 0xffffff, 0.6), lit(night)]);
+    if (!empty) rider(stage, place, u, v, i, ink, 0.6, night);
   });
   // Where two of them meet it sparks.
   for (let i = 0; i < count; i++)

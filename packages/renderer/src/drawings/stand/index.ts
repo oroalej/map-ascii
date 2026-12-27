@@ -4,6 +4,6 @@
  */
 import type * as All from './index';
 
-export { bodyForm, craftForm, liftedForm, personForm } from './forms';
+export { bodyForm, craftForm, liftedForm, limbForm, personForm } from './forms';
 export { awayOf, type Form, hideStanding, standUp, tellStanding } from './up';
 export type Stand = typeof All;

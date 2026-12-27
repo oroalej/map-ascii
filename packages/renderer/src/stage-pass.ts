@@ -36,6 +36,9 @@ const link = (gl: GL, programs: Programs) =>
 /** Whether a stage can be drawn yet: until then no clock on it runs. */
 export const stageReady = (gl: GL, programs: Programs) => !!link(gl, programs);
 
+/** Whether whoever moves goes between the map's characters by now (drawings/glide.ts). */
+export const glidesIn = (programs: Programs) => !!programs.optional?.get('glide')?.info;
+
 /** The light that a stage was last laid with, a texel a character, if it was in a picture as large as this. */
 export const lightOf = (programs: Programs, stage: Stage, slots: readonly [number, number]) => {
   const info = programs.optional?.get('scenes')?.info;
@@ -56,6 +59,17 @@ export function stageView({
   tilt,
   shown,
 }: DrawingFrame): StageView {
+  const project: StageView['project'] = (lng, lat) => {
+    const [col, row] = placement.toCell(lng, lat);
+    return [
+      (col * view.cellDev.w - grid.shiftX + offset[0]!) / box[0],
+      (row * view.cellDev.h - grid.shiftY + offset[1]!) / box[1],
+    ];
+  };
+  // So near each other as on a screen that people can be told on, places go by as evenly as characters.
+  const { lng: lng0, lat: lat0 } = view.camera;
+  const [col0, row0] = project(lng0, lat0),
+    [col1, row1] = project(lng0 + 1e-3, lat0 + 1e-3);
   return {
     // Until it is known what each character shows, nothing leans (drawings/tilt.ts).
     tilt: shown &&
@@ -71,13 +85,11 @@ export function stageView({
     wide: box[0] * metersPerPx,
     tall: box[1] * metersPerPx,
     base: base as readonly [number, number],
-    project: (lng, lat) => {
-      const [col, row] = placement.toCell(lng, lat);
-      return [
-        (col * view.cellDev.w - grid.shiftX + offset[0]!) / box[0],
-        (row * view.cellDev.h - grid.shiftY + offset[1]!) / box[1],
-      ];
-    },
+    project,
+    lngLat: (col, row) => [
+      lng0 + ((col - col0) / (col1 - col0)) * 1e-3,
+      lat0 + ((row - row0) / (row1 - row0)) * 1e-3,
+    ],
   };
 }
 

@@ -189,7 +189,7 @@ const TRAFFIC = '0 >';
  */
 const lifeGlyphs: Readonly<Partial<Record<LifeFocus, string>>> = {
   traffic: '[:#:]',
-  people: '(@)',
+  people: '8@8',
   pets: '~=o',
   boats: '<==>',
   trains: '[===]',
@@ -317,7 +317,7 @@ const WILD: readonly (readonly [
   ['golf', 'Golfers, their balls and the flags (simulated)', '@/.>=', 0xff4a3d],
   ['golfcart', 'Golf carts (simulated)', '[##]', 0xf4f1e4],
   ['hot-springs', 'Steam off the hot springs (simulated)', "0Cc()~'", 0xe2f0ee],
-  ['soakers', 'Bathers at the hot springs (simulated)', '~(@)~', 0x8fe0cc],
+  ['soakers', 'Bathers at the hot springs (simulated)', '~8@8~', 0x8fe0cc],
   ['night-tables', 'Tables outside in the evening (simulated)', 'o=o', 0xffc878],
   ['grills', 'Charcoal grills (simulated)', '[*]~', 0xff8c3a],
   ['accident', 'Road accident (simulated)', '[:#%*', 0xff8a5c],

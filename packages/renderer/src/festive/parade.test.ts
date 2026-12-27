@@ -85,6 +85,16 @@ describe('parade', () => {
     expect(part.seen!(now)).toEqual([]);
   });
 
+  it('seats guests on its stand with a head and two shoulders each, from close by', () => {
+    const { stand } = layout;
+    const guests = (wide: number) =>
+      drawn(parade(), now, from(stand!.from, Math.ceil(24 / wide), wide))
+        .lines.join('\n')
+        .match(/8@8 8@8 8@8 8@8/g)?.length ?? 0;
+    expect(guests(0.36)).toBeGreaterThan(0);
+    expect(guests(1)).toBe(0);
+  });
+
   it('marches out of sight at the end of its route', () => {
     const last = blocks.at(-1)!;
     const gone = (s: number) => at(progressAt(s), { time: 10 });

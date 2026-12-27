@@ -10,7 +10,7 @@ import { at, grid, home, homePm, serviceTown, type House } from './testing/servi
 const sells = (id: string, from: number, to: number, more: Partial<PeddlerConfig> = {}) => ({
   ...{ ...peddlerConfig, id, label: id, lines: ['street' as const], serves: 'cup' as const },
   // Nobody comes by themselves.
-  ...{ perTile: 0, hours: { from, to } },
+  ...{ perTile: 0 as 1, hours: { from, to } },
   ...more,
 });
 const TAHO = sells('taho', 5, 11, { weather: { rain: 0.5 } });

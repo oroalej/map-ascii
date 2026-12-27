@@ -12,16 +12,17 @@ vi.mock('./view', () => ({ viewBounds: () => [123, 13, 124, 14] }));
 const AT = [123.5, 13.5] as const;
 function map(on: string | null = 'accident') {
   const add = vi.fn(),
+    drop = vi.fn(),
     say = vi.fn();
   const atlas = {
     orders: new OrdersState(),
     tools: { on },
     camera: { lng: 123.5, lat: 13.5, zoom: 18 },
-    answers: { touches: { add } },
+    answers: { touches: { add, drop } },
     modules: { touch: { calledFor: (kind: string, at: unknown) => ({ kind, at }) } },
   } as unknown as AtlasState;
   atlas.orders.add('accident', AT, 0);
-  return { atlas, add, say, step: (now: number) => stepOrders(atlas, now, say) };
+  return { atlas, add, drop, say, step: (now: number) => stepOrders(atlas, now, say) };
 }
 const answer = (receipt: Omit<OrderReceipt, 'id'>) => (life.orders = [{ id: 1, ...receipt }]);
 beforeEach(() => {
@@ -51,6 +52,40 @@ it('goes to a place that the view does not show', () => {
   answer({ state: 'comes', at: [124.001, 13.5] });
   step(100);
   expect(flyTo).toHaveBeenCalledWith(expect.anything(), { lng: 124.001, lat: 13.5, zoom: 18 });
+});
+
+it('follows one on its way, moves its mark along, and says once it is there or lost', () => {
+  const { atlas, add, drop, say, step } = map();
+  const [first, then] = [[123.501, 13.5] as const, [123.502, 13.5] as const];
+  answer({ state: 'comes', at: first, followed: true });
+  step(100);
+  answer({ state: 'comes', at: [...first], followed: true });
+  step(60_000);
+  expect(add).toHaveBeenCalledTimes(1);
+  expect(say).toHaveBeenCalledTimes(1);
+  answer({ state: 'comes', at: then, followed: true });
+  step(60_100);
+  expect(add).toHaveBeenLastCalledWith([{ kind: 'accident', at: then }], 60_100);
+  expect(say).toHaveBeenLastCalledWith('comes', { from: AT, at: then });
+  expect(atlas.orders.waiting).toHaveLength(1);
+  expect(drop).not.toHaveBeenCalled();
+  answer({ state: 'here', at: then });
+  step(90_000);
+  expect(say).toHaveBeenLastCalledWith('here', { from: AT, at: then });
+  expect(drop).toHaveBeenCalledExactlyOnceWith('called/1');
+  expect([add.mock.calls.length, atlas.orders.waiting.length]).toEqual([2, 0]);
+});
+
+it('says that one is lost of which nothing is heard any more', () => {
+  const { drop, say, step } = map();
+  answer({ state: 'comes', at: AT, followed: true });
+  step(100);
+  life.orders = [];
+  step(20_000);
+  expect(say).toHaveBeenCalledTimes(1);
+  step(20_200);
+  expect(say).toHaveBeenLastCalledWith('lost', undefined);
+  expect(drop).toHaveBeenCalledOnce();
 });
 
 it('says that there is none where nothing answers, and nothing to who does something else', () => {

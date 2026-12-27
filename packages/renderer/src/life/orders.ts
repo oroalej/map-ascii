@@ -6,7 +6,7 @@
 import { CalledRepairs } from './called-repairs';
 import { CalledVendors } from './called-vendors';
 import { Crashes } from './crashes';
-import { GarbageRound } from './garbage-round';
+import { GarbageRound, type CalledTruck } from './garbage-round';
 import type { LngLatBounds } from './procession';
 import type { LetOutKind } from './crowds/let-out';
 import type { LifeEnv, VisibleAgent } from './simulate';
@@ -35,20 +35,26 @@ export type Order = {
 };
 /**
  * What comes of it: it `comes`, to `at`, the nearest place where it can, or later on (`slow`); there
- * is `none` such place; or as many are there already as there may be (`full`).
+ * is `none` such place; or as many are there already as there may be (`full`). One that is `followed`
+ * may yet go elsewhere, until it is `here`, or `lost` on its way.
  */
-export type OrderReceipt = { id: number; state: 'comes' | 'slow' | 'none' | 'full'; at?: LngLat };
+export type OrderReceipt = {
+  id: number;
+  state: 'comes' | 'slow' | 'none' | 'full' | 'here' | 'lost';
+  at?: LngLat;
+  followed?: true;
+};
 
 /** So many garbage trucks a visitor can have at a time. */
 const MOST_TRUCKS = 2;
 
-type Comes = { at: LngLat; slow?: true };
+type Comes = { at: LngLat; slow?: true; how?: CalledTruck['how'] };
 /** It says what comes of it once there is something to say. */
 type Waiting = () => Comes | 'none' | 'full' | undefined;
 
 export class Orders {
   private readonly answers = new Map<number, OrderReceipt>();
-  /** Those that it takes a moment to find out about. */
+  /** Those that it takes a moment to find out about, or that are followed on their way. */
   private readonly waiting = new Map<number, Waiting>();
   private repairs?: CalledRepairs;
   private trucks: GarbageRound[] = [];
@@ -80,11 +86,12 @@ export class Orders {
     for (const [id, one] of this.waiting) {
       const answer = one();
       if (!answer) continue;
-      this.waiting.delete(id);
+      if (typeof answer === 'string' || answer.how !== 'comes') this.waiting.delete(id);
       this.answers.set(id, receiptOf(id, answer));
     }
-    for (const id of this.answers.keys())
-      if (!orders.some((order) => order.id === id)) this.answers.delete(id);
+    for (const answers of [this.answers, this.waiting])
+      for (const id of answers.keys())
+        if (!orders.some((order) => order.id === id)) answers.delete(id);
     this.receipts = [...this.answers.values()];
   }
   private begin({ id, kind, at, out }: Order, env: LifeEnv): Comes | 'none' | 'full' | Waiting {
@@ -154,4 +161,7 @@ export class Orders {
 const receiptOf = (id: number, answer: Comes | 'none' | 'full'): OrderReceipt =>
   typeof answer === 'string'
     ? { id, state: answer }
-    : { id, state: answer.slow ? 'slow' : 'comes', at: answer.at };
+    : {
+        ...{ id, state: answer.how ?? (answer.slow ? 'slow' : 'comes'), at: answer.at },
+        ...(answer.how === 'comes' && { followed: true as const }),
+      };

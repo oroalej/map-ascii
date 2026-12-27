@@ -4,11 +4,12 @@ import { dist, type Point } from '../../math';
 import { lngLatToTile } from '../../raster/tile-space';
 import { crowdTown, type CrowdTown } from '../testing/crowd-town';
 import { at, home } from '../testing/service';
+import { VEHICLES } from '../vehicles';
 import { onFoot } from './afoot';
 import { alone } from './company';
 import type { Line } from './lines';
 import { MARKED } from './marked';
-import { waitsAt } from './stands';
+import { beside, waitsAt } from './stands';
 
 type Place = readonly [number, number];
 const [NOON, NIGHT] = [12 * 60, 23 * 60 + 30];
@@ -62,6 +63,20 @@ describe('where the pack has public transport wait', () => {
           expect(dist(stand.at, spot(t, middle(place)))).toBeGreaterThan(MARKED.clears.tricycle);
   });
 
+  it('nobody else stops for passengers right beside it', () => {
+    const { plan } = t.parts().net,
+      { stand } = line(t, 1),
+      { link, head, side, slots } = stand;
+    const lined = (along: number, off: number) =>
+      t.lives().some((life) => life.scenes.lined!(plan.into(life.tile, beside(link, along, off))));
+    const curb = side * (link.width / 2 + 0.75);
+    t.until(() => false, 3);
+    expect(lined(head, curb)).toBe(true);
+    expect(lined(head - (slots - 1) * 7, curb)).toBe(true);
+    expect(lined(head, -curb)).toBe(false);
+    expect(lined(head - slots * 7 - 20, curb)).toBe(false);
+  });
+
   it('only a driver of theirs calls where they are bound for', () => {
     const { lines } = t.parts();
     for (const { craft, bound } of lines.vehicles())
@@ -106,6 +121,24 @@ describe('where the pack has public transport wait', () => {
     t.until(() => !cabs.leaving.includes(first!), 20);
     expect(t.lives().some((life) => life.movers.includes(first!.mover))).toBe(true);
   });
+});
+
+it('with a wall behind the first jeepney people wait beside it and walk along it to its back door', () => {
+  const t = townAt(NOON),
+    own = line(t, 1),
+    { fares, stand, cabs } = own;
+  Object.assign(stand, { ahead: true });
+  fares.length = 0;
+  t.parts().lines.joins(own, onFoot(waitsAt(stand, 0), SOMEBODY));
+  const [who] = fares,
+    { x, y, hx, hy } = cabs.line[0]!;
+  const back = () => (x - who!.x) * hx + (y - who!.y) * hy,
+    aside = () => Math.abs((who!.x - x) * hy - (who!.y - y) * hx);
+  expect(back()).toBeLessThan(1);
+  t.until(() => back() > 2, 20);
+  expect(aside()).toBeGreaterThan(VEHICLES.jeepney.width / 2);
+  t.until(() => back() > VEHICLES.jeepney.length / 2 && aside() < 0.5, 20);
+  expect(aside()).toBeLessThan(0.5);
 });
 
 it('late at night one or two tricycles are left, and hardly anybody waits', () => {

@@ -1336,110 +1336,174 @@
   "billboards": [
     {
       "id": "magsaysay-rotonda",
-      "at": [123.2012, 13.621725],
-      "facing": 209,
+      "at": [123.201169, 13.621782],
+      "facing": 205,
       "width": 15.2,
       "foot": 8.5,
       "low": 9.7,
       "top": 18.8,
       "single": true,
-      "source": "Google Street View picture from the project's owner, received 2026-12-27: on the roof of the bank building at the south end of Magsaysay Avenue (OpenStreetMap way 23675139), seen from the Naga Rotonda. Its place and size are measured from the picture against OpenStreetMap, so they may be a few meters off. Its ads are made up."
+      "source": "Google Street View picture from the project's owner, received 2026-12-27: on the roof of the bank building at the south end of Magsaysay Avenue (OpenStreetMap way 23675139), seen from the Naga Rotonda. The owner drew its place on the map the same day. Its direction, size and height are estimated from the picture. Its ads are made up."
     },
     {
       "id": "panganiban-lower",
-      "at": [123.200456, 13.620936],
-      "facing": 106,
-      "width": 12.2,
+      "at": [123.200537, 13.620992],
+      "facing": 102,
+      "width": 9.8,
       "foot": 6,
-      "low": 7.3,
-      "top": 13.2,
+      "low": 7,
+      "top": 11.8,
       "single": true,
-      "source": "Google Street View picture from the project's owner, received 2026-12-27, dated 2026: the lower of two over each other on a roof on the south side of Panganiban Drive, behind the traffic police office at the Naga Rotonda. Its place and size are measured from the picture against OpenStreetMap, so they may be a few meters off. Its ads are made up."
+      "source": "Google Street View picture from the project's owner, received 2026-12-27 (2026 in its watermark): the lower of two over each other on a roof on the south side of Panganiban Drive, behind the traffic police office at the Naga Rotonda. The owner drew its place on the map the same day. Its direction, size and height are estimated from the picture. Its ads are made up."
     },
     {
       "id": "panganiban-upper",
-      "at": [123.200456, 13.620936],
-      "facing": 106,
-      "width": 12.2,
-      "foot": 13.2,
-      "low": 13.6,
-      "top": 22.7,
+      "at": [123.200537, 13.620992],
+      "facing": 102,
+      "width": 9.8,
+      "foot": 11.8,
+      "low": 12.1,
+      "top": 19.4,
       "single": true,
-      "source": "Google Street View picture from the project's owner, received 2026-12-27, dated 2026: the upper of two over each other on a roof on the south side of Panganiban Drive, behind the traffic police office at the Naga Rotonda. Its place and size are measured from the picture against OpenStreetMap, so they may be a few meters off. Its ads are made up."
+      "source": "Google Street View picture from the project's owner, received 2026-12-27 (2026 in its watermark): the upper of two over each other on a roof on the south side of Panganiban Drive, behind the traffic police office at the Naga Rotonda. The owner drew its place on the map the same day. Its direction, size and height are estimated from the picture. Its ads are made up."
+    },
+    {
+      "id": "panganiban-evangelical",
+      "at": [123.19855, 13.621308],
+      "facing": 273,
+      "width": 12.2,
+      "foot": 7,
+      "low": 13.7,
+      "top": 19.6,
+      "empty": true,
+      "source": "Google Street View picture from the project's owner, received 2026-12-27: the empty frame on the roof of a corner building with a thatched hut on top, south side of Panganiban Drive, just east of Evangelical Street. The owner drew its place on the map the same day. Its direction, size and height are estimated from the picture."
+    },
+    {
+      "id": "panganiban-north",
+      "at": [123.193916, 13.622158],
+      "facing": 97,
+      "width": 10,
+      "foot": 6.5,
+      "low": 10.9,
+      "top": 19,
+      "empty": true,
+      "source": "Google Street View picture from the project's owner, received 2026-12-27 (2025 in its watermark): the empty frame on the roof of a blue four-storey building beside a bank, north side of Panganiban Drive (OpenStreetMap way 23674894). The owner drew its place on the map the same day. Its direction, size and height are estimated from the picture."
+    },
+    {
+      "id": "panganiban-crossing",
+      "at": [123.188201, 13.622692],
+      "facing": 278,
+      "width": 12.2,
+      "foot": 5,
+      "low": 8.1,
+      "top": 15.4,
+      "single": true,
+      "source": "Google Street View picture from the project's owner, received 2026-12-27 (2026 in its watermark): over the shops on the south side of Panganiban Drive, just east of the crossing with Misericordia and Lerma streets. The owner drew its place on the map the same day. Its direction, size and height are estimated from the picture. Its ads are made up."
+    },
+    {
+      "id": "panganiban-bridge",
+      "at": [123.186628, 13.622921],
+      "facing": 106,
+      "width": 9.1,
+      "foot": 5.5,
+      "low": 6.4,
+      "top": 13.7,
+      "single": true,
+      "source": "Google Street View picture from the project's owner, received 2026-12-27 (2026 in its watermark): on the roof of the corner building at the west end of Panganiban Bridge (OpenStreetMap way 23664830). The owner drew its place on the map the same day. Its direction, size and height are estimated from the picture. Its ads are made up."
+    },
+    {
+      "id": "roxas-east",
+      "at": [123.187359, 13.616531],
+      "facing": 262,
+      "width": 12.2,
+      "low": 11.1,
+      "top": 17.2,
+      "single": true,
+      "source": "Google Street View picture from the project's owner, received 2026-12-27: on tall posts behind a battery shop, north side of the highway (Roxas Avenue). The owner drew its place on the map the same day. Its direction, size and height are estimated from the picture. Its ads are made up."
+    },
+    {
+      "id": "roxas-west",
+      "at": [123.185722, 13.616794],
+      "facing": 95,
+      "width": 12.2,
+      "low": 10.1,
+      "top": 17.8,
+      "single": true,
+      "source": "Google Street View picture from the project's owner, received 2026-12-27: on posts on the north side of the highway (Roxas Avenue), across from a gas station. The owner drew its place on the map the same day. Its direction, size and height are estimated from the picture. Its ads are made up."
     },
     {
       "id": "mabolo-south",
-      "at": [123.182897, 13.614888],
-      "facing": 178,
-      "width": 8.2,
-      "low": 4.8,
-      "top": 15.1,
+      "at": [123.182949, 13.614969],
+      "facing": 185,
+      "width": 7.3,
+      "low": 5.2,
+      "top": 14.3,
       "single": true,
-      "source": "Google Street View picture from the project's owner, received 2026-12-27, dated 2026, with an ad for the Peñafrancia Festival of 2025: on the west side of the highway in Mabolo, before the bridge, on concrete posts between a house and the Barangay Hall (OpenStreetMap way 23671204). Its place and size are measured from the picture against OpenStreetMap, so they may be a few meters off. Its ads are made up."
+      "source": "Google Street View picture from the project's owner, received 2026-12-27 (2026 in its watermark), with an ad for the Peñafrancia Festival of 2025: on the west side of the highway in Mabolo, before the bridge, on concrete posts at the Barangay Hall (OpenStreetMap way 23671204). The owner drew its place on the map the same day. Its direction, size and height are estimated from the picture. Its ads are made up."
     },
     {
       "id": "mabolo-north",
-      "at": [123.183784, 13.615647],
-      "facing": 216,
-      "width": 9.1,
-      "low": 4,
-      "top": 12.7,
+      "at": [123.183673, 13.615584],
+      "facing": 212,
+      "width": 8.2,
+      "low": 2.6,
+      "top": 10.8,
       "single": true,
-      "source": "Google Street View picture from the project's owner, received 2026-12-27: on the north bank in Tabuco, on the east side of the highway at the end of Mabolo Bridge. Its place and size are measured from the picture against OpenStreetMap, so they may be a few meters off. Its ads are made up."
+      "source": "Google Street View picture from the project's owner, received 2026-12-27: on the north bank in Tabuco, on the east side of the highway at the end of Mabolo Bridge. The owner drew its place on the map the same day. Its direction, size and height are estimated from the picture. Its ads are made up."
     },
     {
       "id": "general-luna-west",
-      "at": [123.184272, 13.621332],
+      "at": [123.1843, 13.621554],
       "facing": 187,
-      "width": 12.2,
+      "width": 10.4,
       "foot": 13,
       "low": 13.3,
       "top": 24.1,
       "empty": true,
-      "source": "Google Street View picture from the project's owner, received 2026-12-27: the empty frame, for rent, over the west end of the Fiesta Hotel's roof, General Luna Street at Plaza de Nueva Caceres (OpenStreetMap way 23664386). Its place and size are measured from the picture against OpenStreetMap, so they may be a few meters off."
+      "source": "Google Street View picture from the project's owner, received 2026-12-27: the empty frame, for rent, the western of two side by side over the Fiesta Hotel, General Luna Street near the public market, at the back of its roof (OpenStreetMap way 23664386). The owner drew its place on the map the same day. Its direction, size and height are estimated from the picture."
     },
     {
       "id": "general-luna-east",
-      "at": [123.184394, 13.621327],
+      "at": [123.184398, 13.621542],
       "facing": 187,
-      "width": 12.2,
+      "width": 10.4,
       "foot": 13,
       "low": 16,
       "top": 25.1,
       "single": true,
-      "source": "Google Street View picture from the project's owner, received 2026-12-27: on the roof of the Fiesta Hotel, General Luna Street at Plaza de Nueva Caceres (OpenStreetMap way 23664386). Its place and size are measured from the picture against OpenStreetMap, so they may be a few meters off. Its ads are made up."
+      "source": "Google Street View picture from the project's owner, received 2026-12-27: the eastern of two side by side over the Fiesta Hotel, General Luna Street near the public market, at the back of its roof (OpenStreetMap way 23664386). The owner drew its place on the map the same day. Its direction, size and height are estimated from the picture. Its ads are made up."
     },
     {
       "id": "plaza-quezon-west",
-      "at": [123.184656, 13.623967],
-      "facing": 192,
+      "at": [123.184637, 13.623954],
+      "facing": 190,
       "width": 12.2,
       "foot": 5.5,
       "low": 8.7,
       "top": 15.1,
       "empty": true,
-      "source": "Google Street View picture from the project's owner, received 2026-12-27: the empty frame, for rent, on the roof north of the Philippine National Bank, General Luna Street (OpenStreetMap way 23662856). It held two boards over each other when they were offered on 2021-05-27 (https://pinoybillboards.blogspot.com/2021/05/billboard-in-naga-centro-1.html and -2.html), 40 by 20 and 30 by 20 feet. Its place and size are measured from the picture against OpenStreetMap, so they may be a few meters off."
+      "source": "Google Street View picture from the project's owner, received 2026-12-27: the empty frame, for rent, on the roof north of the Philippine National Bank, General Luna Street (OpenStreetMap way 23662856). It held two boards over each other when they were offered on 2021-05-27 (https://pinoybillboards.blogspot.com/2021/05/billboard-in-naga-centro-1.html and -2.html), 40 by 20 and 30 by 20 feet. The owner drew its place on the map the same day. Its direction, size and height are estimated from the picture."
     },
     {
       "id": "plaza-quezon-north",
-      "at": [123.185088, 13.624365],
-      "facing": 198,
+      "at": [123.185032, 13.62437],
+      "facing": 193,
       "width": 15.2,
       "foot": 14.5,
       "low": 14.7,
       "top": 23.9,
       "single": true,
-      "source": "Google Street View picture from the project's owner, received 2026-12-27: on the roof of the 999 store, P. Burgos Street at Plaza Quezon (OpenStreetMap way 23674978). It was offered on 2021-05-27 as 50 by 30 feet (https://pinoybillboards.blogspot.com/2021/05/billboard-in-naga-centro-3.html). Its place and size are measured from the picture against OpenStreetMap, so they may be a few meters off. Its ads are made up."
+      "source": "Google Street View picture from the project's owner, received 2026-12-27: at the west end of the roof of the 999 store, P. Burgos Street at Plaza Quezon (OpenStreetMap way 23674978). It was offered on 2021-05-27 as 50 by 30 feet (https://pinoybillboards.blogspot.com/2021/05/billboard-in-naga-centro-3.html). The owner drew its place on the map the same day. Its direction, size and height are estimated from the picture. Its ads are made up."
     },
     {
       "id": "magsaysay-bridge",
-      "at": [123.194984, 13.632927],
-      "facing": 126,
-      "width": 8.2,
-      "low": 3.4,
-      "top": 14.5,
+      "at": [123.195043, 13.632863],
+      "facing": 130,
+      "width": 7.3,
+      "low": 3.3,
+      "top": 13.2,
       "empty": true,
-      "source": "Google Street View picture from the project's owner, received 2026-12-27, dated 2025: the empty frame on the north bank, on the west side of Magsaysay Avenue at the end of the bridge. Its place and size are measured from the picture against OpenStreetMap, so they may be a few meters off."
+      "source": "Google Street View picture from the project's owner, received 2026-12-27 (2025 in its watermark): the empty frame on the north bank, on the west side of Magsaysay Avenue at the end of the bridge. The owner drew its place on the map the same day. Its direction, size and height are estimated from the picture."
     }
   ],
   "region": {
@@ -2709,30 +2773,29 @@
           "mode": "tricycle",
           "from": [123.184896, 13.624389],
           "to": [123.185015, 13.62459],
-          "source": "Project owner annotated street map (2026-12-27): General Luna Street north of P. Burgos Street, east side. Ordinance 93-049 (Transport and Traffic Code), section 45, has a trimobile loading zone here, in front of Filipiniana Bookstore, direction north (https://www2.naga.gov.ph/prev-ordinance/ordinance-no-1993-049/); Ordinance 93-026, article 10, a trimobile station (https://www2.naga.gov.ph/prev-ordinance/ordinance-no-1993-026/)."
+          "source": "Project owner annotated street map (2026-12-27): General Luna Street north of P. Burgos Street, east side. Ordinance 93-049 (Transport and Traffic Code), section 45, has a trimobile loading zone here, in front of Filipiniana Bookstore, direction north (https://www2.naga.gov.ph/prev-ordinance/ordinance-no-1993-049/); Ordinance 93-026, article 10, a trimobile station (https://www2.naga.gov.ph/prev-ordinance/ordinance-no-1993-026/). The owner says that tricycles wait there (2026-12-28)."
         },
         {
           "id": "kinastillohan",
-          "mode": "jeepney",
+          "mode": "tricycle",
           "from": [123.185072, 13.62374],
           "to": [123.185264, 13.623689],
-          "source": "Project owner annotated street map (2026-12-27): Kinastillohan Street before Elias Angeles Street, on the side of Plaza Rizal. Ordinance 93-049, section 47, has a loading zone for trimobiles and jeepneys in this street, in front of the flagpole of Plaza Quezon (https://www2.naga.gov.ph/prev-ordinance/ordinance-no-1993-049/). That it is jeepneys is a guess."
+          "source": "Project owner annotated street map (2026-12-27): Kinastillohan Street before Elias Angeles Street, on the side of Plaza Rizal. Ordinance 93-049, section 47, has a loading zone for trimobiles and jeepneys in this street, in front of the flagpole of Plaza Quezon (https://www2.naga.gov.ph/prev-ordinance/ordinance-no-1993-049/). The owner says that tricycles wait there (2026-12-28)."
         },
         {
           "id": "evangelista",
-          "mode": "jeepney",
+          "mode": "tricycle",
           "from": [123.184744, 13.622904],
           "to": [123.184501, 13.622972],
           "side": "left",
-          "bound": "san-felipe",
-          "source": "Project owner annotated street map (2026-12-27): Evangelista Street before General Luna Street, south side. Directories made from OpenStreetMap list a jeepney station to Barangay San Felipe in this street (https://philippines-streets.openalfa.com/naga-city_camarines-sur/transport, read as a search excerpt on 2026-12-27); it is not in the city's map data. Ordinance 93-049, section 45, had a trimobile loading zone here, in front of BPI Family Savings Bank (https://www2.naga.gov.ph/prev-ordinance/ordinance-no-1993-049/). That it is jeepneys is a guess."
+          "source": "Project owner annotated street map (2026-12-27): Evangelista Street before General Luna Street, south side. Directories made from OpenStreetMap list a jeepney station to Barangay San Felipe in this street (https://philippines-streets.openalfa.com/naga-city_camarines-sur/transport, read as a search excerpt on 2026-12-27); it is not in the city's map data. Ordinance 93-049, section 45, had a trimobile loading zone here, in front of BPI Family Savings Bank (https://www2.naga.gov.ph/prev-ordinance/ordinance-no-1993-049/). The owner says that tricycles wait there (2026-12-28)."
         },
         {
           "id": "san-francisco-church",
           "mode": "tricycle",
           "from": [123.186273, 13.624703],
           "to": [123.186421, 13.624798],
-          "source": "Project owner annotated street map (2026-12-27): Peñafrancia Avenue north of San Francisco Church, east side. Ordinance 93-026, article 10, has a trimobile station in front of the church, right side, direction north (https://www2.naga.gov.ph/prev-ordinance/ordinance-no-1993-026/); Ordinance 93-049, section 47, a loading zone for trimobiles and jeepneys (https://www2.naga.gov.ph/prev-ordinance/ordinance-no-1993-049/). That it is tricycles is a guess."
+          "source": "Project owner annotated street map (2026-12-27): Peñafrancia Avenue north of San Francisco Church, east side. Ordinance 93-026, article 10, has a trimobile station in front of the church, right side, direction north (https://www2.naga.gov.ph/prev-ordinance/ordinance-no-1993-026/); Ordinance 93-049, section 47, a loading zone for trimobiles and jeepneys (https://www2.naga.gov.ph/prev-ordinance/ordinance-no-1993-049/). The owner says that tricycles wait there (2026-12-28)."
         }
       ],
       "source": "The hours are the rush hours of City Ordinance No. 2019-055, which sends heavy trucks around the city from 6:00 to 8:00 AM and from 4:00 to 7:00 PM (https://www2.naga.gov.ph/sp_ordinances/ordinance-no-2019-055/, read as a search excerpt on 2026-12-25). Illustrative: who walks where, and where tricycles stand in line. No list of the city's tricycle terminals today was found (searched 2026-12-25), so away from the stands the lines are worked out from the map, beside open ground near markets, churches, schools and the station."

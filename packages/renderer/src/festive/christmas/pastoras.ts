@@ -3,8 +3,9 @@
  * pairs in a ring round the plaza's tree. From above each is a wide hat under an arch of flowers, the
  * girls' red skirts round them, and beside them two who play and two who sing.
  */
-import { person } from '../../scenes/people';
-import { clamp, dimmed, ease, mix, On, type Ink, type Stage } from '../../scenes/stage';
+import type { Art } from '../../drawings/stamps';
+import { alongside, glides, person } from '../../scenes/people';
+import { clamp, ease, mix, On, type Ink, type Stage } from '../../scenes/stage';
 import { brolly, sheet, TARPS } from '../shelter';
 import { GOLD, GREEN, RED, shine, WARM, WHITE } from './light';
 import type { Tree } from './tree';
@@ -18,13 +19,22 @@ const ROUND = 28;
 /** How fast the ring turns, radians a second, and how far in and out they go, m. */
 const TURNS = 0.2,
   SWAYS = 1.7;
-/** How long an arch of flowers is, m, and how broad a skirt. */
-const ARCH = 2,
-  SKIRT = 1.3;
+/** How long an arch of flowers is, m. */
+const ARCH = 2;
 /** How long they dance with all their might for a click, s. */
 export const DANCES = 7;
 const FLOWERS: readonly Ink[] = [RED, WHITE, 0xff7ab8, GOLD];
 const HAT: Ink = 0xf0cf7a;
+/**
+ * One of them from above, as everybody is: a hat between two shoulders, and round a girl the hem of her
+ * skirt, which swings out on every other step. From farther up, only the shoulders.
+ */
+const GIRL: readonly Art[] = [
+    [[' .-. ', ' aaa '], ['(8@8)', 'alcda'], [" '-' ", ' aaa ']], // prettier-ignore
+    [[' /-. ', ' aaa '], ['(8@8)', 'alcda'], [" '-/ ", ' aaa ']], // prettier-ignore
+  ],
+  BOY: Art = [[' 8 ', ' l '], ['8@8', 'lcd'], [' 8 ', ' d ']], // prettier-ignore
+  SMALL: Art = [['(@)', 'lcd']];
 const TURN = 2 * Math.PI;
 
 /** How far the ring has turned, and how far in from its line they are, 0-1. */
@@ -134,37 +144,25 @@ function dancer(
   // Dark round each, or they would run into the lights.
   for (let down = -1; down <= 1; down++)
     for (let along = -3; along <= 3; along++) stage.clear(col + along, row + down);
-  if (wide > 1.3) {
-    stage.set(col, row, hop ? '*' : 'o', FLOWERS[own & 3]!, on);
-    return;
-  }
-  // The skirt swings out on every other step.
-  if (wide < 0.9) {
-    const half = (girl ? SKIRT + (hop ? 0.3 : 0) : 0.8) / 2;
-    const rows = Math.max(0, Math.round(half / tall)),
-      cols = Math.max(1, Math.round(half / wide));
-    for (let down = -rows; down <= rows; down++)
-      for (let along = -cols; along <= cols; along++) {
-        if (rows && Math.hypot(along / (cols + 0.3), down / (rows + 0.3)) > 1) continue;
-        stage.set(col + along, row + down, '#', girl ? (along + down) & 1 ? RED : dimmed(RED, 0.25) : 0xf4f6fa, on); // prettier-ignore
-      }
-  }
-  // The arch goes over them from hand to hand, across the way they look.
+  const who = `pastora${own}`;
+  if (wide > 1.3) return alongside(stage, who, x, y, 'o', FLOWERS[own & 3]!, on);
+  const coat = girl ? RED : 0xf4f6fa;
+  const paints = { paint: coat, accent: mix(RED, 0xffffff, 0.3), crown: HAT };
+  const drawing = wide > 0.6 ? SMALL : girl ? GIRL[hop]! : BOY;
+  // They go round evenly, or from character to character where the map can't draw them between those.
+  if (!glides(stage, who, x, y, drawing, paints, on))
+    stage.art(`pastora${girl}/${hop}/${wide > 0.6}`, drawing, x, y, paints, { on, bare: true });
+  // They hold an arch of flowers up before them, from hand to hand across the way they look.
   const [ux, uy] = [-Math.sin(turn), Math.cos(turn)];
+  const before = wide > 0.6 ? tall : 2.2 * Math.max(Math.abs(Math.cos(turn)) * wide * 1.4, Math.abs(Math.sin(turn)) * tall); // prettier-ignore
+  const [ax, ay] = [x - Math.cos(turn) * before, y - Math.sin(turn) * before];
   const steps = Math.max(2, Math.round(ARCH / Math.max(Math.abs(ux) * wide, Math.abs(uy) * tall)));
   const sway = 0.25 * (hop ? 1 : -1);
   for (let i = 0; i <= steps; i++) {
-    const along = ARCH * (i / steps - 0.5) + sway;
-    const [c, r] = [Math.floor((x + ux * along) / wide), Math.floor((y + uy * along) / tall)];
+    const out = ARCH * (i / steps - 0.5) + sway;
     const leaf = wide < 0.6 && i % 3 === 1;
-    stage.set(c, r, leaf ? '=' : (i + hop) & 1 ? '*' : 'o', leaf ? GREEN : FLOWERS[(i + own) & 3]!, on); // prettier-ignore
+    alongside(stage, `${who}/${i}`, ax + ux * out, ay + uy * out, leaf ? '=' : (i + hop) & 1 ? '*' : 'o', leaf ? GREEN : FLOWERS[(i + own) & 3]!, on); // prettier-ignore
   }
-  // A hat of palm leaf with red ruffles.
-  if (wide < 0.45) {
-    stage.set(col - 1, row, '(', RED, on);
-    stage.set(col + 1, row, ')', RED, on);
-  }
-  stage.set(col, row, girl ? '@' : 'O', HAT, on);
 }
 
 /** Petals that fly off the arches, outward and round with the ring. */

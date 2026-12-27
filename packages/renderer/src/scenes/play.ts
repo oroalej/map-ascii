@@ -37,7 +37,7 @@ export function play(
 }
 
 /** How far everyday life is dimmed, so it stays behind a story. */
-const BEHIND = 0.12;
+export const BEHIND = 0.12;
 
 /**
  * Plays a year's everyday life: what is on the screen, and not too small to tell what it is. False
