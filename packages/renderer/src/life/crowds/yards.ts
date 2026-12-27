@@ -7,6 +7,7 @@ import type { RuntimeTerminal, TerminalCraft, TerminalLine } from '@atlas/shared
 import { between, clamp, dist, type Point } from '../../math';
 import { lngLatToTile } from '../../raster/tile-space';
 import { inTile } from '../geometry';
+import { bodiesOverlap } from '../occupancy';
 import { random } from '../random';
 import type { Mover } from '../tile/actors';
 import type { TileLife } from '../tile/tile-life';
@@ -52,6 +53,8 @@ export const YARDS = {
   backs: 1.3,
   /** Two move about at once only where their ways stay so far apart, m. */
   parts: 5.5,
+  /** Out of the bay it goes once nobody gets into its way for so long, s, or after it waited so long. */
+  yields: { for: 6, after: 30 },
   /** The others come along at so many m/s, and nobody stands before one that stands for longer, s. */
   hurries: 8,
   waits: 8,
@@ -99,6 +102,8 @@ type Ride = Heading & {
   aboard: number;
   stood: number;
   tries: number;
+  /** For how long somebody has been in its way over the yard, s. */
+  halts?: number;
   /** The end of the route that its driver calls. */
   bound?: string | undefined;
 };
@@ -247,6 +252,24 @@ export function inTheWay({ lines }: Pick<Yard, 'lines'>, ride: Ride): boolean {
   const way = [...wayOn(ride)];
   return others.some((one) =>
     [one, ...wayOn(one)].some((p) => way.some((q) => dist(p, q) < YARDS.parts)),
+  );
+}
+
+/** Whether it would touch one that stands there with any part of it, a little way on. */
+export function brushes(ride: Ride, curve: Curve, traffic: Traffic): boolean {
+  const { length, width } = VEHICLES[ride.craft],
+    on = ride.on + 1,
+    fore = {
+      ...ride,
+      on: Math.max(0, Math.min(curve.length, ride.reverses ? curve.length - on : on)),
+    };
+  follow(fore, curve);
+  return traffic(fore).some(
+    (one) =>
+      one.v < 0.4 &&
+      bodiesOverlap(one, { ...fore, length, width }, 0) &&
+      // Whoever touches it already may get away from it.
+      !bodiesOverlap(one, { ...ride, length, width }, 0),
   );
 }
 
@@ -492,9 +515,14 @@ export class Yards {
     if (ride && !this.traffic.held(ride.mover)) {
       if (ride.way) {
         if (this.drives(ride, dt, traffic)) Object.assign(ride, bay);
-      } else if (this.full(line, ride, dt, open) && still && !shut(streets.out, view)) {
+      } else if (
+        this.full(line, ride, dt, open) &&
+        still &&
+        !shut(streets.out, view) &&
+        this.letsOut(line, ride, dt, traffic)
+      ) {
         ride.way = { curve: this.wayOut(line), to: 'gate' };
-        ride.on = 0;
+        ride.on = ride.tries = 0;
         line.out.push(ride);
         line.ride = undefined;
         line.since = 0;
@@ -576,15 +604,32 @@ export class Yards {
     return wayBy(bay, by, { ...gate, hx: (out.x - gate.x) / far, hy: (out.y - gate.y) / far });
   }
 
+  /** Whether nobody drives where its way out of the bay leads, which may be along a street. */
+  private letsOut(line: Line, ride: Ride, dt: number, traffic: Traffic): boolean {
+    const curve = this.wayOut(line),
+      { for: ahead, after } = YARDS.yields;
+    if ((ride.tries += dt) > after) return true;
+    for (let on = 2; on < curve.length; on += 2) {
+      const at = { ...ride, on };
+      follow(at, curve);
+      if (!streetClear(traffic(at), at, VEHICLES[ride.craft].width / 2, ahead)) return false;
+    }
+    return true;
+  }
+
   /** Goes on along its way, and says whether it is at the end of it. */
   private drives(ride: Ride, dt: number, traffic: Traffic): boolean {
     const { curve, backs } = ride.way!,
       left = curve.length - ride.on,
       front = VEHICLES[ride.craft].length / 2 + 1.2,
       ahead = past(ride, ride.reverses ? -front : front);
-    const free =
-        streetClear(traffic(ahead), ahead, 0.9, 0) &&
-        (ride.way!.to !== 'place' || !!ride.reverses || !this.meets(ride, traffic)),
+    const clear =
+      streetClear(traffic(ahead), ahead, 0.9, 0) &&
+      !brushes(ride, curve, traffic) &&
+      (!!ride.reverses || !this.meets(ride, traffic));
+    // One that waits for it in turn would keep it there for good.
+    ride.halts = clear || (ride.v > 0.1 && !ride.halts) ? 0 : (ride.halts ?? 0) + dt;
+    const free = clear || ride.halts > YARDS.waits,
       { picks, brakes, fastest } = YARDS;
     ride.v = free
       ? Math.min(

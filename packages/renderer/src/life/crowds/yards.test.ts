@@ -11,7 +11,7 @@ import { VEHICLES } from '../vehicles';
 import type { CabTraffic } from './cabs';
 import { laneAt, laneIn, onward } from './stands';
 import { onYards } from './yard-ground';
-import { comingUp, freeOf, inTheWay, wayBy, YARDS } from './yards';
+import { brushes, comingUp, freeOf, inTheWay, wayBy, YARDS } from './yards';
 
 const NOON = 12 * 60;
 type Place = readonly [number, number];
@@ -102,6 +102,23 @@ describe('the yard of a terminal', () => {
     expect(own.ride).toBeDefined();
     expect(own.ride).not.toBe(first);
     expect(rides(t).filter(({ ride }) => ride.craft === 'jeepney').length).toBeGreaterThanOrEqual(waiting - 1); // prettier-ignore
+  });
+
+  it('stays in the bay while somebody drives where its way leads', () => {
+    const own = line(t),
+      { yards } = t.parts() as unknown as { yards: { letsOut(...of: unknown[]): boolean } };
+    const ride = own.ride!,
+      ahead = { x: ride.x + ride.hx * 8, y: ride.y + ride.hy * 8 };
+    const lets = (cars: object[]) => yards.letsOut(own, ride, 0.1, () => cars);
+    const car = { ...ahead, hx: 0, hy: 1, v: 5, length: 4.4, width: 1.8 };
+    expect(lets([])).toBe(true);
+    expect(lets([car])).toBe(false);
+    expect(lets([{ ...car, y: car.y - 10 }])).toBe(false);
+    expect(lets([{ ...car, y: car.y - 10, hy: -1 }])).toBe(true);
+    // Not for good.
+    Object.assign(ride, { tries: 60 });
+    expect(lets([car])).toBe(true);
+    Object.assign(ride, { tries: 0 });
   });
 
   it('another one that drives by turns in, and backs into a free place', () => {
@@ -322,6 +339,21 @@ it('two move about at once only where their ways are apart', () => {
   expect(inTheWay(yard, ride(10, 3))).toBe(true);
   expect(inTheWay(yard, ride(10, 9))).toBe(false);
   expect(inTheWay({ lines: [{ out: [] }] } as never, ride(0, 0))).toBe(false);
+});
+
+it('stops short of one that stands where any part of it would touch that', () => {
+  const from = { x: 0, y: 0, hx: 1, hy: 0 },
+    ride = { ...from, on: 0, craft: 'jeepney' } as never,
+    curve = wayBy(from, [], { ...from, x: 30 });
+  const { length, width } = VEHICLES.jeepney;
+  const stands = (x: number, y: number, v = 0) => [{ x, y, hx: -1, hy: 0, v, length: 2.6, width: 1.6 }]; // prettier-ignore
+  const near = length / 2 + 1.3 + 0.5;
+  expect(brushes(ride, curve, () => stands(near, width / 2 + 0.6))).toBe(true);
+  expect(brushes(ride, curve, () => stands(near, width / 2 + 0.9))).toBe(false);
+  expect(brushes(ride, curve, () => stands(near + 1, 0))).toBe(false);
+  // Those that drive are looked at further ahead, and from one that it touches already it gets away.
+  expect(brushes(ride, curve, () => stands(near, 0, 5))).toBe(false);
+  expect(brushes(ride, curve, () => stands(0, width / 2))).toBe(false);
 });
 
 it('nobody pulls out while another comes along, round the corner either', () => {
