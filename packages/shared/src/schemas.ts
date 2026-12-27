@@ -42,7 +42,16 @@ import {
   TREE_LOOKS,
   TREE_PLACES,
 } from './climate';
-import { FACADE_MATERIALS, FACADE_SIGN, FACADE_STYLES, MOST_FACADES } from './facades';
+import {
+  FACADE_FACES,
+  FACADE_GROUNDS,
+  FACADE_MATERIALS,
+  FACADE_SHOPS,
+  FACADE_SIGN,
+  FACADE_STYLES,
+  MOST_FACADES,
+  SHOP_FRONTS,
+} from './facades';
 import { BILLBOARD, MOST_BILLBOARDS } from './billboards';
 import { MOST_SCREENS, SCREEN } from './screens';
 import {
@@ -2174,24 +2183,49 @@ export const Names = z.strictObject({
     .optional(),
 });
 
+/** Words that the walls' shader can write (`SIGN_LETTERS`). */
+const wallSign = z
+  .string()
+  .regex(/^[A-Z0-9&'.-]+( [A-Z0-9&'.-]+)*$/, 'expected words in capitals')
+  .max(FACADE_SIGN);
+
 /** What a building's walls look like, for one that somebody described (facades.ts). */
-export const Facade = z.strictObject({
-  building: OsmAreaId,
-  /** Whose walls they are, for whoever reads the pack. */
-  name: z.string().min(1),
-  color: dye.optional(),
-  trim: dye.optional(),
-  material: z.enum(FACADE_MATERIALS).optional(),
-  style: z.enum(FACADE_STYLES).optional(),
-  storeys: z.int().min(1).max(60).optional(),
-  sign: z
-    .string()
-    .regex(/^[A-Z]+( [A-Z]+)*$/, 'expected words in capitals')
-    .max(FACADE_SIGN)
-    .optional(),
-  /** Who says so, or shows it. */
-  source: Source,
-});
+export const Facade = z
+  .strictObject({
+    building: z.union([OsmAreaId, LandmarkId]),
+    /** Whose walls they are, for whoever reads the pack. */
+    name: z.string().min(1),
+    color: dye.optional(),
+    trim: dye.optional(),
+    base: dye.optional(),
+    glass: dye.optional(),
+    material: z.enum(FACADE_MATERIALS).optional(),
+    style: z.enum(FACADE_STYLES).optional(),
+    ground: z.enum(FACADE_GROUNDS).optional(),
+    storeys: z.int().min(1).max(60).optional(),
+    height: z.number().min(2).max(255).optional(),
+    old: z.literal(true).optional(),
+    faces: z.array(z.number().min(0).lt(360)).min(1).max(FACADE_FACES).optional(),
+    sign: wallSign.optional(),
+    shops: z
+      .array(
+        z.strictObject({
+          sign: wallSign.optional(),
+          color: dye.optional(),
+          ink: dye.optional(),
+          front: z.enum(SHOP_FRONTS).optional(),
+        }),
+      )
+      .min(1)
+      .max(FACADE_SHOPS)
+      .optional(),
+    /** Who says so, or shows it. */
+    source: Source,
+  })
+  .refine(({ shops, ground }) => !shops || !ground || ground === 'shops', {
+    message: 'shops on a ground floor that has none',
+    path: ['shops'],
+  });
 
 /** Whether the lower edge of what stands on steel is over where that begins, and under its upper edge. */
 const stands = (foot: number, low: number, top: number) => foot <= low && low < top;

@@ -8,7 +8,6 @@ import { LETTERS } from '../shaders/ascii';
 import { Built, roofFragment, wallFragment } from '../shaders/drawings/roofs';
 import { themes } from '../theme';
 import { themeUniforms } from '../theme-uniforms';
-import { knownFacades } from './facades';
 import type { DrawingFrame } from './frame';
 import { SHEET, stampSheet } from './furniture';
 import {
@@ -169,8 +168,8 @@ it('draws the walls that lean into view tile by tile, over the roofs and under t
   expect(drawn({ tilt, shown: 'shown', facades, indexOf: () => 5 })).toEqual(names);
   // A roof's record or a wall's; only one of the tiles has any.
   expect(drawArraysInstanced).toHaveBeenCalledWith('strip', 0, 4, 7);
-  const known = vi.mocked(setChangedUniforms).mock.calls.map(([, { u_known }]) => u_known);
-  expect(known.filter(Boolean)).toEqual([knownFacades(facades, () => 5)]);
+  const known = vi.mocked(setChangedUniforms).mock.calls.map(([, of]) => of.u_knownMany);
+  expect(known.filter(Boolean)).toEqual([1]);
 });
 
 it('takes the washing in for the night and with the first drops, and out again as it dries', () => {

@@ -1,3 +1,4 @@
+import type { FacadeLook } from '@atlas/shared';
 import type * as DrawingsModule from '../drawings';
 import { isFocused } from '../focus';
 import { focusLinked } from '../gpu-context';
@@ -38,6 +39,10 @@ export class ModulesState {
   stand: Stand | undefined;
   standAsked = false;
 
+  /** What known buildings' walls look like, once somebody has tilted the map. */
+  facades: readonly FacadeLook[] | undefined;
+  facadesAsked = false;
+
   /** What each character shows, once buildings have leaned. */
   tiltRead: TiltRead | undefined;
 
@@ -68,6 +73,23 @@ export const standOf = (atlas: AtlasState): Stand | undefined => {
     );
   }
   return modules.stand;
+};
+
+/** Fetches what known buildings' walls look like, for the first map that leans. */
+export const facadesOf = (atlas: AtlasState): readonly FacadeLook[] | undefined => {
+  const { modules, options } = atlas;
+  if (!modules.facadesAsked && options.facades) {
+    modules.facadesAsked = true;
+    options.facades().then(
+      (facades) => {
+        modules.facades = facades;
+        atlas.drawDirty = true;
+      },
+      // Their walls go by class and height, like all others.
+      () => {},
+    );
+  }
+  return modules.facades;
 };
 
 /** Whether this frame draws them. Off once the legend's focus on a class shows. */

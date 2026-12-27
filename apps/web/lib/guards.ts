@@ -31,6 +31,7 @@ import {
   type CityMeta,
   type CityProcessions,
   type DialogueChoice,
+  type FacadeLook,
   type SearchIndexFile,
   type SubdivisionArea,
   type Voices,
@@ -622,6 +623,10 @@ export function isSearchIndexFile(v: unknown): v is SearchIndexFile {
 /** `app/scenes/[file]/route.ts` writes it from the validated pack. */
 export const isScenes = (v: unknown): v is readonly DialogueChoice[] =>
   Array.isArray(v) && v.every((scene) => isRecord(scene) && isText(scene.id) && isText(scene.kind));
+
+/** `app/walls/[file]/route.ts` writes it from the validated pack. */
+export const isFacades = (v: unknown): v is readonly FacadeLook[] =>
+  Array.isArray(v) && v.every((look) => isRecord(look) && isText(look.building));
 
 /** `app/voices/[file]/route.ts` writes it from the validated pack. */
 export const isVoices = (v: unknown): v is Voices =>
