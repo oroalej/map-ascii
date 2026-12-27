@@ -36,6 +36,7 @@ export const PASSING = {
     car: { patience: 2, gain: 1, pace: 1.35, side: 0.35, meet: 0.4 },
     tricycle: { patience: 2, gain: 0.8, pace: 1.3, side: 0.35, meet: 0.4 },
     jeepney: { patience: 3, gain: 1.4, pace: 1.25, side: 0.35, meet: 0.4 },
+    van: { patience: 2, gain: 1.1, pace: 1.3, side: 0.35, meet: 0.4 },
     // Long ones only go round someone who stands.
     bus: { patience: 4, gain: Infinity, pace: 1, side: 0.35, meet: 0.4 },
     truck: { patience: 4, gain: Infinity, pace: 1, side: 0.35, meet: 0.4 },

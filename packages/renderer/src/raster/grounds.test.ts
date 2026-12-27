@@ -148,6 +148,17 @@ it('lays the concrete of a loading yard, of today, without trees on it or on its
   expect(all(now.trees)).toEqual([layers.trees.feature(1)]);
 });
 
+it('lays the yard of a terminal, of today, where nobody strolls and no tree of the map stands', () => {
+  const ring = [placeAt(0, 0), placeAt(40, 0), placeAt(40, 40), placeAt(0, 40)] as [number, number][]; // prettier-ignore
+  const tree = (x: number): TileFeatureLike => ({ type: 1, properties: { class: 'tree' }, loadGeometry: () => [[put(x, 20)]] }); // prettier-ignore
+  const layers = { trees: layer(tree(20), tree(70)) },
+    grounds = { courses: [], ponds: [], yards: [{ id: 'terminal-1', ring }] };
+  expect(withGrounds(layers, grounds, tile, 2020)).toBe(layers);
+  const now = withGrounds(layers, grounds, tile) as Record<string, ReturnType<typeof layer>>;
+  expect(all(now[LAYER]).map(({ properties }) => properties)).toMatchObject([{ class: 'paving', kind: GroundKind.yard, variant: 'concrete', closed: true }]); // prettier-ignore
+  expect(all(now.trees)).toEqual([layers.trees.feature(1)]);
+});
+
 it('has no shed left where the trucks of a loading yard stand', () => {
   const shed = (x: number): TileFeatureLike => ({ type: 3, properties: { class: 'building' }, loadGeometry: () => [[put(x, 10), put(x + 6, 10), put(x + 6, 16), put(x, 16), put(x, 10)]] }); // prettier-ignore
   const ring = [placeAt(0, 0), placeAt(40, 0), placeAt(40, 40), placeAt(0, 40)];

@@ -65,6 +65,7 @@ const EXHAUST: Record<
 > = {
   car: { kind: 'petrol', trail: 0, heavy: 0 },
   jeepney: { kind: 'diesel', trail: 0.85, heavy: 0.35 },
+  van: { kind: 'diesel', trail: 0.3, heavy: 0.05 },
   bus: { kind: 'diesel', trail: 0.7, heavy: 0.25 },
   truck: { kind: 'diesel', trail: 0.8, heavy: 0.3 },
   motorcycle: { kind: 'twoStroke', trail: 0.35, heavy: 0.1 },

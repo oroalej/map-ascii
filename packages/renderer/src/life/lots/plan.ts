@@ -50,8 +50,11 @@ type Candidate = {
 };
 type Site = { area: LifeArea; polygon: Polygon; bounds: Box };
 
-/** The lots of a tile whose bays cars can drive into, from its ground and its streets. */
-export function planLots(life: TileLife): LotPlan {
+/**
+ * The lots of a tile whose bays cars can drive into, from its ground and its streets. `yards`: ground
+ * that is a terminal's, where nobody else parks.
+ */
+export function planLots(life: TileLife, yards?: (at: Point) => boolean): LotPlan {
   const { geo, perMeter } = life;
   if (1 / perMeter > LOT.unitM) return { lots: [] };
   const least = LOT.least * BAY.width * BAY.depth * perMeter ** 2;
@@ -97,6 +100,7 @@ export function planLots(life: TileLife): LotPlan {
     const found: Candidate[] = [];
     for (const one of rows.flat()) {
       const { body } = one;
+      if (yards?.({ x: body.x * perMeter, y: body.y * perMeter })) continue;
       if (taken.some((other) => near(body, other) && bodiesOverlap(body, other, LOT.gap))) continue;
       taken.push(body);
       found.push(one);

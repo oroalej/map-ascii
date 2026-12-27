@@ -29,6 +29,8 @@ export const CABS = {
   /** Whoever comes by turns in from so far before its place, m, no faster than this, m/s. */
   turnsIn: [6, 17],
   fastest: 9,
+  /** Those that are sent for from far away take the way there for so many turns. */
+  sought: 16,
   /** How fast they are in line, m/s, and how they speed up and brake, m/s². */
   moves: 1.7,
   picks: 1.1,
@@ -41,6 +43,8 @@ export const CABS = {
   leaves: 4,
   /** They get into the traffic no nearer than this to where a street goes on in the next tile, m. */
   seam: 8,
+  /** For the lanes of so many streets that lead there it looks at once: each takes a while. */
+  looks: 12,
 } as const;
 
 export type Curve = { points: Point[]; along: number[]; length: number };
@@ -88,7 +92,7 @@ export function curveTo(a: Heading, b: Heading): Curve {
   }
   return { points, along, length: along.at(-1)! };
 }
-function follow(cab: Cab, { points, along }: Curve) {
+export function follow(cab: Heading & { on: number }, { points, along }: Curve) {
   let i = 0;
   while (i < along.length - 2 && along[i + 1]! <= cab.on) i++;
   const [a, b] = [points[i]!, points[i + 1]!],
@@ -136,6 +140,7 @@ export class Cabs {
   /** How many more drove off than came in from the streets. */
   given = 0;
   private leading?: Approach[];
+  private looked = 0;
   private readonly lanes = new Map<number, Lane>();
 
   constructor(
@@ -178,13 +183,16 @@ export class Cabs {
   private approaches(): { lane: Lane; pull: number; main: boolean }[] {
     const tiles = [...this.tiles()],
       ways: Approach[] = (this.leading ??= leadingTo(this.stand));
-    return ways.flatMap((way) => {
-      if (!way.lane || !tiles.includes(way.lane.life)) {
-        const p = pointOn(way.link, way.link.length / 2);
-        way.lane = laneAt(this.net.plan, tiles, (life, q) => this.traffic.owns(life, q), p, p);
-      }
-      return way.lane ? [{ lane: way.lane, pull: way.pull, main: way.link.main }] : [];
-    });
+    for (const way of ways) if (way.lane && !tiles.includes(way.lane.life)) way.lane = undefined;
+    // The nearest ones first, and next time it goes on from there.
+    for (let i = 0, looks = 0; i < ways.length && looks < CABS.looks; i++) {
+      const way = ways[this.looked++ % ways.length]!;
+      if (way.lane) continue;
+      looks++;
+      const p = pointOn(way.link, way.link.length / 2);
+      way.lane = laneAt(this.net.plan, tiles, (life, q) => this.traffic.owns(life, q), p, p);
+    }
+    return ways.flatMap(({ lane, pull, link }) => (lane ? [{ lane, pull, main: link.main }] : []));
   }
   /** Has those that drive by somewhere near rather turn this way (`drawExit`). */
   calls() {
@@ -196,20 +204,22 @@ export class Cabs {
     }
   }
   /** Has another one come from out of view, on a street that leads here. */
-  summon(seen: (at: Point) => boolean): boolean {
+  summon(seen: (at: Point) => boolean): Mover | undefined {
     const { rng, net } = this,
       // Main roads are closed to pedicabs.
       ways = this.approaches().filter(({ main }) => !main || this.stand.craft !== 'pedicab');
     for (let tries = 6; tries && ways.length; tries--) {
-      const { life, line, dir, length } = ways[Math.floor(rng() * ways.length)]!.lane,
+      // Where they are called from far away, rather from a street that is near.
+      const pick = this.stand.far ? rng() ** 2 : rng(),
+        { life, line, dir, length } = ways[Math.floor(pick * ways.length)]!.lane,
         on = rng() * length;
       if (life.movers.length >= MAX_TILE_AGENTS) continue;
       const at = life.pointAt(line, (dir === 1 ? on : length - on) * life.perMeter);
       if (!inTile(at) || seen(net.plan.from(life.tile, at))) continue;
       const mover = this.another({ life, line, dir });
-      if (this.traffic.handBack(life, mover, line, dir, on, CABS.leaves)) return true;
+      if (this.traffic.handBack(life, mover, line, dir, on, CABS.leaves)) return mover;
     }
-    return false;
+    return;
   }
   /** One that was not in the traffic: once it has driven out of view nobody comes for it. */
   private another(lane: Pick<Lane, 'life' | 'line' | 'dir'>): Mover {
@@ -225,6 +235,7 @@ export class Cabs {
       ...(from
         ? { pedals: from.area, livery: from.of[from.area]!.livery ?? null }
         : { routing: { seed: Math.floor(rng() * 2 ** 32), turns: 0 } }),
+      ...(this.stand.far && { sought: CABS.sought }),
     };
   }
 

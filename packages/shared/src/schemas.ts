@@ -11,6 +11,7 @@ import { isRunoffData, type RunoffData } from './runoff';
 import type { EmergencyConfig } from './rhythm';
 import { OsmId, OsmAreaId, OsmWayId, MercatorPosition } from './schema-primitives';
 export { OsmId } from './schema-primitives';
+import { TERMINAL_CRAFTS } from './crowds';
 import { isDetailSelection, type DetailSelection } from './detail-selection';
 import { SignalPosition } from './signal-layout';
 import {
@@ -42,7 +43,16 @@ import {
   TREE_LOOKS,
   TREE_PLACES,
 } from './climate';
-import { FACADE_MATERIALS, FACADE_SIGN, FACADE_STYLES, MOST_FACADES } from './facades';
+import {
+  FACADE_FACES,
+  FACADE_GROUNDS,
+  FACADE_MATERIALS,
+  FACADE_SHOPS,
+  FACADE_SIGN,
+  FACADE_STYLES,
+  MOST_FACADES,
+  SHOP_FRONTS,
+} from './facades';
 import { BILLBOARD, MOST_BILLBOARDS, MOST_BOARD_LAMPS } from './billboards';
 import { MOST_SCREENS, SCREEN } from './screens';
 import {
@@ -476,6 +486,8 @@ export const GolfGrounds = z.strictObject({
 });
 /** One of a group of ponds, and the year it was dug if that is after the map begins. */
 export const PondGround = z.strictObject({ ring: SimpleRing, from: Year.optional() });
+/** The yard of a terminal or the like, where OSM has nothing and the map would let grass grow. */
+export const PavedYardGround = z.strictObject({ ring: SimpleRing });
 /** A landfill, as satellites show it, and the lines along which its trucks and bulldozers work (grounds.ts). */
 export const LandfillGround = z.strictObject({
   osm_id: OsmAreaId.optional(),
@@ -1620,6 +1632,7 @@ export function contentSchemas(languages?: readonly string[]) {
       site: BuildingSiteGround.optional(),
       garden: GardenGround.optional(),
       forest: YoungForestGround.optional(),
+      yards: z.array(PavedYardGround).min(1).optional(),
       status: z.enum(['draft', 'verified']),
       credit: z.string().min(1),
       sources: Sources,
@@ -1646,10 +1659,11 @@ export function contentSchemas(languages?: readonly string[]) {
           v.overgrown,
           v.garden,
           v.forest,
+          v.yards,
         ].some(Boolean),
       {
         message:
-          'needs a golf course, ponds, a landfill, a yard of road machines or for loading, what stands at a factory or a farm, tilled or open fields, hot springs, a building site, a closed road, a rebuilt street, lights in a road, a power station, a power line, an estate, overgrown streets, a garden or a young forest',
+          'needs a golf course, ponds, a landfill, a yard of road machines or for loading, what stands at a factory or a farm, tilled or open fields, hot springs, a building site, a closed road, a rebuilt street, lights in a road, a power station, a power line, an estate, overgrown streets, a garden, a young forest or a paved yard',
         path: ['golf'],
       },
     );
@@ -2174,24 +2188,49 @@ export const Names = z.strictObject({
     .optional(),
 });
 
+/** Words that the walls' shader can write (`SIGN_LETTERS`). */
+const wallSign = z
+  .string()
+  .regex(/^[A-Z0-9&'.-]+( [A-Z0-9&'.-]+)*$/, 'expected words in capitals')
+  .max(FACADE_SIGN);
+
 /** What a building's walls look like, for one that somebody described (facades.ts). */
-export const Facade = z.strictObject({
-  building: OsmAreaId,
-  /** Whose walls they are, for whoever reads the pack. */
-  name: z.string().min(1),
-  color: dye.optional(),
-  trim: dye.optional(),
-  material: z.enum(FACADE_MATERIALS).optional(),
-  style: z.enum(FACADE_STYLES).optional(),
-  storeys: z.int().min(1).max(60).optional(),
-  sign: z
-    .string()
-    .regex(/^[A-Z]+( [A-Z]+)*$/, 'expected words in capitals')
-    .max(FACADE_SIGN)
-    .optional(),
-  /** Who says so, or shows it. */
-  source: Source,
-});
+export const Facade = z
+  .strictObject({
+    building: z.union([OsmAreaId, LandmarkId]),
+    /** Whose walls they are, for whoever reads the pack. */
+    name: z.string().min(1),
+    color: dye.optional(),
+    trim: dye.optional(),
+    base: dye.optional(),
+    glass: dye.optional(),
+    material: z.enum(FACADE_MATERIALS).optional(),
+    style: z.enum(FACADE_STYLES).optional(),
+    ground: z.enum(FACADE_GROUNDS).optional(),
+    storeys: z.int().min(1).max(60).optional(),
+    height: z.number().min(2).max(255).optional(),
+    old: z.literal(true).optional(),
+    faces: z.array(z.number().min(0).lt(360)).min(1).max(FACADE_FACES).optional(),
+    sign: wallSign.optional(),
+    shops: z
+      .array(
+        z.strictObject({
+          sign: wallSign.optional(),
+          color: dye.optional(),
+          ink: dye.optional(),
+          front: z.enum(SHOP_FRONTS).optional(),
+        }),
+      )
+      .min(1)
+      .max(FACADE_SHOPS)
+      .optional(),
+    /** Who says so, or shows it. */
+    source: Source,
+  })
+  .refine(({ shops, ground }) => !shops || !ground || ground === 'shops', {
+    message: 'shops on a ground floor that has none',
+    path: ['shops'],
+  });
 
 /** Whether the lower edge of what stands on steel is over where that begins, and under its upper edge. */
 const stands = (foot: number, low: number, top: number) => foot <= low && low < top;
@@ -3545,6 +3584,47 @@ const TransitStand = z
     message: 'a stand must run from one place to another',
   });
 
+const Bearing = z.number().min(0).lt(360);
+/** The yard of a terminal of jeepneys or vans (`crowds.ts`). */
+const Terminal = z
+  .strictObject({
+    id: PackId,
+    hours: WorkHours,
+    rows: z
+      .array(
+        z.strictObject({
+          ...{ craft: z.enum(TERMINAL_CRAFTS), from: LngLat, to: LngLat, facing: Bearing },
+        }),
+      )
+      .min(1)
+      .max(12),
+    lines: z
+      .array(
+        z.strictObject({
+          ...{ row: z.int().min(0), bay: LngLat, facing: Bearing },
+          ...{ enters: z.array(LngLat).min(2).max(8), leaves: z.array(LngLat).min(2).max(8) },
+          ...{ queue: z.array(LngLat).min(2).max(6), walks: z.array(LngLat).min(1).max(8) },
+          by: z.array(LngLat).min(1).max(8).optional(),
+          bound: z.array(PackId).min(1).optional(),
+          every: z.number().positive().max(60).optional(),
+          busy: z
+            .strictObject({
+              ...{ from: z.number().min(0).lt(24), to: z.number().gt(0).max(24) },
+              waiting: z.int().min(1).max(40),
+            })
+            .refine(({ from, to }) => from < to, 'the busy hours must end after they begin')
+            .optional(),
+        }),
+      )
+      .min(1)
+      .max(4),
+    drive: z.tuple([LngLat, LngLat]).optional(),
+    source: z.string().min(1),
+  })
+  .refine(({ rows, lines }) => lines.every(({ row }) => row < rows.length), {
+    message: 'a line of a terminal must have one of its rows',
+  });
+
 /** Two cars that bump, and whoever clears them away (works.ts). */
 const Accidents = z.strictObject({
   every: z
@@ -3863,6 +3943,7 @@ export const CityLife = z
         }),
         lines: WorkHours,
         stands: z.array(TransitStand).min(1).max(40).optional(),
+        terminals: z.array(Terminal).min(1).max(20).optional(),
         source: z.string().min(1),
       })
       .optional(),
@@ -3907,6 +3988,15 @@ export const CityLife = z
           path: [...at, 'bound'],
           message: 'a stand is bound for a known end of a route',
         });
+    });
+    life.crowds?.terminals?.forEach(({ lines }, index) => {
+      for (const id of lines.flatMap(({ bound = [] }) => bound))
+        if (!life.routes?.ends.some((end) => end.id === id))
+          ctx.addIssue({
+            code: 'custom',
+            path: ['crowds', 'terminals', index],
+            message: `no route ends at ${id}`,
+          });
     });
     if (
       life.folklore &&

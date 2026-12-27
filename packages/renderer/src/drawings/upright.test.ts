@@ -14,7 +14,7 @@ import {
   uprightFragment,
   uprightVertex,
 } from '../shaders/drawings/upright';
-import { Marked, type DrawingFrame } from './frame';
+import { copyPicks, Marked, type DrawingFrame } from './frame';
 import type * as TiltModule from './tilt';
 import { shownOf } from './tilt';
 import {
@@ -38,6 +38,7 @@ vi.mock('../sunlight', () => ({ sunward: () => [0, 0, 1] }));
 vi.mock('./frame', () => ({
   drawingUniforms: () => ({}),
   windUniforms: () => ({ u_time: 0 }),
+  copyPicks: vi.fn(),
   Marked: { stands: 2, leans: 4 },
 }));
 vi.mock('./tilt', async (load) => ({ ...(await load<typeof TiltModule>()), shownOf: vi.fn() }));
@@ -271,6 +272,31 @@ it('hides whoever goes by under what hangs high, from right above, as a crown do
   expect(gl.stencilFunc.mock.lastCall![1]).toBe(Marked.stands | Marked.trees);
   draw(uprights);
   expect(gl.stencilFunc.mock.lastCall![1]).toBe(Marked.stands | Marked.leans);
+});
+
+it('keeps wires off the names on walls, which it looks up in a copy of the picks', () => {
+  const given = () => vi.mocked(setChangedUniforms).mock.calls[0]![1];
+  draw(post(), true, { picks: 'picks' });
+  expect(given()).toMatchObject({ u_yields: false, u_flat: 'glyphs' });
+  expect(copyPicks).not.toHaveBeenCalled();
+  vi.clearAllMocks();
+  const uprights = post();
+  uprights.line([0, 0, 8], [9, 0, 8], { sag: 1 });
+  draw(uprights, true, { picks: 'picks' });
+  expect(given()).toMatchObject({ u_yields: true, u_flat: 'picks' });
+  expect(copyPicks).toHaveBeenCalledTimes(1);
+  vi.clearAllMocks();
+  // What is drawn anew in every frame is drawn into that copy.
+  draw(uprights, false, { picks: 'picks' });
+  expect(given()).toMatchObject({ u_yields: false, u_flat: 'glyphs' });
+  uprights.begin(uprights.tile);
+  expect(uprights.hangs).toBe(false);
+});
+
+it('knows every letter and number a name on a wall may have', () => {
+  const words = /OF_NAMES\[4\] = uint\[4\]\((.*)\);/.exec(uprightFragment)![1]!.split(', ');
+  const known = LETTERS.filter((_, i) => (Number.parseInt(words[i >> 5]!) >>> (i & 31)) & 1);
+  expect(known.sort().join('')).toBe('0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ');
 });
 
 it('is given all that its shaders ask for', () => {

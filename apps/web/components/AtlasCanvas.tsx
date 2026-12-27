@@ -10,7 +10,6 @@ import {
   type BBox,
   type ClimateConfig,
   type CityNames,
-  type FacadeLook,
   type Promenades,
   type BillboardLook,
   type ScreenLook,
@@ -52,7 +51,7 @@ import { isPickable, useUiStore } from '@/state/ui';
 import { parseViewParams } from '@/state/url';
 import { scheduleAutomaticJson } from '@/lib/startup';
 import { cityJson } from '@/lib/city-json';
-import { loadScenes } from '@/lib/content';
+import { loadFacades, loadScenes } from '@/lib/content';
 import { installProcessions } from '@/lib/processions';
 import type { MetaState } from '@/lib/city-meta';
 import type { CityOverlay } from '@/lib/overlays';
@@ -101,7 +100,7 @@ export function AtlasCanvas({
   traffic,
   climate,
   names,
-  facades,
+  buildingHeights,
   screens,
   billboards,
   timezone,
@@ -140,7 +139,7 @@ export function AtlasCanvas({
   traffic?: TrafficMix | undefined;
   climate?: ClimateConfig | undefined;
   names?: CityNames | undefined;
-  facades?: readonly FacadeLook[] | undefined;
+  buildingHeights?: Readonly<Record<string, number>> | undefined;
   screens?: readonly ScreenLook[] | undefined;
   billboards?: readonly BillboardLook[] | undefined;
   timezone?: string | undefined;
@@ -307,7 +306,8 @@ export function AtlasCanvas({
         traffic,
         climate,
         names,
-        facades,
+        buildingHeights,
+        facades: buildingHeights && (() => loadFacades(slug)),
         screens,
         billboards,
         runoff: climate?.runoff && (() => loadRunoff(slug)),
@@ -407,7 +407,7 @@ export function AtlasCanvas({
     traffic,
     climate,
     names,
-    facades,
+    buildingHeights,
     screens,
     billboards,
     timezone,

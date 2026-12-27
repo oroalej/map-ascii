@@ -7,7 +7,7 @@
  * trees, whoever goes by and the pointer.
  */
 import { lampTintGlsl } from '../../life/lights';
-import { drawingGlsl, letters } from '../drawings';
+import { drawingGlsl, letter, letters } from '../drawings';
 import { float } from '../float';
 import { cellHashGlsl } from '../hash';
 import { HIGH, leaningGlsl, Shown, tiltGlsl } from '../tilt';
@@ -31,6 +31,11 @@ export const PATTERNED = 2;
 export const PATTERN = { across: 4, down: 2, steps: 6 } as const;
 const DARKEST = 0.45;
 
+/** A bit for each character of the atlas that names on walls are of. */
+const ofNames = [0, 0, 0, 0];
+for (const of of 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789')
+  ofNames[letter(of) >> 5] = (ofNames[letter(of) >> 5]! | (1 << (letter(of) & 31))) >>> 0;
+
 /** From how many rows on that the edge of a board leans out the words that hang from it are read, and not its own. */
 const UNDER = 5;
 
@@ -47,7 +52,7 @@ uniform float u_lamps;                 // how far the streetlights are on
 uniform int u_large;                   // which size stamps are
 flat out int v_kind;
 flat out ivec4 v_picture;              // columns, rows, first row; how often it repeats; or a line's character
-flat out ivec2 v_first;                // a stamp's first character; more than 0 for a flat piece whose picture isn't stretched
+flat out ivec2 v_first;                // a stamp's first character; more than 0 for a flat piece whose picture isn't stretched, and for a wire
 flat out vec3 v_ink;
 flat out float v_light;                // how much of the day a side has
 flat out float v_shine;
@@ -106,6 +111,7 @@ void raise(int corner_, mat2 units, vec2 origin, float floor_, vec3 at, vec3 alo
       if (i == 0) v_feet.xy = foot;
       else v_feet.zw = foot;
     }
+    v_first.x = int(up_.z > 0.0);
     // One of a single character, or with a row of them in its middle.
     if (pictures > 255) v_picture = pictureOf(pictures - 256, 0);
     else v_picture.x = pictures;
@@ -256,6 +262,21 @@ float partOf(vec2 at) {
   float upper = mix(steps[a.y * ${PATTERN.across} + a.x], steps[a.y * ${PATTERN.across} + b.x], t.x), lower = mix(steps[b.y * ${PATTERN.across} + a.x], steps[b.y * ${PATTERN.across} + b.x], t.x);
   return mix(${float(DARKEST)}, 1.0, mix(upper, lower, t.y) / ${PATTERN.steps}.0);
 }
+uniform bool u_yields;         // whether wires keep off the names on walls
+uniform sampler2D u_flat;      // what the walls look like without them
+int behind(ivec2 slot) { return int(texelFetch(u_flat, clamp(slot, ivec2(0), textureSize(u_flat, 0) - 1), 0).a * 255.0 + 0.5) - 128; }
+const uint OF_NAMES[${ofNames.length}] = uint[${ofNames.length}](${ofNames.map((bits) => `${bits}u`).join(', ')});
+bool inName(int glyph) { return glyph > 0 && glyph < ${ofNames.length * 32} && (OF_NAMES[glyph >> 5] >> (glyph & 31) & 1u) == 1u; }
+// A balcony's rail is of an H each and a meter an 8, which are of a name only beside another letter of it.
+bool named(ivec2 slot) {
+  int here = behind(slot);
+  if (here != 'H' && here != '8') return inName(here);
+  for (int i = 0; i < 4; i++) {
+    int beside = behind(slot + ivec2[4](ivec2(1, 0), ivec2(-1, 0), ivec2(0, 1), ivec2(0, -1))[i]);
+    if (beside != here && inName(beside)) return true;
+  }
+  return false;
+}
 void main() {
   ivec2 slot = ivec2(gl_FragCoord.xy);
   float higher = v_kind == ${Upright.line} ? 2.0 : fwidth(v_on.z);
@@ -327,6 +348,7 @@ void main() {
     o_pick = vec4(vec2(by + 128), floor(raised * ${HIGH}.0 + 0.5), ${Shown.thing}) / 255.0;
   } else {
     if (behindHouse(slot, raised)) discard;
+    if (u_yields && v_kind == ${Upright.line} && v_first.x > 0 && seenIn(slot).what == ${Shown.wall} && named(slot)) discard;
     vec4 seen = sceneAt(foot, 1.5);
     if (sparked(seen)) discard;
     float light = lightOf(seen.rgb), day = clamp(0.35 + light * 1.8, mix(0.45, 0.95, u_day), 1.1) * v_light;

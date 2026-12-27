@@ -132,6 +132,13 @@ describe('where the tide takes the traffic', () => {
     const before = share(life);
     life.called = { tricycle: new Map([[code, 1]]) };
     expect(share(life)).toBeGreaterThan(before * 1.4);
+    // Whoever is sent for goes there straight, for so many turns.
+    const sent = { ...plain, sought: 3, routing: { seed: 1, turns: 2 } },
+      late = { ...sent, routing: { seed: 1, turns: 3 } },
+      ways = (m: Mover) =>
+        new Set([0.1, 0.4, 0.7, 0.95].map((on) => drawExit(life, m, life.first(main), exits, on)));
+    expect([...ways(sent)]).toEqual([code]);
+    expect(ways(late).size).toBeGreaterThan(1);
     life.called = undefined;
   });
 });

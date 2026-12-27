@@ -135,6 +135,12 @@ export function drawExit(
     evening = life.marketLines.size > 0;
   if (!(tide || called || evening) || exits.length < 2)
     return exits[Math.floor(share * exits.length)]!;
+  // Whoever is sent for knows the way: always nearer.
+  if (called && m.sought && (m.routing?.turns ?? 0) < m.sought) {
+    const near = (code: number) => called.get(code) ?? 0,
+      best = exits.reduce((a, b) => (near(b) > near(a) ? b : a));
+    if (near(best) > 0) return best;
+  }
   const weight = (code: number) =>
     (tide ? pull(life, m, vertex, code, tide) : 1) *
     (evening ? lively(life, code) : 1) *

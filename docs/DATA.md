@@ -250,6 +250,8 @@ Optional `life.crowds` has people and tricycles move in crowds through the day (
 
 Its optional `stands` are the places where public transport is known to wait: an `id`, the `mode` (`tricycle` or `jeepney`), `from` behind the last one `to` before the first one (`[lng, lat]`, along the street, the way that they drive off), the `side` of the street for whoever drives that way (`right` when left out), optionally the end of `life.routes` that they are `bound` for, and a `source`. The points only have to be within 14 m of the middle of the street; how far from it they stand is worked out from the map: beside the street, or at its curb where it has more than one lane that way. Without a street there, or without room, there is no line.
 
+Its optional `terminals` are yards where jeepneys and vans wait in rows. Each has an `id`, the `hours` in which they leave, its `rows` (`craft`: `jeepney` or `van`, `from` the middle of the first one `to` that of the last, and which way they are `facing`, degrees from north), its `lines` and a `source`. A line takes them out of one `row` (its index), over the points `by` if it is not straight, to its `bay`, `facing` that way. `leaves` is the way from there: its last point lies in the street, on the side that they turn to, and the one before is the gate. A jeepney waits there with its front 3.5 m past the gate, so keep that out of the lanes. `enters` begins in the street and ends in front of the row; they turn in from the direction that its second point lies in. `queue` runs from the first in line to the last, and `walks` from the street to its end. Optional are the ends of `life.routes` that they are `bound` for, `every` so many minutes that one leaves at most, and `busy` hours with how many are `waiting` then. `drive` is a dead-end street that belongs to the terminal, as two points from its mouth on: whoever only drives by stays out of it. Places in a wall or in a street are left out. Look at the ways on the map: nothing checks that they keep off walls. Where the map has only grass under a yard, trace its ground too ("Paved yards").
+
 Optional `life.rides` colors tricycles by area and has pedicabs (SPEC §4 "Rides by area"). `colors` gives each color a name and its `#rrggbb`; everything else goes by these names, so a color is changed in one place. `tricycles` lists the zones: the `areas` as the pipeline names the subdivisions, their `colors` with how often each is seen there next to the others, and a `source`. A subdivision is in one zone at most, and one without a zone keeps the ordinary paints. The pipeline stops at a name that is no subdivision. `pedicabs` has the city's own `label` for them, the `share` of the tricycles in the side streets there that are pedicabs instead (0 to 1), and `areas`, one for each association: a `name`, the middle of its streets `at` (`[lng, lat]`), how far they reach (`reach_m`), one or two `colors` (the roof and its trim; left out where none is known) and a `source`. Where they wait is worked out from the map, and only with `life.crowds`. It needs no tile rebuild.
 
 Optional `life.signals.rest` has every traffic light of the city only blink yellow late at night, all together: `hours` as `{ from, to }`, local hours within one day (`from` before `to`, so a night starts at midnight), and a required `source`. Without it they change color all night. It is read by the simulation alone and needs no tile rebuild; the other keys of `life.signals` are for the pipeline (§9 "Traffic enrichment"), and the page gets only these hours and the positions under `add`, without sources. When a city's lights really rest is seldom written down, so quote in `source` what is known, and call hours that nobody gives illustrative.
@@ -279,11 +281,17 @@ City {                           // cities/<slug>/city.json
       areas: { is: 'trees' | 'grass' | 'farmland'; ring: [number, number][] }[]; // beside each other, never overlapping
       walls: { line: [number, number][]; wide_m: number }[]; // lines of trees between fields, 4–40 m wide
       source: string } };
-  // What some buildings' walls look like on the tilted map (SPEC.md §3 "Tilt"), at most 32. Colors are #rrggbb;
-  // `sign` is up to 12 capitals; `source` says who describes it or shows it. What is left out goes by class and height.
-  facades?: { building: string; name: string; color?: string; trim?: string; material?: 'plaster' | 'stone' | 'brick' | 'wood';
+  // What some buildings' walls look like on the tilted map (SPEC.md §3 "Tilt"), at most 1024. Colors are #rrggbb;
+  // `base` is the wall of the ground floor and `glass` the panes; `faces` which ways its fronts face, degrees from north (its other walls are bare);
+  // `shops` are along each front from the left as one stands before it, their boards with `color` and letters in `ink`;
+  // a `sign` is up to 15 capitals, digits, spaces and & - ' . ; leave it out where nobody saw it; `source` says who describes it or shows it. What is left out goes by class and height.
+  // `height` is how high the whole building is, m, where the tiles have it too low for its `storeys`: it is put in as a tile is read (raster/heights.ts), so it needs no new tiles.
+  // `building` is what the map draws there: a mapped building, or a landmark of the pack (`landmark/<slug>`) that stands in its place. `old` marks one
+  // that looked so before today's map: in those years it keeps its walls, without its shops, and all others have made-up ones.
+  facades?: { building: string; name: string; color?: string; trim?: string; base?: string; glass?: string; material?: 'plaster' | 'stone' | 'brick' | 'wood';
     style?: 'house' | 'block' | 'balcony' | 'ribbon' | 'curtain' | 'blank' | 'school' | 'hospital' | 'church' | 'arcade' | 'hall';
-    storeys?: number; sign?: string; source: Source }[];
+    storeys?: number; height?: number; old?: true; ground?: 'shops' | 'arcade' | 'glass' | 'gates' | 'windows' | 'wall'; faces?: number[]; sign?: string;
+    shops?: { sign?: string; color?: string; ink?: string; front?: 'open' | 'glass' | 'shut' }[]; source: Source }[];
   // Big LED screens (SPEC.md §4), at most 12. `at` is the middle of the foot, off the street and clear of houses; `facing` is where
   // it shines, degrees clockwise from north; `high` its middle, m (default 9, as `width`); `tall` how tall it is, m (default 5);
   // `foot` how high up it stands, m, if on a roof; `hours` from when to when it is on.
@@ -1138,6 +1146,10 @@ A pack file `grounds/<slug>.json` with `springs` (`SpringsGround`). Step 16 puts
 - `paths` are the ways people go. The first begins at the gate, they meet at corners that they share, and one leads to the steps of each pool, which validation checks. Where a path crosses mapped water it needs a bridge. `bridges` are pairs of places from bank to bank.
 - `lamps`, `trees` (place, height and crown), `hours` and, if a source has it, `from`.
 - Keep real and made-up parts apart in the notes of `sources`.
+
+### Paved yards
+
+A pack file `grounds/<slug>.json` with `yards`: a `ring` each round ground where vehicles stand and drive and OpenStreetMap has nothing, such as a terminal's. Step 16 puts them into `<city>.grounds.json`, and the tile worker lays paving there and takes away the trees that the map has on it, today only. Leave out the trees that stand in it. One file for each place: the map fetches the grounds by the box round all that a file has.
 
 ### A garden with a maze, and a young forest
 

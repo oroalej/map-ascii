@@ -91,6 +91,7 @@ export const VEHICLE_TYPES = [
   'truck',
   'bicycle',
   'pedicab',
+  'van',
 ] as const;
 export type VehicleType = (typeof VEHICLE_TYPES)[number];
 /** Those with nothing but a pair of legs to drive them. */

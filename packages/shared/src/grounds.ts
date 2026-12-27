@@ -417,6 +417,8 @@ export type YoungForest = {
   /** Where those who look after it come in. */
   gate: Place;
 };
+/** Ground where vehicles stand and drive, such as the yard of a terminal: no grass or tree is left on it. Not closed. */
+export type PavedYard = { id: string; ring: Place[] };
 /** All but the courses and ponds are missing from a file older than they are. */
 export type Grounds = {
   courses: GolfCourse[];
@@ -436,6 +438,7 @@ export type Grounds = {
   sites?: ClearedGround[];
   gardens?: Garden[];
   forests?: YoungForest[];
+  yards?: PavedYard[];
 };
 
 /** How wide the banks of earth between the ponds are, m, from the water out. */
@@ -758,9 +761,14 @@ function isForest(value: unknown): value is YoungForest {
   );
 }
 
+const isYard = (value: unknown): value is PavedYard => {
+  const { id, ring } = (value ?? {}) as Partial<PavedYard>;
+  return typeof id === 'string' && places(ring, 3);
+};
+
 export const isGrounds = (value: unknown): value is Grounds => {
   if (!value || typeof value !== 'object') return false;
-  const { courses, ponds, landfills = [], depots = [], docks = [], works = [], tilled = [], open, sites = [], roads = [], stations = [], lines = [], springs = [], streets = [], studs = [], gardens = [], forests = [] } = value as Partial<Grounds>; // prettier-ignore
+  const { courses, ponds, landfills = [], depots = [], docks = [], works = [], tilled = [], open, sites = [], roads = [], stations = [], lines = [], springs = [], streets = [], studs = [], gardens = [], forests = [], yards = [] } = value as Partial<Grounds>; // prettier-ignore
   return (
     Array.isArray(courses) &&
     courses.every(isCourse) &&
@@ -786,7 +794,8 @@ export const isGrounds = (value: unknown): value is Grounds => {
     every(streets, isRebuilt) &&
     every(studs, isStuds) &&
     every(gardens, isGarden) &&
-    every(forests, isForest)
+    every(forests, isForest) &&
+    every(yards, isYard)
   );
 };
 
