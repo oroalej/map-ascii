@@ -100,10 +100,12 @@ export function streets(
           string(stage, x, y, mx - nx * half, my - ny * half, bulbs);
           if (large) {
             look.reach = 8;
+            look.star = true;
             look.out = bulbs.out;
             const [dx, dy] = bulbs.swing ?? NONE;
             put(own >> 1, mx + dx, my + dy, Math.max(2.2, STAR * wide));
             look.out = out;
+            look.star = false;
           }
         }
       }

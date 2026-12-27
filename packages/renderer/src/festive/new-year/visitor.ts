@@ -131,7 +131,7 @@ export class Visitor {
   ) {
     const power = ease(0, 0.4, age) * (1 - ease(LASTS.pots - 1.5, LASTS.pots, age));
     // Lamps go up and down with the beat, softly.
-    stage.glow(x, y, Math.max(9, stage.wide * 1.6), 0xffb858, power * (0.6 + 0.3 * Math.sin(age * 9))); // prettier-ignore
+    stage.glow(x, y, Math.max(9, stage.wide * 1.6), 0xffb858, power * (0.6 + 0.3 * Math.sin(age * 9)), 2.4); // prettier-ignore
     let [door, best]: [Site | undefined, number] = [undefined, NEXT_DOOR / meters];
     for (const site of sites) {
       const off = Math.hypot(site.x - px, site.y - py);

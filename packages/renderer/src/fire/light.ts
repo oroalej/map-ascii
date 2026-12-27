@@ -6,6 +6,7 @@
  */
 import { MERCATOR_METERS } from '@atlas/shared';
 import { project, TILE_SIZE } from '../camera';
+import { groundLight, luxOf, SEEN, seenOf, SOURCES } from '../life/light-sources';
 import { LampState, lightByte, type LightGrid } from '../life/lights';
 import { sample } from '../life/random';
 import { FIRE_LIGHT } from '../power/mark';
@@ -15,8 +16,6 @@ export const GLOW = {
   /** It breathes: from one strength to the next in so many s, and by at most this share of it. */
   breath: 0.9,
   by: 0.12,
-  /** How steeply it falls off toward its edge. */
-  falls: 1.4,
 } as const;
 
 /** How strongly it burns right now, as a share: it goes from one hashed step to the next without a jump. */
@@ -50,13 +49,15 @@ export function packFire(
   const g = lightByte(LampState.beam, FIRE_LIGHT.seed);
   for (let r = Math.max(0, Math.floor(cy - down)); r < Math.min(rows, cy + down); r++)
     for (let c = Math.max(0, Math.floor(cx - across)); c < Math.min(cols, cx + across); c++) {
-      const far = Math.hypot((c + 0.5 - cx) / across, (r + 0.5 - cy) / down);
-      const value = far < 1 ? Math.round(255 * strength * (1 - far) ** GLOW.falls) : 0;
+      const far = reach * Math.hypot((c + 0.5 - cx) / across, (r + 0.5 - cy) / down);
+      const lux = strength * groundLight(SOURCES.house, far);
       const i = (r * cols + c) * 4;
       // A lamp's head keeps its own.
-      if (out[i + 2] === 255 || value <= out[i]!) continue;
-      out[i] = value;
-      out[i + 1] = g;
+      if (far >= reach || lux < SEEN.from || out[i + 2] === 255) continue;
+      const there = luxOf(out[i]! / 255);
+      out[i] = Math.round(255 * seenOf(there + lux));
+      // The color is that of whatever gives more.
+      if (lux > there) out[i + 1] = g;
       out[i + 3] = 255;
     }
 }

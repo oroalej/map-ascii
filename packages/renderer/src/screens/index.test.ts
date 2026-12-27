@@ -139,8 +139,7 @@ it('stands there for its shadow, with posts on the ground unless it is on a roof
   screens.step(scene());
   expect(screens.standing).toHaveLength(2);
   expect(screens.standing[0]).toMatchObject({ foot: 0, low: 8, top: 16 });
-  expect(screens.posts).toHaveLength(2);
-  expect(screens.posts).toBe(screens.posts);
+  expect(screens.standing[1]).toMatchObject({ foot: 6 });
 });
 
 it('is hit where its colors are drawn, before its steel, however large the characters', () => {

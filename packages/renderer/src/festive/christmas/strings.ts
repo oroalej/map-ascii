@@ -4,7 +4,7 @@
  */
 import { dimmed, mix, On, type Ink, type Stage } from '../../scenes/stage';
 import { yields } from '../shelter';
-import { GOLD, GREEN, RED, shine, WARM } from './light';
+import { GLIMMERS, GOLD, GREEN, RED, shine, WARM } from './light';
 
 /** What colors come after each other on a string: warm gold, on some with a red or a green one now and then. */
 const MAKES: readonly (readonly Ink[])[] = [
@@ -93,7 +93,7 @@ export function string(
       stage.mark(px, py, lit ? BULB[bright]! : 'o', color, rule);
     }
     if (lit && reach && i % each === 2)
-      shine(stage, px, py, reach, MAKES[make]![k & 3]!, (0.6 + 0.4 * shows) * night);
+      shine(stage, px, py, reach, MAKES[make]![k & 3]!, GLIMMERS.string * (1 + 0.6 * shows) * night); // prettier-ignore
   }
 }
 /** Which of its brightnesses the `k`th bulb of a string is at. */
@@ -133,7 +133,7 @@ export function round(
         RUNS[make]![which & 3]![bright]!,
         On.lit | On.any,
       );
-      if (k % each === 2) shine(stage, x + (dx * i) / count, y + (dy * i) / count, 3.5 + wide / 2, MAKES[make]![which & 3]!, (0.5 + 0.4 * shows) * night); // prettier-ignore
+      if (k % each === 2) shine(stage, x + (dx * i) / count, y + (dy * i) / count, 3.5 + wide / 2, MAKES[make]![which & 3]!, GLIMMERS.string * (1 + 0.6 * shows) * night); // prettier-ignore
     }
   }
 }
@@ -152,7 +152,7 @@ export function canopy(
   const lit = !out && night > 0.3;
   const make = makeOf(own);
   const on = lit ? On.over | On.lit : On.over;
-  if (lit) shine(stage, x, y, radius + 5, own % 2 ? WARM : GOLD, (0.4 + 0.3 * shows) * night);
+  if (lit) shine(stage, x, y, radius + 5, own % 2 ? WARM : GOLD, GLIMMERS.string * (1 + 0.6 * shows) * night); // prettier-ignore
   // As many as leave the leaves between them to be seen.
   const count = Math.min(90, Math.floor((Math.PI * radius * radius) / (15 * wide * tall)));
   for (let i = 0; i < count; i++) {

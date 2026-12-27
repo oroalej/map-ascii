@@ -6,9 +6,9 @@
 import { LONE_LAMP } from '../life/config';
 import type { StreetFixture } from '../life/fixtures';
 import { LampState } from '../life/lights';
+import { POLE } from '../life/pole-heights';
 import { shadowFall } from '../sunlight';
 import type { DrawingFrame } from './frame';
-import { POLE } from './poles';
 import { casters, SHADE, sunShade } from './shade';
 
 type Part = { from: number; to: number; wide: number };
@@ -64,14 +64,6 @@ export type Board = {
   /** A bare frame, which shades with its posts alone. */
   empty?: boolean | undefined;
 };
-
-const M_PER_DEGREE = 111_320;
-/** Where the two posts of one are, lng and lat. */
-export const postsOf = ({ at, along, posts }: Pick<Board, 'at' | 'along' | 'posts'>) =>
-  [-posts, posts].map((by): readonly [number, number] => [
-    at[0] + (along[0] * by) / (M_PER_DEGREE * Math.cos((at[1] * Math.PI) / 180)),
-    at[1] - (along[1] * by) / M_PER_DEGREE,
-  ]);
 
 /** Adds what those shade that are in the view, or so near to it that their shadow comes in. */
 export function castPosts(frame: DrawingFrame) {

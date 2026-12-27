@@ -1,11 +1,12 @@
 import { expect, it, vi } from 'vitest';
 import { BILLBOARD, type BillboardLook } from '@atlas/shared';
+import { TARP } from '../life/light-sources';
 import type { VisibleAgent } from '../life/simulate';
 import { skyAnchor, type Meters } from '../life/sky';
 import { metersOf } from '../storm/below';
 import { KINDS, Upright } from '../shaders/drawings/upright';
 import { ADS, waved } from './ads';
-import { Billboards, GLOW, looseAt, TORN, type BoardHeard, type BoardScene } from './index';
+import { Billboards, looseAt, TORN, type BoardHeard, type BoardScene } from './index';
 
 const drawn = vi.hoisted(() => ({ lists: [] as unknown[] }));
 vi.mock('../drawings/upright', async (load) => ({
@@ -245,7 +246,7 @@ it('waves both of two over each other', () => {
   expect(pictured(boards).names.filter((name) => name.includes('~'))).toHaveLength(2);
 });
 
-it('throws the light of its lamps on the ground before each ad, fainter from higher up', () => {
+it('throws the light of its lamps on the ground before each ad, as large and as high up as that is', () => {
   const [low, high] = [
     { ...looks[0]!, single: true },
     { ...looks[1]!, low: 20, top: 26, foot: 15, single: true },
@@ -256,8 +257,9 @@ it('throws the light of its lamps on the ground before each ad, fainter from hig
   expect(others).toEqual([]);
   // They face south.
   expect(near!.way![1]).toBeCloseTo(1);
-  expect(near!.bright).toBeLessThanOrEqual(GLOW.bright);
-  expect(far!.bright).toBeLessThan(near!.bright);
+  const { width: wide, low: from, top: to } = BILLBOARD;
+  expect(near!.source).toEqual({ high: (from + to) / 2, candela: TARP * wide * (to - from), size: to - from }); // prettier-ignore
+  expect(far!.source).toMatchObject({ high: 23, size: 6 });
   expect([front!.way![1], back!.way![1]].map(Math.round)).toEqual([1, -1]);
   // The same until something changes, and none without power or on a flat map.
   const { glow } = boards;
@@ -267,8 +269,6 @@ it('throws the light of its lamps on the ground before each ad, fainter from hig
   expect(boards.glow).toEqual([]);
   boards.step(undefined);
   expect(boards.glow).toEqual([]);
-  // Those on the ground have posts there, and those on a roof none.
-  expect(boards.posts).toHaveLength(2 * 3);
 });
 
 it('lights nothing with a tarp that is rolled down', () => {

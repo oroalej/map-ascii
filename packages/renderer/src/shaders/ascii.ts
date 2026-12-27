@@ -22,6 +22,7 @@ import { patchGlsl } from '../life/patches';
 import { muddyGlsl, siltGlsl } from '../life/river-look';
 import { dropsGlsl, leaningDropsGlsl, SHEET, type Drops } from '../life/drops';
 import { FRONT, frontGlsl } from '../life/rain-front';
+import { HOLDS_BEAM, seenGlsl } from '../life/light-sources';
 import { SPLASHES } from '../life/splashes';
 import { skyNoiseGlsl } from '../life/sky';
 import { woodsGlsl } from '../life/woods';
@@ -395,17 +396,18 @@ uniform vec2 u_cell;
 uniform float u_time;
 uniform vec2 u_shines;         // 0-1: how dark it is for lamps to show the rain, and how far the streetlights are on
 uniform sampler2D u_lights;    // the cells' lights (life/lights.ts)
-uniform sampler2D u_beams;     // how strongly headlights light each character (shaders/drawings/headlights.ts)
+uniform sampler2D u_beams;     // how much headlights light each character (shaders/drawings/headlights.ts)
 uniform float u_beamed;        // 1 while there are any
 uniform sampler2D u_picks;     // the map's characters
 out vec4 o_rain;
-${cellHashGlsl}${skyNoiseGlsl}${dropsGlsl}${leaningDropsGlsl}${frontGlsl}
+${cellHashGlsl}${skyNoiseGlsl}${dropsGlsl}${leaningDropsGlsl}${frontGlsl}${seenGlsl}
 // How much lamps and headlights shine on what falls through this character, 0-1.
 float shineAt(ivec2 slot) {
   vec2 cells = ((vec2(slot) + 0.5) * u_box - u_offset + u_shift) / u_cell;
   int lamp = int(texelFetch(u_lights, ivec2(cells), 0).g * 255.0 + 0.5) & 7;
   float pool = lamp == ${LampState.dead} ? 0.0 : textureLod(u_lights, cells / vec2(textureSize(u_lights, 0)), 0.0).r;
-  return min(max(${float(GLINT.pool)} * pool * u_shines.y, ${float(GLINT.beam)} * texelFetch(u_beams, slot, 0).r * u_beamed), 1.0);
+  vec3 beam = texelFetch(u_beams, slot, 0).rgb * u_beamed;
+  return min(max(${float(GLINT.pool)} * pool * u_shines.y, ${float(GLINT.beam)} * seenOf(max(beam.r, max(beam.g, beam.b)) * ${float(HOLDS_BEAM)})), 1.0);
 }
 void main() {
   ivec2 slot = ivec2(gl_FragCoord.xy);

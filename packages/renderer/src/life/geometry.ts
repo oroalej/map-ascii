@@ -18,6 +18,7 @@ import { dryingStrips } from './palay';
 import { roadTrees } from '../raster/road-trees';
 import type { TreeRecord } from '../raster/tree-records';
 import type { TilePoint } from '../raster/geometry';
+import type { WallBox } from '../raster/homes';
 import { Habitat } from './birds';
 import { areaTransferables, type PackedAreas } from './areas';
 
@@ -359,7 +360,7 @@ export type LifeGeometry = {
   flagpoles?: Float32Array;
   /** Floodlit landmarks: center x, y and radius (tile units; life/lights.ts `FLOOD_STRIDE`). */
   floods: Float32Array;
-  /** Shops and markets, lit while open: center x, y, radius and early flag (`SHOP_STRIDE`). */
+  /** Shops and markets, lit while open: center x, y, radius, early flag and `WallBox` (`SHOP_STRIDE`). */
   shops: Float32Array;
   /**
    * Places people gather at (`PLACE_STRIDE` floats each): center x, y (tile units), the place's
@@ -1043,11 +1044,13 @@ export class LifeBuilder {
 
   /**
    * A shop or market centered at `p`, `radius` tile units across, lit while it is open; `early`
-   * for one that keeps early hours, a bakery's (`shopHours`).
+   * for one that keeps early hours, a bakery's (`shopHours`). Without a `box` of its own it stands
+   * in one as large as that.
    */
-  shop(p: TilePoint, radius: number, id = `${p.x}/${p.y}`, early = false) {
+  shop(p: TilePoint, radius: number, id = `${p.x}/${p.y}`, early = false, box?: WallBox) {
     if (!inTile(p)) return;
-    shopEntry(this.shops, id, [p.x, p.y, radius, early ? 1 : 0]);
+    const half = radius * Math.SQRT1_2;
+    shopEntry(this.shops, id, [p.x, p.y, radius, early ? 1 : 0, ...(box ?? [p.x, p.y, half, 0, half])]); // prettier-ignore
   }
 
   /**

@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import type { PeddlerConfig } from '@atlas/shared';
 import { lngLatToTile, metersPerUnit, tileToLngLat } from '../raster/geometry';
 import { BUYERS } from './buyers';
-import { BULB } from './config';
+import { POOLS } from './light-sources';
 import type { FreeGround } from './free-ground';
 import { LifeBuilder, LifeLine } from './geometry';
 import type { LifeHold } from './hold';
@@ -571,7 +571,7 @@ describe('who comes, and when', () => {
       for (const g of guests()) {
         if (!g.buys!.holds || g.pause === 0) continue;
         expect(g.buys!.holds).toBe('egg');
-        expect(Math.hypot(metric(g).x - one.x, metric(g).y - one.y)).toBeLessThan(BULB.radius);
+        expect(Math.hypot(metric(g).x - one.x, metric(g).y - one.y)).toBeLessThan(POOLS.cart.reach);
         held++;
       }
     });

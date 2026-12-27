@@ -7,7 +7,7 @@ import { minutesOf, SCREEN, type ScreenLook } from '@atlas/shared';
 import { hashString } from '../life/random';
 import type { Drawing } from '../drawings/frame';
 import { boxOf, steady, type Character } from '../drawings/board-top';
-import { postsOf, type Board } from '../drawings/pole-shadows';
+import type { Board } from '../drawings/pole-shadows';
 import { drawUprights, tileAround } from '../drawings/upright';
 import type { LitScreen } from '../life/streaks';
 import type { WildCue } from '../wildlife/scene';
@@ -84,9 +84,8 @@ export class Screens {
   /** Whether one of them is in the view, or just beside it. */
   private near = false;
   private scene: ScreenScene | undefined;
-  /** What each of them is for its shadow, and where those on the ground have their posts. */
+  /** What each of them is for its shadow. */
   private readonly boards: readonly Board[];
-  private readonly feet: readonly (readonly [number, number])[];
 
   constructor(looks: readonly ScreenLook[]) {
     this.screens = looks.map(({ id, at, facing, width, tall, high, foot = 0, hours }) => {
@@ -109,15 +108,11 @@ export class Screens {
       const [half, low, top] = [width / 2, high - tall / 2, high + tall / 2];
       return { at, along: [way[1], -way[0]], half, posts: half * POSTS, foot, low, top };
     });
-    this.feet = this.boards.filter(({ foot }) => !foot).flatMap(postsOf);
   }
 
-  /** Those that are there, for what they shade (drawings/pole-shadows.ts), and in headlights. */
+  /** Those that are there, for what they shade (drawings/pole-shadows.ts, standing.ts). */
   get standing() {
     return this.scene ? this.boards : NOTHING;
-  }
-  get posts() {
-    return this.scene ? this.feet : NOTHING;
   }
 
   private on({ at, hours }: Screen, { minutes, unpowered }: ScreenScene) {

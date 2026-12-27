@@ -1,56 +1,104 @@
 /**
  * How much light comes to each character of the ground by night, from all that shines there: streetlights,
- * lanterns, open shops, vendors' bulbs, LED screens, sirens, trains, fires, and what a season hangs out. A shadow in one of them is
- * as dark as the share of the light that it takes (life/lamp-shadows.ts `RULE`), so the shadows of leaves
- * (leaf-shadows.ts), of whoever moves (lamp-shadows.ts) and in headlights (headlight-shadows.ts) all ask
- * here how much of it is left. A house stops the light of what is lower than its roof.
+ * lanterns, open shops, lit windows, vendors' bulbs, LED screens, headlights, sirens, trains, fires, flashlights,
+ * candles, and what a season hangs out. Every one of them is listed here once, as high and as strong as it
+ * is (life/light-sources.ts), and the shadows of leaves (leaf-shadows.ts), of whoever moves and whatever stands
+ * (lamp-shadows.ts) all go by this list and by what is left of the
+ * light (life/lamp-shadows.ts). A house stops the light of what is lower than its roof.
  */
+import { characterMeters, ramp } from '../characters';
 import { createTexture, setChangedUniforms, type CellTargets, type GL } from '../gpu';
 import type { Programs } from '../gpu-context';
-import { BULB, FLOOD, ROW_PAIR, SHOP } from '../life/config';
-import { tileAt } from '../life/headlight-shadows';
-import { LAMP_SHADE, RULE, TAIL, type Light } from '../life/lamp-shadows';
+import { FLOOD } from '../life/config';
+import { powerOf } from '../life/headlights';
+import { DARK, Form, type Light } from '../life/lamp-shadows';
+import {
+  AROUND,
+  ENDS,
+  FLASH_LIGHT,
+  HEADS,
+  MOON,
+  reachOf,
+  SEEN,
+  SOURCES,
+  type SourceName,
+  WALL_LIGHT,
+} from '../life/light-sources';
 import { LampState, type VisibleLamp } from '../life/lights';
 import { smoothstep } from '../life/sky';
+import { tileAt } from '../life/still-casters';
 import { optionalProgram } from '../optional-programs';
+import { BEACON } from '../power/beacon';
 import type { ProgramInfo } from '../program-info';
-import { lngLatToTile, metersPerUnit } from '../raster/tile-space';
+import { HOME_STRIDE } from '../raster/homes';
+import { lngLatToTile, metersPerUnit, tileToLngLat } from '../raster/tile-space';
 import { roadPlace } from '../roads';
-import { lightFieldFragment, lightFieldVertex, Walls } from '../shaders/drawings/light-field';
+import { lightFieldFragment, lightFieldVertex, TEXELS } from '../shaders/drawings/light-field';
+import { shadowFall } from '../sunlight';
 import type { TileId } from '../tiles';
+import { moonShade } from './clouds';
 import { coverUniforms } from './cover';
-import { drawingUniforms, type DrawingFrame } from './frame';
-import { POLE } from './poles';
+import { drawingUniforms, type ColoredLights, type DrawingFrame, type StageLight } from './frame';
+import { headBeams } from './headlights';
 
-/** At most so many lights a frame, and so many lamps and shops among them. */
-export const MOST = { lights: 400, lamps: 240 } as const;
+/** At most so many lights a frame, and so many lamps and shops and so many homes among them. */
+export const MOST = { lights: 900, lamps: 360, homes: 300 } as const;
 /** From how dark it is on the lamps shine, to where they are at full. */
 const COMES = [0.25, 0.8] as const;
 /** Two lights nearer to each other than this, m, are one: a lone lamp's pool, and its color. */
 const SAME = 1.5;
-/** The heads of one post, which come one after the other, are one light too: less far apart than this, m. */
-const HEADS = { apart: 2.5, each: 4 } as const;
 /** So far beside a promenade's lamps, m, their pair's color lies from afar: it is no light of its own. */
 const BESIDE = 9;
+/** Of what is so weak less counts, lux, for where there is nothing else: a candle's, a wand's. */
+const FAINT = AROUND / 2;
+/** From how large a character is, m, the windows of homes still light the ground beside them. */
+const WINDOWS = 0.9;
+
+/** From how large a character is, m, shadows by night go, to where they would be specks. */
+const FAR = [1.5, 2] as const;
+/** From how much daylight of the lamps on they fade, and where they are gone. */
+const DAY = [0.25, 0.75] as const;
+/** How much of the lamps' light there is to have a shadow in, 0-1. */
+export function lampLight({ view, weather, daylight, focused, beams }: DrawingFrame): number {
+  if (focused || beams === false) return 0;
+  const lit = 1 - ramp(weather.lampDay ?? daylight, DAY);
+  return lit && lit * (1 - ramp(characterMeters(view.camera), FAR));
+}
+/** And how much of the moon's: from no farther than that of the lamps. */
+export const moonLight = (frame: DrawingFrame): number =>
+  frame.beams === false ? 0 : moonShade(frame) * (1 - ramp(characterMeters(frame.view.camera), FAR)); // prettier-ignore
 
 /** The lights of the frame: the same objects each time, of which so many count. */
 const lights: Light[] = [];
 let found = 0,
-  /** The first so many of them stay as they are until the ground is drawn anew: the lamps and shops. */
-  still = 0;
-const DARK: Light = {
-  ...{ x: 0, y: 0, wayX: 0, wayY: 0, half: 0, reach: 0, high: 0, up: 0, bright: 0, widens: 0 },
-  ...{ both: false, wash: false, inside: false, carried: false, soft: false },
-};
+  /** The first so many of them stay as they are until the ground is drawn anew: the lamps, shops and homes. */
+  still = 0,
+  /** And so many of all are to be drawn here: what else shines is laid by the season's stage. */
+  drawn = 0;
 function another(): Light | undefined {
   if (found === MOST.lights) return undefined;
   return Object.assign((lights[found++] ??= { ...DARK }), DARK);
 }
+/** One of a kind, `share` times as strong, m from the canvas's corner. */
+function shines(by: SourceName, x: number, y: number, share = 1, least: number = ENDS) {
+  const light = another();
+  if (!light) return undefined;
+  const { high, candela, size } = SOURCES[by];
+  Object.assign(light, { x, y, high, size, candela: candela * share });
+  light.reach = reachOf(light, least);
+  return light;
+}
 
 /** Where the lamps that burn are, in the units of a tile, and how they are: worked out once a list. */
 type Placed = { tile: TileId; at: Float64Array };
-const LAMP = 6;
+const LAMP = 10;
 const placed = new WeakMap<readonly VisibleLamp[], Placed>();
+const BY = ['streetlight', 'lantern', 'lone', 'shop', 'work', 'flare', 'arc', 'spark'] as const satisfies readonly SourceName[]; // prettier-ignore
+const Kind = { streetlight: 0, lantern: 1, lone: 2, shop: 3, flood: BY.length } as const;
+/** So far may the walls of a building go on past where its light comes out, m, and round a fire in it. */
+const WALLS = { lit: 4, fire: 14 } as const;
+/** How cool the light of a shop is, by its tint (shaders/drawings/lamplight.ts `SHOP_POOLS`). */
+const SHOPS = [0.2, 1, 0] as const;
 function placeLamps(lamps: readonly VisibleLamp[]): Placed {
   let own = placed.get(lamps);
   if (own) return own;
@@ -58,24 +106,30 @@ function placeLamps(lamps: readonly VisibleLamp[]): Placed {
   const unit = metersPerUnit(tile);
   const at = new Float64Array(lamps.length * LAMP);
   let i = 0;
-  for (const { state, pool, east, low, level = 1 } of lamps) {
-    // Of a crowd's candles each is too faint, and there are too many.
+  for (const { state, pool, east, low, lone, by, level = 1, seed, box } of lamps) {
+    // Of a graveyard's candles each is too faint, and there are too many.
     if (state === LampState.dead || state === LampState.candle) continue;
     const { x, y } = lngLatToTile(tile, ...pool);
-    const [shop, flood] = [state === LampState.shop, state === LampState.flood];
-    if (!shop && !flood) {
+    const [shop, flood] = [state === LampState.shop, state === LampState.flood && !by];
+    if (low) {
       let one = false;
-      for (let k = Math.max(0, i - HEADS.each * LAMP); k < i && !one; k += LAMP)
-        one = Math.hypot(at[k]! - x, at[k + 1]! - y) * unit < HEADS.apart;
+      for (let k = Math.max(0, i - (HEADS.each - 1) * LAMP); k < i && !one; k += LAMP) {
+        one = at[k + 4] === Kind.lantern && Math.hypot(at[k]! - x, at[k + 1]! - y) * unit < HEADS.apart; // prettier-ignore
+        // Their light is shared out among them (atlas/lights.ts).
+        if (one) at[k + 3]! += level;
+      }
       if (one) continue;
     }
     at[i++] = x;
     at[i++] = y;
-    const tail = flood ? 1 : shop || low ? TAIL.low : TAIL.lamp;
-    at[i++] = (lngLatToTile(tile, ...east).x - x) * tail;
-    at[i++] = shop ? SHOP.strength : flood ? FLOOD.strength * RULE.soft : level;
-    at[i++] = state;
-    at[i++] = shop || flood ? LAMP_SHADE.high.low : low ? POLE.lantern : POLE.lamp;
+    // How far a floodlit wall's light goes. And that of an arc, by which it is as strong as it is.
+    const reach = (lngLatToTile(tile, ...east).x - x) * unit;
+    at[i++] = reach;
+    at[i++] = by ? (reach / reachOf(SOURCES[by], SEEN.from)) ** 3 : level;
+    at[i++] = by ? BY.indexOf(by) : shop ? Kind.shop : flood ? Kind.flood : low ? Kind.lantern : lone ? Kind.lone : Kind.streetlight; // prettier-ignore
+    at[i++] = by ? 1 : shop ? SHOPS[(seed >> 3) as 0] : 0;
+    // The house that a shop shines out of: the way it stands, and half how wide and deep it is, m.
+    for (let k = 0; k < 4; k++) at[i++] = box?.[k] ?? 0;
   }
   placed.set(lamps, (own = { tile, at: at.subarray(0, i) }));
   return own;
@@ -85,8 +139,9 @@ function placeLamps(lamps: readonly VisibleLamp[]): Placed {
 export function findLights(
   frame: DrawingFrame,
   place: (tile: TileId) => ReturnType<typeof roadPlace>,
+  hung?: StageLight,
 ) {
-  const { lamps, fires = [], agents, placement, grid, view, metersPerPx, colored } = frame;
+  const { lamps, fires = [], agents, placement, grid, view, metersPerPx, colored, light: visitors, struck, beacon } = frame; // prettier-ignore
   found = still = 0;
   const [east, south] = [view.width * metersPerPx, view.height * metersPerPx];
   const seen = (x: number, y: number, by: number) =>
@@ -96,110 +151,250 @@ export function findLights(
   if (lamps?.length && lit > 0) {
     const { tile, at } = placeLamps(lamps);
     const [wide, tall, left, top] = place(tile);
-    const unit = metersPerUnit(tile);
-    for (let i = 0; i < at.length; i += LAMP) {
-      const [x, y] = [
-        (at[i]! * wide + left) * metersPerPx,
-        (at[i + 1]! * tall + top) * metersPerPx,
-      ];
-      const reach = at[i + 2]! * unit;
-      if (!seen(x, y, reach)) continue;
-      const light = found < MOST.lamps && another();
+    for (let i = 0; i < at.length && found < MOST.lamps; i += LAMP) {
+      const x = (at[i]! * wide + left) * metersPerPx,
+        y = (at[i + 1]! * tall + top) * metersPerPx;
+      const [level, kind] = [at[i + 3]! * lit, at[i + 4]!];
+      if (!seen(x, y, 45 + at[i + 8]!)) continue;
+      if (kind === Kind.flood) {
+        const light = another();
+        const reach = at[i + 2]!;
+        if (light) Object.assign(light, { form: Form.soft, x, y, reach, candela: FLOOD.strength * lit }); // prettier-ignore
+        continue;
+      }
+      const light = shines(BY[kind]!, x, y, level);
       if (!light) break;
-      const state = at[i + 4]!;
-      const inside = state === LampState.shop;
-      Object.assign(light, { x, y, reach, bright: at[i + 3]! * lit, inside, soft: state === LampState.flood }); // prettier-ignore
-      light.high = inside ? LAMP_SHADE.high.low : LAMP_SHADE.high.lamp;
-      light.up = at[i + 5]!;
+      light.cool = at[i + 5]!;
+      if (kind !== Kind.shop) continue;
+      light.form = Form.house;
+      light.inside = WALLS.lit;
+      light.widens = 1;
+      light.wayX = at[i + 6]!;
+      light.wayY = at[i + 7]!;
+      light.half = at[i + 8]!;
+      light.deep = at[i + 9]!;
     }
   }
+  if (lit > 0) findWindows(frame, place, lit, seen);
   still = found;
   const spot = (at: readonly [number, number]) => {
     const [col, row] = placement.toCell(...at);
     return [(col * view.cellDev.w - grid.shiftX) * metersPerPx, (row * view.cellDev.h - grid.shiftY) * metersPerPx] as const; // prettier-ignore
   };
-  const { low } = LAMP_SHADE.high;
   for (const fire of fires) {
     const [x, y] = spot(fire.at);
-    const reach = fire.reach * TAIL.low;
-    const light = seen(x, y, reach) && another();
+    const light = seen(x, y, 60) ? shines('house', x, y, fire.strength) : undefined;
     // The house that burns stands round it.
-    if (light) Object.assign(light, { x, y, reach, high: low, up: low, bright: fire.strength, inside: true }); // prettier-ignore
+    if (light) light.inside = WALLS.fire;
   }
-  for (const { kind, vehicle, peddler, lng, lat } of agents) {
-    if (kind !== 'person' || (vehicle !== 'cart' && !peddler?.lamp)) continue;
-    const [x, y] = spot([lng, lat]);
-    if (!seen(x, y, BULB.radius)) continue;
+  const { flash = 0 } = frame.weather;
+  if (flash > 0) {
+    // In the clouds it comes from everywhere; where it strikes it is a light like any other.
+    const light = another();
+    if (light) Object.assign(light, { form: Form.soft, reach: 1e6, candela: (FLASH_LIGHT / WALL_LIGHT) * flash }); // prettier-ignore
+    if (struck) shines('bolt', ...spot(struck), flash);
+  }
+  if (beacon) {
+    const [x, y] = spot(beacon.at);
+    for (const turn of seen(x, y, 60) ? [beacon.turn, beacon.turn + Math.PI] : []) {
+      const light = shines('beacon', x, y, lit);
+      if (light) Object.assign(light, { form: Form.beam, wayX: Math.cos(turn), wayY: Math.sin(turn), half: 0.1, widens: Math.tan(BEACON.half), own: 3 }); // prettier-ignore
+    }
+  }
+  const { beams } = headBeams(frame);
+  for (const {
+    x,
+    y,
+    way,
+    light: { off, spread, reach, lamps: worn, strength, cool },
+  } of beams) {
+    // prettier-ignore
+    if (!strength || !seen(x, y, 60)) continue;
+    const { near } = SOURCES.headlight;
+    const light = shines('headlight', x, y, powerOf({ reach, strength, lamps: worn }));
+    if (light) Object.assign(light, { form: Form.beam, wayX: way[0], wayY: way[1], half: off, widens: spread, near, cool, lamps: true }); // prettier-ignore
+  }
+  if (visitors && visitors.strength > 0) {
+    // It shines down from right above, so nobody's shadow lies beside them in it.
+    const light = another();
+    const [x, y] = [visitors.at[0] * metersPerPx, visitors.at[1] * metersPerPx];
+    if (light) Object.assign(light, { form: Form.soft, x, y, reach: visitors.reach * metersPerPx, candela: VISITORS * visitors.strength }); // prettier-ignore
+  }
+  findCarried(agents, spot, seen, lit);
+  if (colored) findColored(colored(frame), metersPerPx);
+  drawn = found;
+  if (hung) findHung(hung, frame, seen);
+}
+/** The lamps and flames of the season's stage, whose light it has laid itself: only for their shadows. */
+function findHung(
+  { lamps, moved }: StageLight,
+  { box, offset, metersPerPx }: DrawingFrame,
+  seen: (x: number, y: number, by: number) => boolean,
+) {
+  const left = (moved[0] * box[0] + offset[0]!) * metersPerPx,
+    top = (moved[1] * box[1] + offset[1]!) * metersPerPx;
+  for (const { x, y, high, reach, strength, size } of lamps) {
+    if (!seen(x - left, y - top, reach)) continue;
     const light = another();
     if (!light) return;
-    const bright = BULB.strength * (peddler?.lamp || 1);
-    Object.assign(light, {
-      x,
-      y,
-      reach: BULB.radius * TAIL.low,
-      high: low,
-      up: low,
-      bright,
-      carried: true,
-    });
+    Object.assign(light, { form: Form.stage, x: x - left, y: y - top, high, reach, candela: strength, size }); // prettier-ignore
   }
-  if (!colored) return;
-  const { list: all, stride, count } = colored(frame);
-  const pools = found;
+}
+/** How much the visitor's flashlight counts: about as much as the brightest lamp. */
+const VISITORS = 8;
+
+/** What people carry, and the bulb over a cart, which its vendor stands under. */
+function findCarried(
+  agents: DrawingFrame['agents'],
+  spot: (at: readonly [number, number]) => readonly [number, number],
+  seen: (x: number, y: number, by: number) => boolean,
+  lit: number,
+) {
+  for (const {
+    kind,
+    vehicle,
+    peddler,
+    lng,
+    lat,
+    candle,
+    torch,
+    wand,
+    works,
+    ahead,
+    lantern,
+  } of agents) {
+    // prettier-ignore
+    const bulb = kind === 'person' && (vehicle === 'cart' ? 1 : (peddler?.lamp ?? 0));
+    const shone = lantern?.glow;
+    if (!bulb && !candle && !torch && !wand && !shone && works?.kind !== 'floodlight') continue;
+    const [x, y] = spot([lng, lat]);
+    if (!seen(x, y, 40)) continue;
+    let [wayX, wayY] = [0, 0];
+    if (ahead && (torch || wand || shone)) {
+      const [ax, ay] = spot(ahead);
+      const long = Math.hypot(ax - x, ay - y) || 1;
+      [wayX, wayY] = [(ax - x) / long, (ay - y) / long];
+    }
+    let light: Light | undefined;
+    if (bulb) {
+      light = shines('cart', x, y, bulb * lit);
+      if (light) light.own = 0.9;
+    }
+    if (works?.kind === 'floodlight') light = shines('stand', x, y, lit);
+    if (shone && (light = shines('boat', x + wayX * lantern.ahead, y + wayY * lantern.ahead, shone))) light.own = 0.5; // prettier-ignore
+    if (torch && (light = shines('torch', x + 0.4 * wayX, y + 0.4 * wayY, 1, FAINT)))
+      Object.assign(light, { form: Form.beam, wayX, wayY, half: 0.05, widens: 0.45, near: SOURCES.torch.near, own: 0.7 }); // prettier-ignore
+    if (wand && (light = shines('wand', x + 0.5 * wayX, y + 0.5 * wayY, 1, FAINT))) light.own = 0.8;
+    if (candle && (light = shines('candle', x, y, 1, FAINT))) light.own = 0.6;
+    if (found === MOST.lights) return;
+  }
+}
+
+/** The windows of the homes where somebody has a light on, close by. */
+function findWindows(
+  { homes: known, layers, metersPerPx, box, unpowered }: DrawingFrame,
+  place: (tile: TileId) => ReturnType<typeof roadPlace>,
+  lit: number,
+  seen: (x: number, y: number, by: number) => boolean,
+) {
+  if (!known || metersPerPx * box[0] > WINDOWS) return;
+  const most = Math.min(MOST.lights - 200, found + MOST.homes);
+  for (const { tile, mesh } of layers.tiles) {
+    const { homes } = mesh;
+    if (!homes) continue;
+    const [wide, tall, left, top] = place(tile);
+    const unit = metersPerUnit(tile);
+    for (let i = 0; i < homes.length && found < most; i += HOME_STRIDE) {
+      const x = (homes[i + 4]! * wide + left) * metersPerPx,
+        y = (homes[i + 5]! * tall + top) * metersPerPx;
+      if (!seen(x, y, 20) || !known.lit(homes[i]!)) continue;
+      if (unpowered?.(tileToLngLat(tile, { x: homes[i + 1]!, y: homes[i + 2]! }))) continue;
+      const light = shines('window', x, y, lit);
+      if (!light) return;
+      const [alongX, alongY] = [homes[i + 6]!, homes[i + 7]!];
+      const long = Math.hypot(alongX, alongY) || 1;
+      light.form = Form.house;
+      light.inside = WALLS.lit;
+      light.wayX = -alongY / long;
+      light.wayY = alongX / long;
+      light.half = long * unit;
+      light.deep = homes[i + 8]! * unit;
+    }
+  }
+}
+
+/** The colored lights (screens/draw.ts): some are the color of a lamp that is known already. */
+function findColored({ list: all, stride, count }: ColoredLights, metersPerPx: number) {
+  const pools = Math.min(still, found);
+  // It is that of a lamp that stands there, never of one that comes by.
+  const stands = (one: Light) => !one.inside && one.form === Form.round;
   for (let i = 0; i < count; i++) {
     const at = i * stride;
-    const [x, y, bright] = [all[at]! * metersPerPx, all[at + 1]! * metersPerPx, all[at + 7]!];
+    const [x, y] = [all[at]! * metersPerPx, all[at + 1]! * metersPerPx];
+    const [reach, half, high, candela] = [all[at + 4]!, all[at + 5]!, all[at + 6]!, all[at + 7]!];
     const round = !all[at + 2] && !all[at + 3];
+    const [left, right] = [at + 8, at + 11].map((k) => [all[k]!, all[k + 1]!, all[k + 2]!] as const); // prettier-ignore
+    const wash = { wash: true, left: left!, right: right! };
     let light: Light | undefined;
     for (let k = 0; round && k < pools && !light; k++) {
       const one = lights[k]!;
-      if (Math.abs(one.x - x) < SAME && Math.abs(one.y - y) < SAME && !one.inside) light = one;
+      if (Math.abs(one.x - x) < SAME && Math.abs(one.y - y) < SAME && stands(one)) light = one;
     }
-    if (!light && round && all[at + 4] === ROW_PAIR.radius) {
+    if (light) {
+      Object.assign(light, wash);
+      continue;
+    }
+    if (all[at + 20]) {
       let pair = false;
       for (let k = 0; k < pools; k++) {
         const one = lights[k]!;
-        if (one.inside || Math.hypot(one.x - x, one.y - y) > BESIDE) continue;
-        one.wash = pair = true;
+        if (!stands(one) || Math.hypot(one.x - x, one.y - y) > BESIDE) continue;
+        Object.assign(one, wash);
+        pair = true;
       }
       if (pair) continue;
     }
-    if (light) Object.assign(light, { bright: Math.max(light.bright, bright) });
-    else if (!(light = another())) return;
-    else Object.assign(light, { x, y, bright, wayX: all[at + 2]!, wayY: all[at + 3]!, reach: all[at + 4]! * (round ? TAIL.low : 1), half: all[at + 5]!, high: Math.min(all[at + 6]!, LAMP_SHADE.high.lamp), up: all[at + 6]!, widens: all[at + 14]!, both: !!all[at + 16] }); // prettier-ignore
-    light.wash = true;
+    if (!(light = another())) return;
+    Object.assign(light, wash, { x, y, high, candela, reach, wayX: all[at + 2]!, wayY: all[at + 3]!, half: round ? 0 : half, form: all[at + 16]! as Form, widens: all[at + 14]!, size: all[at + 17]!, near: all[at + 18]!, cool: all[at + 19]! }); // prettier-ignore
   }
 }
 
 /** The lights of the frame, once they are found, of which so many count. */
-export const lightsFound = () => ({ lights, count: found });
+export const lightsFound = () => ({ lights, count: found, still });
 
-/** Numbers a light: `a_at`, `a_size` and `a_form`. */
-const STRIDE = 12,
-  /** The one that says that it is the light of the season's stage. */
-  STAGE = 10;
-/** With room for the light of the season's stage. */
-const list = new Float32Array((MOST.lights + 1) * STRIDE);
-/** Packs those from one to another; returns how many. */
-export function packField(out: Float32Array, frame: DrawingFrame, from: number, to: number) {
-  const { box, offset, metersPerPx } = frame;
-  for (let i = from; i < to; i++) {
-    const one = lights[i]!;
-    let at = (i - from) * STRIDE;
-    out[at++] = (one.x / metersPerPx + offset[0]!) / box[0];
-    out[at++] = (one.y / metersPerPx + offset[1]!) / box[1];
-    out[at++] = one.wayX;
-    out[at++] = one.wayY;
-    out[at++] = one.reach;
-    out[at++] = one.half;
-    out[at++] = one.up;
-    out[at++] = one.bright;
-    out[at++] = one.widens;
-    out[at++] = one.both ? 1 : 0;
-    out[at++] = 0;
-    out[at] = one.soft ? Walls.none : one.inside ? Walls.others : Walls.all;
+const WIDE = TEXELS * 4;
+/** The frame's lights as the shaders read them (`lampsGlsl`), and after them the moon. */
+const list = new Float32Array((MOST.lights + 1) * WIDE);
+/** Which of them the moon is. */
+export const MOON_AT = MOST.lights;
+export function packSource(out: Float32Array, one: Light, which: number) {
+  let at = which * WIDE;
+  out[at++] = one.x;
+  out[at++] = one.y;
+  out[at++] = one.wayX;
+  out[at++] = one.wayY;
+  out[at++] = one.half;
+  out[at++] = one.deep;
+  out[at++] = one.reach;
+  out[at++] = one.high;
+  out[at++] = one.candela;
+  out[at++] = one.size;
+  out[at++] = one.widens;
+  out[at++] = one.near;
+  out[at++] = one.form;
+  out[at++] = one.cool;
+  out[at++] = one.inside;
+  out[at++] = (one.wash ? 1 : 0) + (one.lamps ? 2 : 0);
+  for (let k = 0; k < 3; k++) {
+    out[at + k] = one.left[k]!;
+    out[at + 4 + k] = one.right[k]!;
   }
-  return Math.max(0, to - from);
+}
+
+/** The moon is so far off that all it shines on has its shadow the same way: so long for each m of height. */
+function packMoon(out: Float32Array, frame: DrawingFrame) {
+  const [x, y, long] = shadowFall(frame.moonCast);
+  packSource(out, { ...DARK, form: Form.moon, wayX: x * long, wayY: y * long, candela: MOON * moonLight(frame) }, MOON_AT); // prettier-ignore
 }
 
 type Sheet = { texture: WebGLTexture; framebuffer: WebGLFramebuffer };
@@ -208,11 +403,13 @@ type Target = {
   /** What stands still, kept until the ground is drawn anew, and with it all that moves. */
   still: Sheet;
   all: Sheet;
-  /** Whether `still` is of the ground as it is now, and `all` of this very frame. */
+  /** Whether `still` is of the ground as it is now, with these lamps, and `all` of this very frame. */
   kept: boolean;
+  lamps: DrawingFrame['lamps'];
   now: boolean;
-  vao: WebGLVertexArrayObject;
-  buffer: WebGLBuffer;
+  shown: boolean;
+  /** Every light of the frame, a row each. */
+  lights: WebGLTexture;
 };
 /** Goes with the program, and so with the context. */
 const held = new WeakMap<ProgramInfo, Target>();
@@ -227,18 +424,28 @@ const known = (programs: Programs): Target | undefined => {
 /** The ground is drawn anew: what is known of it holds no longer. */
 export function forgetField(programs: Programs) {
   const target = known(programs);
-  if (target) target.kept = target.now = false;
+  if (target) target.kept = target.now = target.shown = false;
 }
+/** What a frame knows of its light: how much there is, a texel a character, and all that shines. */
+export type Field = { field: WebGLTexture; lights: WebGLTexture };
+const fieldOf = ({ all, lights }: Target): Field => ({ field: all.texture, lights });
 /** That of this frame, if somebody has asked for it. */
-export const fieldNow = (programs: Programs): WebGLTexture | undefined => {
+export const fieldNow = (programs: Programs): Field | undefined => {
   const target = known(programs);
-  return target?.now ? target.all.texture : undefined;
+  return target?.now ? fieldOf(target) : undefined;
 };
 /** Another frame begins, whose ground may be the same. */
 export function nextField(programs: Programs) {
   const target = known(programs);
-  if (target) target.now = false;
+  if (!target) return;
+  target.shown = target.now;
+  target.now = false;
 }
+/** That of the frame that is all but drawn, for the colored lights, which come last (screens/draw.ts). */
+export const fieldShown = (programs: Programs): WebGLTexture | undefined => {
+  const target = known(programs);
+  return target?.shown ? target.all.texture : undefined;
+};
 
 /** Draws it, unless this frame has it already; undefined while its program links. Leaves its target bound. */
 export function lightField(
@@ -246,52 +453,58 @@ export function lightField(
   programs: Programs,
   targets: CellTargets,
   frame: DrawingFrame,
-): WebGLTexture | undefined {
+): Field | undefined {
   const info = linkField(gl, programs);
   if (!info) return undefined;
   const { slots, placement, view, grid } = frame;
   const target = readyTarget(gl, info, slots);
-  if (target.now) return target.all.texture;
-  findLights(frame, (tile) => roadPlace(placement.tileMatrix(tile), targets, view, grid));
-  gl.useProgram(info.program);
+  if (target.now) return fieldOf(target);
   const festal = frame.festal?.(programs, frame);
-  setChangedUniforms(
-    info,
-    {
-      ...drawingUniforms(targets, frame),
-      ...coverUniforms(targets, frame),
-      u_slots: slots,
-      // Nothing reads it while there is none, and any texture will do.
-      u_festal: festal?.texture ?? targets.glyphTex,
-      u_moved: festal?.moved ?? [0, 0],
-    },
-    programs.fullUniforms,
-  );
+  findLights(frame, (tile) => roadPlace(placement.tileMatrix(tile), targets, view, grid), festal);
+  for (let i = 0; i < found; i++) packSource(list, lights[i]!, i);
+  packMoon(list, frame);
+  gl.activeTexture(gl.TEXTURE0);
+  gl.bindTexture(gl.TEXTURE_2D, target.lights);
+  gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
+  const upload = (from: number, many: number) =>
+    many && gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, from, TEXELS, many, gl.RGBA, gl.FLOAT, list.subarray(from * WIDE, (from + many) * WIDE)); // prettier-ignore
+  upload(0, found);
+  upload(MOON_AT, 1);
+  gl.useProgram(info.program);
+  const uniforms = {
+    ...drawingUniforms(targets, frame),
+    ...coverUniforms(targets, frame),
+    u_slots: slots,
+    u_lights: target.lights,
+    // Nothing reads it while there is none, and any texture will do.
+    u_festal: festal?.texture ?? targets.glyphTex,
+    u_moved: festal?.moved ?? [0, 0],
+  };
   gl.viewport(0, 0, ...slots);
   gl.enable(gl.BLEND);
   gl.blendFunc(gl.ONE, gl.ONE);
-  const draw = (count: number) => {
+  gl.bindVertexArray(programs.emptyVao);
+  /** Draws so many of them, from the first one on; from -1 the season's. */
+  const draw = (first: number, count: number) => {
     if (!count) return;
-    gl.bindVertexArray(target.vao);
-    gl.bindBuffer(gl.ARRAY_BUFFER, target.buffer);
-    gl.bufferData(gl.ARRAY_BUFFER, list.subarray(0, count * STRIDE), gl.DYNAMIC_DRAW);
+    setChangedUniforms(info, { ...uniforms, u_first: first }, programs.fullUniforms);
     gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, count);
   };
-  if (!target.kept) {
+  if (!target.kept || target.lamps !== frame.lamps) {
+    target.lamps = frame.lamps;
     gl.bindFramebuffer(gl.FRAMEBUFFER, target.still.framebuffer);
     gl.clearBufferfv(gl.COLOR, 0, DARKNESS);
-    draw(packField(list, frame, 0, still));
+    draw(0, still);
   }
   gl.bindFramebuffer(gl.FRAMEBUFFER, target.still.framebuffer);
   gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, target.all.framebuffer);
   gl.blitFramebuffer(0, 0, ...slots, 0, 0, ...slots, gl.COLOR_BUFFER_BIT, gl.NEAREST);
   gl.bindFramebuffer(gl.FRAMEBUFFER, target.all.framebuffer);
-  const moving = packField(list, frame, still, found);
-  if (festal) list.fill(0, moving * STRIDE, (moving + 1) * STRIDE)[moving * STRIDE + STAGE] = 1;
-  draw(moving + (festal ? 1 : 0));
+  draw(still, drawn - still);
+  if (festal) draw(-1, 1);
   gl.disable(gl.BLEND);
   target.kept = target.now = true;
-  return target.all.texture;
+  return fieldOf(target);
 }
 const DARKNESS = [0, 0, 0, 0] as const;
 
@@ -299,15 +512,17 @@ function readyTarget(gl: GL, info: ProgramInfo, slots: readonly [number, number]
   let target = held.get(info);
   const sheet = (): Sheet => ({ texture: {}, framebuffer: gl.createFramebuffer() });
   if (!target) {
-    const [vao, buffer] = [gl.createVertexArray(), gl.createBuffer()];
-    gl.bindVertexArray(vao);
-    gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
-    for (let i = 0; i < STRIDE / 4; i++) {
-      gl.enableVertexAttribArray(i);
-      gl.vertexAttribDivisor(i, 1);
-      gl.vertexAttribPointer(i, 4, gl.FLOAT, false, STRIDE * 4, i * 16);
-    }
-    target = { slots: '', still: sheet(), all: sheet(), kept: false, now: false, vao, buffer };
+    const rows = createTexture(gl, gl.RGBA32F, gl.RGBA, TEXELS, MOST.lights + 1, null, gl.FLOAT);
+    target = {
+      slots: '',
+      still: sheet(),
+      all: sheet(),
+      kept: false,
+      lamps: undefined,
+      now: false,
+      shown: false,
+      lights: rows,
+    };
     held.set(info, target);
   }
   if (target.slots !== slots.join()) {
