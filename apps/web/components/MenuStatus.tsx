@@ -8,6 +8,7 @@ import { useUiStore } from '@/state/ui';
 import { useMountainRain } from '@/state/weather';
 import { EventStatus } from './EventStatus';
 import { useChanged, type ChangedProps } from './menu-changes';
+import { ToolStatus } from './ToolStatus';
 import { goToWater, RAINS, useAtRiver, type River } from './MountainRow';
 import styles from './MapMenu.module.css';
 
@@ -60,6 +61,7 @@ export function MenuStatus(props: ChangedProps) {
   return (
     <>
       <EventStatus />
+      <ToolStatus />
       {!replaying && <ChangedStatus {...props} />}
       {/* Last, as it comes and goes by itself: the buttons above it stay in place. */}
       {!past && river && <RiverStatus river={river} />}

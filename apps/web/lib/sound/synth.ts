@@ -122,6 +122,7 @@ const SINGLE = [
   'cheer',
   'rideBell',
   'flame',
+  'ignite',
   'wingsSmall',
   'wingsPigeon',
   'wingsBroad',

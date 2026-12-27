@@ -13,6 +13,7 @@ import { lifeRaster } from '../passes';
 import type { Surroundings } from '../surroundings';
 import { cityClock, resolveCurrentSeason } from './day';
 import { gatheringNow } from './gatherings';
+import { tapMains } from './mains';
 import { lifeView } from './people';
 import { type AtlasState, lifeActive } from './state';
 import { shownFixtures } from './street';
@@ -172,6 +173,10 @@ export const tapFestive = (atlas: AtlasState, click: FestiveClick) => {
   if (!of) return undefined;
   const [lng, lat] = click.at;
   atlas.drawDirty = true;
+  if (of === 'light-off' || of === 'light-fuse' || of === 'light-dark') {
+    tapMains(atlas, of, click.at);
+    return of;
+  }
   atlas.emit('interact', { kind: 'festive', of, lng, lat });
   return of;
 };

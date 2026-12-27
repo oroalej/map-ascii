@@ -6,6 +6,7 @@ import { isPickable, useUiStore } from './ui';
 import { selectPlace } from './selection';
 import { isMomentId, isPastId } from '@/lib/timeline';
 import { timelineControls, useTimelineStore } from './timeline';
+import { toolChanged, useToolStore } from './tools';
 import { tourControls } from './tour';
 
 /** Search and Places in view approach a landmark at least this close. */
@@ -17,7 +18,7 @@ export const PLACE_ZOOM = 17.5;
  * - landmarks with facts and the timeline's old places respond to hover and click; clicks keep the current camera;
  * - the selection in the store (from clicks, search, or the URL) drives the renderer's;
  * - following someone pauses a tour and clears the selection;
- * - Esc gets off a ride, or else cancels a flight and closes the facts dialog.
+ * - Esc gets off a ride, or puts away what clicks set off, or else cancels a flight and closes the facts dialog.
  */
 export function useAtlasEvents() {
   const atlas = useAtlasInstance((s) => s.atlas);
@@ -72,7 +73,10 @@ export function useAtlasEvents() {
       atlas.setSelected(mapSelection(s.selectedId));
       atlas.setHighlighted([]);
     });
+    const offTool = atlas.on('toolchange', toolChanged);
     return () => {
+      offTool();
+      toolChanged({ on: null });
       offReady();
       offLost();
       useUiStore.setState({ ready: false, following: null });
@@ -93,6 +97,12 @@ export function useAtlasEvents() {
         // The first press only gets off the ride; useTourPlayer.ts leaves it alone too.
         e.preventDefault();
         current.stopFollowing();
+        return;
+      }
+      if (current && useToolStore.getState().on) {
+        // Nor does this close what is open: the map answers clicks as ever again.
+        e.preventDefault();
+        current.setTool(null);
         return;
       }
       // A non-animated camera update ends any flight where it is.

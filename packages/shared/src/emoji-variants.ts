@@ -75,6 +75,8 @@ export const EMOJI_VARIANTS: Record<EmojiMood, string[]> = split({
   hush: '🤫 🤐 🤫🙏',
   yawn: '🥱 😪 🥱💤 😴 🥱🥱',
   candle: '🕯️ 🕯️🙏 🕯️🕯️ 💐',
+  candlelit: '🕯️ 🕯️🕯️ 🕯️✨ 🕯️🏠 🕯️😌',
+  torch: '🔦 🔦👀 🔦✨ 🔦❓ 🔦🏠',
   beg: '🥺 🍖 🥺🍖 👀🍖 🤤',
   tired: '😩 😫 😮 😓 🥴 😩💤 😞',
   bell: '🔔 🔔🔔 🔔🎶 🔔✨',

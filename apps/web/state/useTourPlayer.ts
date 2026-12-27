@@ -7,6 +7,7 @@ import { tourYear } from '@/lib/tour';
 import { useAtlasInstance, useAtlasStore } from './store';
 import { timelineControls } from './timeline';
 import { setTourRunner, tourControls, useTourStore } from './tour';
+import { useToolStore } from './tools';
 import { useUiStore } from './ui';
 import { selectPlace } from './selection';
 
@@ -114,6 +115,8 @@ export function useTourPlayer(city: string, hasTours: boolean) {
         const { following } = useUiStore.getState();
         // This press stops the ride (useAtlasEvents.ts), whichever of the two hears it first.
         if (following && !following.lost) return;
+        // Or puts away what clicks set off, and the tour stays.
+        if (useToolStore.getState().on) return;
         if (menuOpen) tourControls.setMenuOpen(false);
         else tourControls.exit();
       }

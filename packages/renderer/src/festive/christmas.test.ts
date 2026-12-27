@@ -189,10 +189,34 @@ it('sends light through the street from a lantern that is clicked, one after the
     return all;
   };
   const before = [lit(40, 0), lit(40, 80)] as const;
+  // It goes out alone, and has the others answer once it is on again.
+  expect(part.tap!(click(20, 60), frame(40))).toBe('light-off');
+  expect(lit(40, 0)).toBeLessThan(before[0]);
+  expect(lit(40, 80)).toBe(before[1]);
   expect(part.tap!(click(20, 60), frame(40))).toBe('parol');
   expect(lit(40.8, 0)).toBeGreaterThan(before[0] * 1.1);
   expect(lit(40.8, 80)).toBeLessThan(before[1] * 1.1);
   expect(lit(44.5, 80)).toBeGreaterThan(before[1] * 1.1);
+});
+
+it('blows the fuse at the fifth quick click on a lantern, and has nothing to switch without power', () => {
+  const part = christmas();
+  const lamp = { forward: place(20, 60), seed: 4 };
+  const other = { forward: place(60, 60), seed: 4 };
+  const fixtures = [lamp, other].map((lamp) => ({ kind: 'season-lantern', lamp })) as unknown as StreetFixture[]; // prettier-ignore
+  const does = (time: number, over: Partial<FestiveFrame> = {}, east = 20, lampToo = false) => {
+    const frame = night({ time, minutes: 22 * 60, day: 10, fixtures, ...over });
+    drawn(part, frame, wide);
+    return part.tap!(click(east, 60, { lamp: lampToo }), frame);
+  };
+  expect([40, 41, 42, 43, 44].map((time) => does(time))).toEqual(['light-off', 'parol', 'light-off', 'parol', 'light-fuse']); // prettier-ignore
+  expect(does(45, { dark: () => true })).toBe('light-dark');
+  expect(does(45, { dark: () => true }, 20, true)).toBeUndefined();
+  // Slowly it is only ever a switch, and each has its own.
+  expect([60, 63, 66, 69, 72, 75].map((time) => does(time))).not.toContain('light-fuse');
+  expect(does(75.5, {}, 60)).toBe('light-off');
+  // By day there is no light to switch.
+  expect([80, 81, 82].map((time) => does(time, { night: 0 }))).toEqual(['parol', 'parol', 'parol']);
 });
 
 it('has a lamp keep its switch where no lantern hangs beside it', () => {

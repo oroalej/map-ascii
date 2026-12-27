@@ -1,5 +1,5 @@
 /**
- * The dark that a storm's power cut leaves over a neighborhood (drawings/blackout.ts): every character
+ * The dark that a power cut leaves over a block or a neighborhood (drawings/blackout.ts): every character
  * of what stands still there is far dimmer than by the city's own night, and colder, up to the middle
  * of the last street. What light there is keeps its characters: headlights, a flashlight, the crew's
  * lamp, and a building with a generator. What stands still among whoever moves is as dark (agents.ts).

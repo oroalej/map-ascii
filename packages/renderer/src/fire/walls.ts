@@ -70,6 +70,7 @@ function wallsOf(house: House): readonly Wall[] {
     ring.reduce((sum, [x, y], i) => sum + x * next(i)[1] - next(i)[0] * y, 0),
   );
   walls = ring.flatMap((a, nth): Wall[] => {
+    if (house.inner?.has(nth)) return [];
     const b = next(nth);
     const long = Math.hypot(b[0] - a[0], b[1] - a[1]);
     if (long < 0.5) return [];

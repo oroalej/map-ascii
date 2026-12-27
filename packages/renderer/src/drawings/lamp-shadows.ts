@@ -99,7 +99,7 @@ function placeLamps(lamps: readonly VisibleLamp[]): Placed {
 
 /** Lists the frame's lights, in m from the canvas's corner. */
 function findLights(frame: DrawingFrame, place: (tile: TileId) => ReturnType<typeof roadPlace>) {
-  const { lamps, fire, agents, placement, grid, view, metersPerPx, colored } = frame;
+  const { lamps, fires = [], agents, placement, grid, view, metersPerPx, colored } = frame;
   found = 0;
   const [east, south] = [view.width * metersPerPx, view.height * metersPerPx];
   const seen = (x: number, y: number, by: number) =>
@@ -128,7 +128,7 @@ function findLights(frame: DrawingFrame, place: (tile: TileId) => ReturnType<typ
     return [(col * view.cellDev.w - grid.shiftX) * metersPerPx, (row * view.cellDev.h - grid.shiftY) * metersPerPx] as const; // prettier-ignore
   };
   const { low } = LAMP_SHADE.high;
-  if (fire) {
+  for (const fire of fires) {
     const [x, y] = spot(fire.at);
     const light = seen(x, y, OUT) && another();
     // The house that burns stands round it.
