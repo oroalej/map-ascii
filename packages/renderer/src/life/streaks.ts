@@ -6,7 +6,8 @@
  * (shaders/drawings/streaks.ts). Pure, so it can be unit-tested.
  */
 import type { StreetFixture } from './fixtures';
-import { BEACON_COLORS, BRAKE_COLOR, HEAD_COLOR } from './lamps';
+import { headlightLook } from './headlight-looks';
+import { BEACON_COLORS, BRAKE_COLOR } from './lamps';
 import { LampState } from './lights';
 import { signalLight, signalState, type SignalOffsets } from './signals';
 import type { VisibleAgent } from './simulate';
@@ -221,9 +222,15 @@ export class Streaks {
     // One for both lamps is as wide as they are apart.
     const head = pair || narrow ? STREAK.head : { ...STREAK.head, half: spec.width * apart };
     const braking = lamps?.kind === 'brake';
+    const look = headlightLook(agent);
     for (let hand = pair ? -1 : 0; hand < 2; hand += 2) {
       const outer = hand * out;
-      if (!parked && (hand < 1 || !narrow)) {
+      if (
+        !parked &&
+        !agent.dim &&
+        (hand < 1 || !narrow) &&
+        (!pair || look.lamps[hand < 0 ? 0 : 1])
+      ) {
         // A motorcycle has one in the middle, and so has a tricycle.
         const on = narrow ? 0 : outer;
         this.add(
@@ -232,7 +239,7 @@ export class Streaks {
           wayX / long,
           wayY / long,
           head,
-          HEAD_COLOR,
+          look.tint,
           seed + hand,
           Source.beam,
         );

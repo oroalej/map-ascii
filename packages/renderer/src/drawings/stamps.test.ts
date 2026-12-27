@@ -65,6 +65,26 @@ it('draws every craft, turned any way, from its plan in the characters of the ma
         expectSound(craftStamp(craft, 0, angle, size, true));
 });
 
+it('knows the left headlight of a vehicle from the right one, for as long as both show', () => {
+  const wrong: string[] = [];
+  for (const craft of ['jeepney', 'car', 'truck', 'dumptruck', 'container'] as const)
+    for (const [wide, tall] of [[0.1, 0.17], ...sizes.slice(0, 2), [0.88, 1.45]] as const)
+      for (let turn = 0; turn < 16; turn++) {
+        const angle = (turn / 16) * 2 * Math.PI;
+        const stamp = craftStamp(craft, 0, angle, [wide, tall]);
+        for (let row = 0; row < stamp.rows; row++)
+          for (let col = 0; col < stamp.cols; col++) {
+            const role = roleAt(stamp, col, row);
+            if (role !== Role.head && role !== Role.head + 1) continue;
+            const [x, y] = [(col + 0.5 - stamp.cols / 2) * wide, (row + 0.5 - stamp.rows / 2) * tall]; // prettier-ignore
+            const right = y * Math.cos(angle) - x * Math.sin(angle);
+            if (Math.abs(right) > 0.5 && right > 0 !== role > Role.head)
+              wrong.push(`${craft} ${wide} ${turn}`);
+          }
+      }
+  expect(wrong).toEqual([]);
+});
+
 it('tells a fire truck from the other long ones by its ladder, its light bar and its white cab', () => {
   const marks = (craft: CraftType, size: readonly [number, number], angle = 0) => {
     const { cols, rows, cells } = craftStamp(craft, 0, angle, size);
