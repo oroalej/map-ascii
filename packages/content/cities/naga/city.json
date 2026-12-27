@@ -991,7 +991,13 @@
         "title": "Universidad de Santa Isabel, Naga City, Apr 2024, Wikimedia Commons",
         "url": "https://commons.wikimedia.org/wiki/File:Universidad_de_Santa_Isabel%2C_Naga_City%2C_Apr_2024.jpg",
         "note": "Photograph of the campus's street front: a long colonial building of two storeys, with a balcony to each window. That it is this building is our reading."
-      }
+      },
+      "color": "#b5523a",
+      "trim": "#6d86c9",
+      "base": "#97a1b5",
+      "material": "brick",
+      "ground": "arcade",
+      "faces": [290, 200]
     },
     {
       "building": "osm:way/23669833",

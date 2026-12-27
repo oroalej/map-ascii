@@ -1,54 +1,115 @@
 /** The walls of buildings that somebody described (shared facades.ts), as the shader looks them up. */
 import {
+  FACADE_FACES,
+  FACADE_GROUNDS,
   FACADE_MATERIALS,
-  FACADE_SIGN,
+  FACADE_SHOPS,
   FACADE_STYLES,
   type FacadeLook,
-  MOST_FACADES,
+  SHOP_FRONTS,
+  SIGN_LETTERS,
 } from '@atlas/shared';
+import { createTexture, type GL } from '../gpu';
+import type { Programs } from '../gpu-context';
+import type { DrawingFrame } from './frame';
 
-/** Ints to one: which feature, its walls' and its trim's color, how it is built; and its sign. */
-export const KNOWN_STRIDE = 8;
+/**
+ * Texels of four ints to a building (`knownGlsl`): which feature it is, its walls' and its trim's color
+ * and how it is built; its sign; the color of its ground floor and of its panes, and which ways it
+ * faces; and for each shop what its board says, and the colors of the board and of the letters.
+ */
+export const KNOWN_TEXELS = 3 + 2 * FACADE_SHOPS;
+const STRIDE = KNOWN_TEXELS * 4;
 
+/** From 1: 0 is whatever its class and height say. */
 const color = (hex: string | undefined) => (hex ? parseInt(hex.slice(1), 16) + 1 : 0);
-/** Six letters to an int, five bits each: A is 1, and a space 27. */
-const packed = (letters: string) =>
-  [...letters].reduce(
-    (bits, of, i) => bits | ((of === ' ' ? 27 : of.charCodeAt(0) - 64) << (5 * i)),
+const choice = <T>(all: readonly T[], of: T | undefined) => (of ? all.indexOf(of) + 1 : 0);
+
+/** What is written on a wall: five letters to an int, six bits each, from 1; and how many. */
+export function packSign(sign = '') {
+  const words = [0, 0, 0];
+  [...sign].forEach((letter, i) => {
+    words[Math.floor(i / 5)]! |= (SIGN_LETTERS.indexOf(letter) + 1) << (6 * (i % 5));
+  });
+  return [...words, sign.length] as [number, number, number, number];
+}
+
+/** Ways to face, six bits each: so many degrees to one, from 1. */
+export const FACE_STEP = 6;
+const packFaces = (faces: readonly number[] = []) =>
+  faces
+    .slice(0, FACADE_FACES)
+    .reduce(
+      (bits, way, i) => bits | (((Math.round(way / FACE_STEP) % (360 / FACE_STEP)) + 1) << (6 * i)),
+      0,
+    );
+
+/** A building's texels, but for which feature it is. */
+export function packFacade(look: FacadeLook): Int32Array {
+  const row = new Int32Array(STRIDE);
+  const shops = look.shops?.slice(0, FACADE_SHOPS) ?? [];
+  row.set([
     0,
+    color(look.color),
+    color(look.trim),
+    choice(FACADE_STYLES, look.style) |
+      (choice(FACADE_MATERIALS, look.material) << 5) |
+      ((look.storeys ?? 0) << 8) |
+      (choice(FACADE_GROUNDS, look.ground ?? (shops.length ? 'shops' : undefined)) << 14) |
+      (shops.length << 17),
+    ...packSign(look.sign),
+    color(look.base),
+    color(look.glass),
+    packFaces(look.faces),
+  ]);
+  shops.forEach((shop, i) =>
+    row.set(
+      [...packSign(shop.sign), color(shop.color), color(shop.ink), choice(SHOP_FRONTS, shop.front)],
+      (3 + 2 * i) * 4,
+    ),
   );
+  return row;
+}
 
-/** What is written on a building, as the shader reads it: twelve letters at most, and how many. */
-export const packSign = (sign: string) =>
-  [packed(sign.slice(0, 6)), packed(sign.slice(6)), sign.length] as const;
-
-/** Those with a feature on the map, by its index in the cells' record; the rest are zeros. */
+const packs = new WeakMap<readonly FacadeLook[], readonly Int32Array[]>();
+const NONE: readonly FacadeLook[] = [];
+/** Those with a feature on the map, in the order of its index in the cells' record, which goes first. */
 export function knownFacades(
   looks: readonly FacadeLook[],
   indexOf: (building: string) => number,
-): Int32Array {
-  const known = new Int32Array(MOST_FACADES * KNOWN_STRIDE);
-  let at = 0;
-  for (const look of looks) {
-    const index = indexOf(look.building);
-    if (index <= 0) continue;
-    const sign = look.sign?.slice(0, FACADE_SIGN) ?? '';
-    known.set(
-      [
-        index,
-        color(look.color),
-        color(look.trim),
-        // From 1 each, 0 being whatever its class and height say.
-        (look.style ? FACADE_STYLES.indexOf(look.style) + 1 : 0) |
-          ((look.material ? FACADE_MATERIALS.indexOf(look.material) + 1 : 0) << 5) |
-          ((look.storeys ?? 0) << 8),
-        ...packSign(sign),
-        0,
-      ],
-      at,
-    );
-    at += KNOWN_STRIDE;
-    if (at === known.length) break;
+): { count: number; texels: Int32Array } {
+  let packed = packs.get(looks);
+  if (!packed) packs.set(looks, (packed = looks.map(packFacade)));
+  const here: [index: number, row: Int32Array][] = [];
+  looks.forEach(({ building }, i) => {
+    const index = indexOf(building);
+    if (index > 0) here.push([index, packed[i]!]);
+  });
+  here.sort(([a], [b]) => a - b);
+  const texels = new Int32Array(here.length * STRIDE);
+  here.forEach(([index, row], i) => {
+    texels.set(row, i * STRIDE);
+    texels[i * STRIDE] = index;
+  });
+  return { count: here.length, texels };
+}
+
+type Held = { texture: WebGLTexture; count: number; texels: Int32Array; of: object };
+/** Goes with the programs, and so with the context. */
+const held = new WeakMap<Programs, Held>();
+
+/** What `knownGlsl` asks for. It is worked out once a view, and sent when other buildings have loaded. */
+export function knownUniforms(gl: GL, programs: Programs, frame: DrawingFrame) {
+  let own = held.get(programs);
+  if (!own || own.of !== frame.layers) {
+    const { count, texels } = knownFacades(frame.facades ?? NONE, frame.indexOf ?? (() => 0));
+    if (own?.count === count && texels.every((of, i) => of === own!.texels[i])) {
+      own.of = frame.layers;
+    } else {
+      if (own) gl.deleteTexture(own.texture);
+      const texture = createTexture(gl, gl.RGBA32I, gl.RGBA_INTEGER, KNOWN_TEXELS, Math.max(count, 1), count ? texels : new Int32Array(STRIDE), gl.INT); // prettier-ignore
+      held.set(programs, (own = { texture, count, texels, of: frame.layers }));
+    }
   }
-  return known;
+  return { u_known: own.texture, u_knownMany: own.count };
 }

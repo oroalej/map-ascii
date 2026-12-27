@@ -23,11 +23,32 @@ export type FacadeStyle = (typeof FACADE_STYLES)[number];
 export const FACADE_MATERIALS = ['plaster', 'stone', 'brick', 'wood'] as const;
 export type FacadeMaterial = (typeof FACADE_MATERIALS)[number];
 
-/** The most letters of a building's own sign. */
-export const FACADE_SIGN = 12;
+/** What is on the ground floor, where that isn't as the floors over it. */
+export const FACADE_GROUNDS = ['shops', 'arcade', 'glass', 'gates', 'windows', 'wall'] as const;
+export type FacadeGround = (typeof FACADE_GROUNDS)[number];
 
-/** The most buildings a city can describe: the shader looks each of them up. */
-export const MOST_FACADES = 32;
+/** How a shop's front looks under its board: open to the street, of glass, or behind a roller shutter. */
+export const SHOP_FRONTS = ['open', 'glass', 'shut'] as const;
+export type ShopFront = (typeof SHOP_FRONTS)[number];
+
+/** What a sign can be written with: capitals, digits and a few marks, with single spaces between words. */
+export const SIGN_LETTERS = " ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789&-'.";
+/** The most letters of a building's own sign, and of a shop's. */
+export const FACADE_SIGN = 15;
+/** The most ways a building's fronts can face, and the most shops along one. */
+export const FACADE_FACES = 4;
+export const FACADE_SHOPS = 8;
+
+/** The most buildings a city can describe. */
+export const MOST_FACADES = 1024;
+
+/** One of the shops along a front: what is on its board, the board's color and that of its letters. */
+export type FacadeShop = {
+  sign?: string | undefined;
+  color?: string | undefined;
+  ink?: string | undefined;
+  front?: ShopFront | undefined;
+};
 
 export type FacadeLook = {
   /** The building, by its OSM id. */
@@ -35,21 +56,22 @@ export type FacadeLook = {
   /** Its walls, and their ledges and frames, as `#rrggbb`. */
   color?: string | undefined;
   trim?: string | undefined;
+  /** The wall of its ground floor, and its window panes, where they are of another color. */
+  base?: string | undefined;
+  glass?: string | undefined;
   material?: FacadeMaterial | undefined;
   style?: FacadeStyle | undefined;
+  ground?: FacadeGround | undefined;
   storeys?: number | undefined;
+  /** Which ways its fronts face, in degrees from north: its other walls are bare. Without any, all are fronts. */
+  faces?: readonly number[] | undefined;
   /** What is written high up on it, in capitals. */
   sign?: string | undefined;
+  /** The shops along its front, from the left as one stands before it. */
+  shops?: readonly FacadeShop[] | undefined;
 };
 
 /** The looks without what only a reader of the pack needs. */
-export const runtimeFacades = (facades: readonly FacadeLook[]): FacadeLook[] =>
-  facades.map(({ building, color, trim, material, style, storeys, sign }) => ({
-    building,
-    ...(color && { color }),
-    ...(trim && { trim }),
-    ...(material && { material }),
-    ...(style && { style }),
-    ...(storeys && { storeys }),
-    ...(sign && { sign }),
-  }));
+export const runtimeFacades = (
+  facades: readonly (FacadeLook & { name?: unknown; source?: unknown })[],
+): FacadeLook[] => facades.map(({ name: _name, source: _source, ...look }) => look);
