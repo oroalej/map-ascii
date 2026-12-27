@@ -274,14 +274,19 @@ export class Shore {
         if ((south - lat) * perLat > far || (lat - north) * perLat > far) continue;
         const cuts: number[] = [];
         for (const ring of rings) {
-          let [u0, v0] = [0, 0];
+          // No pair and no array for a point here: a zoom looks at some hundred thousand of them.
+          let u0 = 0,
+            v0 = 0;
           // From its last point round to the last one again.
           for (let i = -2; i < ring.length; i += 2) {
             const k = i < 0 ? ring.length - 2 : i;
-            const [dx, dy] = [(ring[k]! - lng) * perLng, (ring[k + 1]! - lat) * perLat];
-            const [u, v] = [dx * x + dy * y, dy * x - dx * y];
+            const dx = (ring[k]! - lng) * perLng,
+              dy = (ring[k + 1]! - lat) * perLat;
+            const u = dx * x + dy * y,
+              v = dy * x - dx * y;
             if (i >= 0 && v > 0 !== v0 > 0) cuts.push(u0 + ((u - u0) * v0) / (v0 - v));
-            [u0, v0] = [u, v];
+            u0 = u;
+            v0 = v;
           }
         }
         cuts.sort((a, b) => a - b);

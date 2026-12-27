@@ -958,8 +958,8 @@ export const WEATHER: Readonly<Record<string, string>> = {
 };
 
 /**
- * The same ground without any weather, which takes a compiler half as long: the map has that first,
- * and the whole one when it rains or once there is nothing else to do (drawings/streets.ts).
+ * The same ground without any weather, which takes a compiler half as long and less to draw: the map
+ * has that first and on every fair day, and the whole one when it rains (drawings/streets.ts).
  */
 export const fairGroundFragment = groundFragment.replace(
   /uniform (\w+) (u_\w+);/g,

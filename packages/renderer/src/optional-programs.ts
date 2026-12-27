@@ -84,7 +84,8 @@ export function compilerMoved(programs: LinkQueue): boolean {
 
 /**
  * The program if it has linked, as `optionalProgram`, for one that the map can do without: it is
- * submitted once nothing is missing and nothing compiles (`linkLater`), and nothing waits for it.
+ * submitted once nothing is missing, nothing compiles and the map has long been at rest
+ * (`linkLater`), and nothing waits for it.
  */
 export function laterProgram(
   gl: GL,
@@ -107,13 +108,17 @@ export function laterProgram(
   return undefined;
 }
 
-/** Submits what can come later, when there is nothing else to do. Whether it has just linked. */
-export function linkLater(programs: LinkQueue): boolean {
+/**
+ * Submits what can come later, when there is nothing else to do and the map `rests`: the driver
+ * takes long over a large one, and a picture that needs an answer from it waits for that too.
+ * Whether it has just linked.
+ */
+export function linkLater(programs: LinkQueue, rests: boolean): boolean {
   const { later, optional } = programs;
   if (!later) return false;
   const link = optional?.get(later.name);
   if (!link) {
-    if (!programs.waiting && !linking(programs)) later.submit();
+    if (rests && !programs.waiting && !linking(programs)) later.submit();
     return false;
   }
   const { info, failed, pending } = link;

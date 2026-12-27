@@ -50,6 +50,11 @@ export class GroundsState {
     return this.all?.fastest ?? 0;
   }
 
+  /** Their programs, for `linkAhead`. */
+  get ahead() {
+    return this.all?.ahead;
+  }
+
   /** Nobody is out on them, whatever the year. */
   clear() {
     this.all?.clear();

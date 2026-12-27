@@ -9,7 +9,7 @@ import type { Drawing } from '../drawings/frame';
 import { drawUprights, tileAround } from '../drawings/upright';
 import type { LitScreen } from '../life/streaks';
 import type { WildCue } from '../wildlife/scene';
-import { drawScreens, lightsNow } from './draw';
+import { drawScreens, LIGHT_AHEAD, lightsNow, SCREENS_AHEAD } from './draw';
 import { columnsAt, restsOn, skipped, slideAt } from './slides';
 import { screenList, standSteel } from './stand';
 
@@ -190,4 +190,9 @@ export class Screens {
     }
     drawUprights(this.steel, true, gl, programs, targets, frame);
   };
+
+  /** Its programs, for `linkAhead`. */
+  get ahead() {
+    return this.any ? SCREENS_AHEAD : LIGHT_AHEAD;
+  }
 }

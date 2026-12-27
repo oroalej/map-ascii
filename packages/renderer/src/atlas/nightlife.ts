@@ -17,6 +17,8 @@ export class NightlifeState {
 
 /** From this zoom level on, any of it may be seen. */
 const FROM_ZOOM = 17;
+/** How long a frame may take over the streets of tiles that are new, ms. */
+const FRONTS_MS = 2;
 
 /** The frame's agents, with those at the tables after them. */
 export const withNightlife = (atlas: AtlasState, agents: VisibleAgent[]): VisibleAgent[] => {
@@ -66,6 +68,7 @@ export const withNightlife = (atlas: AtlasState, agents: VisibleAgent[]): Visibl
     wind: worldWind(atlas, (performance.now() - atlas.start) / 1000),
     leans: !!atlas.tilt && !!tiltOf(atlas.tilt, view(atlas)),
     dark: atlas.mains.isDark,
+    budget: FRONTS_MS,
     dialogue: people.moments.dialogue,
     paintOf: (paint) => vehiclePaints[paint]!,
   });
