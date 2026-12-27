@@ -7,9 +7,9 @@ import { LifeHoverController } from '../life/hover';
 import { labelsCoverPoint, type lifeRaster } from '../passes';
 import type { FeatureInfo } from '../raster/geometry';
 import { MAX_HIGHLIGHT, Picker, type PickResult } from '../picking';
-import { awaitClaim, isPlaceItself, namedAt, placeLeft } from './claims';
+import { awaitClaim, namedAt, placeLeft } from './claims';
 import { handsOn } from './holds';
-import { lampAt, signalAt } from './mains';
+import { lampAt, leftToPlace, signalAt } from './mains';
 import { cellDev } from './picture';
 import { cloudAt } from './slopes';
 import { type AtlasState, lifeActive } from './state';
@@ -118,7 +118,7 @@ export class PointerState {
         pointer.hoverPlace = { feature: placeOf(namedAt(atlas, point) ?? hit), point };
         const light = signalAt(atlas, point, 'mouse') ?? lampAt(atlas, point, 'mouse');
         pointer.hoverThing =
-          (!!light && !isPlaceItself(atlas, atlas.source.feature(hit) ?? null)) ||
+          (!!light && !leftToPlace(atlas, light, atlas.source.feature(hit) ?? null)) ||
           !!cloudAt(atlas, point);
         showHover(atlas);
       },

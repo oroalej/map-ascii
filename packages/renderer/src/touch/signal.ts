@@ -3,7 +3,7 @@
  * how it shows that before its junction answers (life/signal-taps.ts), where those are that have
  * broken down, and the sparks that jump from them.
  */
-import { STAMPS, stampSize, type StampKind } from '../drawings/furniture';
+import { stampSize } from '../drawings/furniture';
 import { sample } from '../life/exhaust';
 import type { StreetFixture } from '../life/fixtures';
 import type { LngLatBounds } from '../life/procession';
@@ -14,7 +14,7 @@ import {
   signalIdentity,
   type SignalOffsets,
 } from '../life/signals';
-import type { LampFixture } from '../power/lamps';
+import { awayFrom, headOf, isOn, rowsOf, type Sight } from '../street-heads';
 import type { Surroundings } from '../surroundings';
 import { between, easeOut } from './ink';
 import type { Touch } from './touches';
@@ -46,29 +46,8 @@ export const SPARKS = {
   often: 0.7,
 } as const;
 
-const stampOf = ({ kind }: SignalFixture): StampKind => (kind === 'signal' ? 'red' : 'walk');
-const rowsOf = (kind: StampKind, size: number) => (STAMPS[kind][size + 2] ?? '').split('\n');
 const nameOf = ({ seed, midBlock }: SignalFixture) => signalIdentity(seed, midBlock);
 
-/**
- * The picture on screen, in CSS px: where a place is, a character's box, and the ground in one, m.
- * `walk`: whether it has the lights for people, which Low quality leaves out.
- */
-export type Sight = { project: (at: Point) => Point; box: Point; meters: number; walk: boolean };
-/** How far a point is from the drawing of what stands somewhere, CSS px: 0 on it. */
-function away([px, py]: Point, kind: StampKind, at: Point, sight: Sight): number {
-  const [wide, tall] = sight.box;
-  const rows = rowsOf(kind, stampSize(sight.meters * wide));
-  const columns = Math.max(...rows.map((row) => row.length));
-  // From far out some have no drawing.
-  if (!columns) return Infinity;
-  const [x, y] = sight.project(at);
-  const half = (columns * wide) / 2;
-  // It stands on the middle of its last row.
-  const across = Math.max(0, Math.abs(px - x) - half);
-  const down = Math.max(0, y - (rows.length - 0.5) * tall - py, py - y - tall / 2);
-  return Math.hypot(across, down);
-}
 const within = ([west, south, east, north]: LngLatBounds, [lng, lat]: Point) =>
   lng >= west && lng <= east && lat >= south && lat <= north;
 
@@ -92,35 +71,28 @@ export class TrafficLights {
   }
 
   /**
-   * The light a click is on, for vehicles or for people, and whether right `on` it; none where the
-   * streetlight there (`lampAt`) is nearer.
+   * The light a click is on, for vehicles or for people, and whether right `on` it; none where a
+   * streetlight is nearer, which is so far `off` (`lampAt`).
    */
   under(
     fixtures: readonly StreetFixture[],
     point: Point,
     sight: Sight,
     finger: boolean,
-    lampAt: () => LampFixture | undefined,
+    lampAt: () => { off: number } | undefined,
   ): { signal: SignalFixture; on: boolean } | undefined {
     let least = Math.min(finger ? REACH.finger : REACH.mouse, REACH.meters / sight.meters),
       signal: SignalFixture | undefined;
     for (const head of this.among(fixtures)) {
       if (head.kind === 'pedestrian-signal' && !sight.walk) continue;
-      const off = away(point, stampOf(head), head.base, sight);
+      const off = awayFrom(point, head, sight, least);
       if (off > least || (signal && off === least)) continue;
       least = off;
       signal = head;
     }
     if (!signal) return undefined;
-    const lamp = least ? lampAt() : undefined;
-    if (lamp) {
-      const [kind, at] =
-        lamp.style === 'lantern'
-          ? (['lantern', lamp.base] as const)
-          : (['lamp', lamp.tip] as const);
-      if (away(point, kind, at, sight) < least) return undefined;
-    }
-    return { signal, on: least === 0 };
+    if (least && (lampAt()?.off ?? Infinity) < least) return undefined;
+    return { signal, on: isOn(least, sight) };
   }
 
   /** Where the lights in view are that blink, one place for each controller. */
@@ -158,6 +130,7 @@ export class TrafficLights {
     offsets: SignalOffsets,
     clock: number,
     bounds: LngLatBounds,
+    leans = false,
   ): Touch[] {
     const moment = Math.floor(clock / SPARKS.every);
     if (moment === this.sparked) return [];
@@ -169,7 +142,8 @@ export class TrafficLights {
       );
       const chance = (tag: number) => sample(heads[0]!.seed, moment, tag);
       if (!heads.length || chance(1) > SPARKS.often) return [];
-      return [sparks(heads[Math.floor(chance(2) * heads.length)]!.base, chance, SPARKS.odd)];
+      const from = heads[Math.floor(chance(2) * heads.length)]!;
+      return [sparks(from.base, chance, SPARKS.odd, leans ? headOf(from).high : 0)];
     });
   }
   /** Nobody knows of them any more. */
@@ -186,14 +160,19 @@ export class TrafficLights {
   }
 }
 
-/** Its housing lights up, or two brackets beside it from where it is only a mark. */
-export const pressed = (signal: SignalFixture): Touch => ({
+/** Its housing lights up, or two brackets beside it from where it is only a mark; up on its post where the map `leans`. */
+export const pressed = (signal: SignalFixture, leans = false): Touch => ({
   at: signal.base,
+  ...(leans && { up: headOf(signal).high }),
   seconds: PRESSED.seconds,
   layer: 'over',
   key: 'signal',
   draw({ wide, mark }) {
-    const rows = rowsOf(stampOf(signal), stampSize(wide));
+    const { stamp, rows: only } = headOf(signal);
+    const rows = leans
+      ? rowsOf(stamp, Math.min(stampSize(wide), 2), only)
+      : rowsOf(stamp, stampSize(wide));
+    const above = leans ? rows.length >> 1 : rows.length - 1;
     const middle = Math.max(...rows.map((row) => row.length)) >> 1;
     const lit = (glyph: string, across: number, down: number) =>
       mark(glyph, across, down, PRESSED.color, true);
@@ -206,17 +185,18 @@ export const pressed = (signal: SignalFixture): Touch => ({
       [...row].forEach((glyph, x) => {
         // Its lenses go on showing what they do.
         if (glyph === ' ' || (x === middle && '@.i'.includes(glyph))) return;
-        lit(glyph, x - middle, y - rows.length + 1);
+        lit(glyph, x - middle, y - above);
       }),
     );
   },
 });
 
-/** They jump from its lens every way, slow down, and go out where they land. */
+/** They jump from its lens every way, slow down, and go out where they land; it is so many m `up` where the map leans. */
 export const sparks = (
   at: Point,
   chance: (tag: number) => number,
   [count, spread]: readonly [number, number] = SPARKS.burst,
+  up = 0,
 ): Touch => ({
   at,
   seconds: spread + SPARKS.flies[1],
@@ -224,7 +204,7 @@ export const sparks = (
   draw({ age, wide, tall, mark }) {
     const { turns, colors, flies, far, least } = SPARKS;
     // It stands on its place, so its lens is so many rows above it.
-    const lens = [-3, -1, 0, 0][stampSize(wide)]!;
+    const lens = up ? 0 : [-3, -1, 0, 0][stampSize(wide)]!;
     for (let i = 0; i < count; i++) {
       const own = (tag: number) => chance(10 + 4 * i + tag);
       const t = (age - spread * own(0) ** 2) / between(flies, own(1));
@@ -233,7 +213,8 @@ export const sparks = (
       const out = (between(far, own(3)) * easeOut(t)) / Math.min(wide, least);
       const step = Math.floor(turns.length * t);
       const [across, down] = [Math.cos(turn) * out, (Math.sin(turn) * out * wide) / tall];
-      mark(turns[step]!, across, down + lens * (1 - t * t), colors[step]!, true);
+      const falls = 1 - t * t;
+      mark(turns[step]!, across, down + lens * falls, colors[step]!, true, up * falls || undefined);
     }
   },
 });
