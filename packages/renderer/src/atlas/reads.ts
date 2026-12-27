@@ -32,8 +32,8 @@ import { species } from './year';
 
 /** The on-screen classes are read back at most this often. */
 const CLASS_READ_MS = 250;
-/** What the legend lists can wait while the map moves, but no longer than this. */
-const MOVING_LOOK_MS = 1000;
+/** What the legend lists can wait while the map moves, but no longer than this: it is a long look. */
+const MOVING_LOOK_MS = 3000;
 
 /** What is on screen, read back from the cells: for the legend, the sound and whoever goes by the ground. */
 export class ReadsState {

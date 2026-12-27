@@ -321,7 +321,7 @@ const WILD: readonly (readonly [
   ['night-tables', 'Tables outside in the evening (simulated)', 'o=o', 0xffc878],
   ['grills', 'Charcoal grills (simulated)', '[*]~', 0xff8c3a],
   ['accident', 'Road accident (simulated)', '[:#%*', 0xff8a5c],
-  ['officer', 'Police officers (simulated)', '#@)', 0x3f68d0],
+  ['officer', 'Police officers (simulated)', '8@)', 0x3f68d0],
   ['checkpoint', 'Police checkpoint (simulated)', '*==[#]', 0xff9a3c],
   ['towtruck', 'Tow truck (simulated)', '[==]*=)', 0xf2f4f7],
 ];

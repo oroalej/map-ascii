@@ -192,8 +192,8 @@ function beside(line: number, life: LifeTile['life'], solids: readonly Solid[], 
   );
 }
 
-/** All of the fronts in a tile. */
-function frontsIn(tile: LifeTile, streets: readonly NightStreet[]): Front[] {
+/** All of the fronts in a tile; it can stop between any two places along a street. */
+function* frontsIn(tile: LifeTile, streets: readonly NightStreet[]): Generator<void, Front[]> {
   const { life } = tile;
   const of = new Map(streets.flatMap((street) => street.roads.map((id) => [hashString(id), street] as const))); // prettier-ignore
   const lines = [...life.kinds.keys()].filter(
@@ -203,6 +203,7 @@ function frontsIn(tile: LifeTile, streets: readonly NightStreet[]): Front[] {
   const meters = metersPerUnit(tile.tile),
     unit = 1 / meters;
   const all = solidsOf(tile, new Set(of.keys()), unit);
+  yield;
   const { coords, starts, widths, lineIds } = life;
   const fronts: Front[] = [];
   for (const line of lines) {
@@ -250,6 +251,7 @@ function frontsIn(tile: LifeTile, streets: readonly NightStreet[]): Front[] {
         if (!long) continue;
         const [hx, hy] = [dx / long, dy / long];
         for (; ahead < long; ahead += FRONT.step * unit) {
+          yield;
           const [x, y] = [ax + hx * ahead, ay + hy * ahead];
           const here = { x, y, hx, hy };
           // Another tile has the rest of the street.
@@ -262,6 +264,7 @@ function frontsIn(tile: LifeTile, streets: readonly NightStreet[]): Front[] {
       close();
     }
   }
+  yield;
   return fronts.filter((front, i) => !fronts.slice(0, i).some((other) => meet(front, other)));
 }
 
@@ -269,12 +272,29 @@ function frontsIn(tile: LifeTile, streets: readonly NightStreet[]): Front[] {
 const meet = (a: Front, b: Front) =>
   Math.hypot(...b.plot.of(a.plot.at(0, a.deep / 2))) < Math.min(a.half, b.half);
 
-const known = new WeakMap<LifeTile['life'], { streets: readonly NightStreet[]; fronts: readonly Front[] }>(); // prettier-ignore
-export const isKnown = (tile: LifeTile, streets: readonly NightStreet[]) =>
-  known.get(tile.life)?.streets === streets;
-export function frontsOf(tile: LifeTile, streets: readonly NightStreet[]): readonly Front[] {
+type Known = {
+  streets: readonly NightStreet[];
+  fronts?: readonly Front[];
+  /** What is left to do for them. */
+  rest: Generator<void, readonly Front[]>;
+};
+const known = new WeakMap<LifeTile['life'], Known>();
+/**
+ * The fronts of a tile, once they are worked out: `left` says whether there is time for one more step
+ * now, and the next call goes on from there.
+ */
+export function frontsOf(
+  tile: LifeTile,
+  streets: readonly NightStreet[],
+  left: () => boolean = () => true,
+): readonly Front[] | undefined {
   let one = known.get(tile.life);
-  if (one?.streets !== streets) known.set(tile.life, (one = { streets, fronts: frontsIn(tile, streets) })); // prettier-ignore
+  if (one?.streets !== streets)
+    known.set(tile.life, (one = { streets, rest: frontsIn(tile, streets) }));
+  while (!one.fronts && left()) {
+    const { done, value } = one.rest.next();
+    if (done) one.fronts = value;
+  }
   return one.fronts;
 }
 

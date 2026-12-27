@@ -62,7 +62,7 @@ const setUp = (houses: House[], walls: TilePoint[][] = []) => {
   };
   const look = (now: number, agents: VisibleAgent[] = [], over: Partial<HomecomingScene> = {}) =>
     homecoming.update(agents, { ...scene, ...over, now: 1000 * now });
-  return { homecoming, look, lit, bubbles, click, expected };
+  return { homecoming, look, lit, bubbles, click, expected, scene };
 };
 const person = (x: number, y: number, over: Partial<VisibleAgent> = {}): VisibleAgent => {
   const [lng, lat] = at(x, y);
@@ -133,6 +133,21 @@ describe('somebody who walks by', () => {
     expect(look(0, [person(0, 0)], { busy: [undefined, 7] })).toEqual([]);
     expect(setUp([dark]).look(0, [person(0, 0)], { zoom: 17 })).toEqual([]);
   });
+});
+
+it('works out what stands in the tiles around in one frame each, before anybody sets out', () => {
+  const { look, expected, scene } = setUp([{ x: -3, y: -16, lit: false }]);
+  const aside = [1, 2].map((east) => ({ ...tile, x: tile.x + east }));
+  const mesh = () => ({ homes: new Float32Array(0) }) as unknown as TileDraw['mesh'];
+  const all = {
+    tiles: [...scene.tiles, ...aside.map((at) => ({ tile: at, life: new LifeBuilder().finish() }))],
+    drawn: [...scene.drawn, ...aside.map((at) => ({ tile: at, mesh: mesh() }))],
+  };
+  const agents = [person(0, 0)];
+  for (const now of [0, 0.1]) look(now, agents, all);
+  expect(expected).not.toHaveBeenCalled();
+  look(0.2, agents, all);
+  expect(expected).toHaveBeenCalledOnce();
 });
 
 it('sends someone over from a neighbor where nobody walks by', () => {

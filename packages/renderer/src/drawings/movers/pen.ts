@@ -83,6 +83,8 @@ export class Pen {
    * (2). The rest of it is whole characters from there, so that its parts never rub on each other.
    */
   anchor: [number, number, number, number] | undefined = undefined;
+  /** Whose hand or foot is put down next, by which one they are in the list, or -1: it goes by the px. */
+  limbOf = -1;
   /** How it was drawn last, if it is a vehicle. */
   course: Course | undefined = undefined;
   /** What it is known by, or -1; and that of anybody (known.ts `idOf`). */
@@ -190,6 +192,7 @@ export class Pen {
     this.alarmed = this.tying = this.measured = false;
     this.anchor = this.course = this.casting = this.form = this.tied = undefined;
     this.hatAt = this.braced = this.eyes = this.fishes = this.hauls = undefined;
+    this.limbOf = -1;
     this.nearer = this.long = this.aside = this.soaked = 0;
   }
 }

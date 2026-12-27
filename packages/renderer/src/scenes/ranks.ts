@@ -52,9 +52,9 @@ export function shouldered(
   if (isMark(stage)) return stage.mark(x, y, 'o', coat, on);
   const [left, right] = typeof step === 'number' ? SWINGS[step]! : step;
   stage.whole(x, y, () => {
-    stage.mark(x - stage.wide, y, left!, mix(coat, 0xffffff, 0.12), on);
+    stage.mark(x - stage.wide, y, left === '#' ? '8' : left!, mix(coat, 0xffffff, 0.12), on);
     stage.mark(x, y, '@', cap, on);
-    stage.mark(x + stage.wide, y, right!, dimmed(coat, 0.22), on);
+    stage.mark(x + stage.wide, y, right === '#' ? '8' : right!, dimmed(coat, 0.22), on);
   });
 }
 

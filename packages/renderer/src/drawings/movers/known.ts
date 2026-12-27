@@ -96,7 +96,7 @@ export const SWERVE: { after: number; seconds: number; far: Partial<Record<numbe
 };
 
 /** Whoever was gone for so many frames starts over. */
-const GONE = 30;
+export const GONE = 30;
 
 export function courseOf(agent: VisibleAgent): Course | undefined {
   const id = idOf(agent);
@@ -141,10 +141,18 @@ export type Seen = { shows?: boolean; since: number; light: number; time: number
 
 export const seen = new Map<number, Seen>();
 
+/**
+ * How each person walks (gait.ts): where they were at a `time`, how far they are through their stride
+ * (`at`, 0-1), and how much of one they take (`far`, 0-1).
+ */
+export type Gait = { lng: number; lat: number; time: number; at: number; far: number; frame: number }; // prettier-ignore
+
+export const gaits = new Map<number, Gait>();
+
 /** Forgets who has left the view, now and then. */
 export function forget() {
   if (++frames % 256) return;
-  for (const known of [rests, courses, moved, signing, trails, seen])
+  for (const known of [rests, courses, moved, signing, trails, seen, gaits])
     for (const [id, { frame }] of known) if (frame < frames - 256) known.delete(id);
 }
 

@@ -7,6 +7,7 @@
  * in view.
  */
 import { type DialogueChoice, tablesTaken, type EmojiMood, type NightStreet } from '@atlas/shared';
+import { Spare } from '../fields/spare';
 import type { VisibleAgent } from '../life/simulate';
 import type { SoundingPlace } from '../surroundings';
 import type { LngLatBounds } from '../life/procession';
@@ -17,7 +18,7 @@ import type { LiveTouch } from '../touch/touches';
 import { hourTurned, type WildCue } from '../wildlife/scene';
 import { atGrill, type Bay, bayOf, park, parkedAt, type Round, roundOf, waiter } from './crew';
 import { LABELS } from './labels';
-import { BIKES, type Front, frontsOf, isKnown, isOut, TABLE } from './fronts';
+import { BIKES, type Front, frontsOf, isOut, TABLE } from './fronts';
 import { lightOf, type NightLight, smoke, strings } from './lights';
 import { EVENING, type Extra, found, type Hour, show, step, type Table } from './tables';
 
@@ -76,6 +77,8 @@ export type NightScene = {
   leans: boolean;
   /** It has no power there. */
   dark: (at: readonly [number, number]) => boolean;
+  /** How many ms it may take over tiles that it has not seen yet; without, as many as they need. */
+  budget?: number;
   /** What the city's people can say. */
   dialogue: readonly DialogueChoice[] | undefined;
   /** The color of a paint, 0xRRGGBB. */
@@ -106,6 +109,7 @@ export class Nightlife {
   private readonly kept = new Map<number, Place>();
   private last: { time: number; minutes: number } | undefined;
   private readonly unlit = new Set<number>();
+  private readonly spare = new Spare();
   private asked = -Infinity;
   private poked: { seed: number; until: number; mood: EmojiMood } | undefined;
   private pokes = 0;
@@ -127,11 +131,10 @@ export class Nightlife {
     if (passed < 0 || passed > AWAY || hourTurned(this.last?.minutes, minutes)) this.kept.clear();
     this.last = { time, minutes };
 
-    // Reading a tile takes a moment, so there is one a frame.
-    const next = tiles.find((tile) => !isKnown(tile, this.streets));
+    // Reading a tile takes a moment, and a zoom brings many at once.
+    this.spare.begin(scene.budget);
     const near = tiles
-      .filter((tile) => tile === next || isKnown(tile, this.streets))
-      .flatMap((tile) => frontsOf(tile, this.streets))
+      .flatMap((tile) => frontsOf(tile, this.streets, () => this.spare.left()) ?? [])
       .filter(({ plot }) => within(plot.middle, bounds));
     const known = new Set(near.map(({ own }) => own));
     for (const own of this.kept.keys()) if (!known.has(own)) this.kept.delete(own);

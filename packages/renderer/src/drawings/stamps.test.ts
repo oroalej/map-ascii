@@ -485,9 +485,11 @@ it('draws people from above: a head between two shoulders, across the way they w
     // prettier-ignore
     for (const arts of ARTS[name].filter((all) => all.length >= FACINGS))
       arts.forEach((art, i) => {
+        // From afar a child is no more than one row, whichever way.
+        if (art.length === 1) return;
         const roles = art.map(([, line]) => line);
-        // A hand is an o as well.
-        const heads = art.flatMap(([glyphs], y) => [...glyphs].flatMap((g, x) => (/[@o]/.test(g) && (roles[y]![x] !== 's' || !roles.join('').includes('c')) ? [[x, y] as const] : []))); // prettier-ignore
+        // A hand is an o as well, and so is a shoe.
+        const heads = art.flatMap(([glyphs], y) => [...glyphs].flatMap((g, x) => (/[@o]/.test(g) && (!'sw'.includes(roles[y]![x]!) || !roles.join('').includes('c')) ? [[x, y] as const] : []))); // prettier-ignore
         expect(heads).toHaveLength(1);
         const [x, y] = heads[0]!;
         const [dx, dy] = shoulders[Math.floor((i * FACINGS) / arts.length)]!;
@@ -495,7 +497,7 @@ it('draws people from above: a head between two shoulders, across the way they w
         const sides = dx && dy ? [[1, 0]] : [[dx, dy]];
         for (const [sx, sy] of sides as [number, number][])
           for (const side of [-1, 1])
-            expect(roles[y + side * sy]?.[x + side * sx], `${name} ${i}`).toBe('p');
+            expect('pld', `${name} ${i}`).toContain(roles[y + side * sy]?.[x + side * sx]);
       });
 });
 
@@ -509,12 +511,16 @@ it('has a head in the middle of whoever walks or waits, so it stays put from ste
     }
 });
 
-it('walks in four steps, whichever way', () => {
+it('walks in four steps, whichever way, with nothing but the body between two of them', () => {
   for (const name of ['adult', 'child'] as const)
     for (const arts of ARTS[name].slice(0, 2)) {
       expect(arts).toHaveLength(4 * FACINGS);
-      for (const facing of [0, 4, 8])
-        expect(new Set(arts.slice(facing, facing + 4).map(String)).size).toBe(4);
+      for (const facing of [0, 4, 8]) {
+        const [one, other, passes, again] = arts.slice(facing, facing + 4).map(String);
+        expect(new Set([one, other, passes]).size).toBe(3);
+        expect(again).toBe(passes);
+        for (const [, roles] of arts[facing + 2]!) expect(roles).not.toContain('w');
+      }
     }
 });
 

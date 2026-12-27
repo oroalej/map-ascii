@@ -17,7 +17,7 @@ import { LONE_LAMP, ROW_LAMP, ROW_PAIR } from '../life/config';
 import { inRow, type StreetFixture } from '../life/fixtures';
 import { LampState, LAMP_TINTS } from '../life/lights';
 import { STREAK } from '../life/streaks';
-import { optionalProgram } from '../optional-programs';
+import { optionalProgram, type AheadLink } from '../optional-programs';
 import type { ProgramInfo } from '../program-info';
 import { Lit } from '../raster/glow';
 import { fullscreenVertex } from '../shaders/fullscreen';
@@ -210,17 +210,26 @@ export const lightsNow = (frame: DrawingFrame): ColoredLights => ({
   count: (early = packLights(list, frame)),
 });
 
+const linkCast = (gl: GL, programs: Programs) =>
+  optionalProgram(gl, programs, 'ascii-cast', castVertex, castFragment);
+const linkWashed = (gl: GL, programs: Programs) =>
+  optionalProgram(gl, programs, 'ascii-washed', fullscreenVertex, washedFragment);
+const linkSigns = (gl: GL, programs: Programs) =>
+  optionalProgram(gl, programs, 'ascii-signs', signVertex, signFragment);
+const linkFaces = (gl: GL, programs: Programs) =>
+  optionalProgram(gl, programs, 'ascii-screens', faceVertex, faceFragment);
+/** For `linkAhead`: what the light takes, and the screens. */
+export const LIGHT_AHEAD: readonly AheadLink[] = [linkCast, linkWashed, linkSigns];
+export const SCREENS_AHEAD: readonly AheadLink[] = [linkFaces, ...LIGHT_AHEAD];
+
 /** The light, and then the screens over it. */
 export const drawScreens: Drawing = (gl, programs, targets, frame) => {
   const count = programs.lite ? 0 : (early ?? packLights(list, frame));
   early = undefined;
   const shows = programs.lite ? 0 : signsShow(frame);
-  const cast =
-    count || shows
-      ? optionalProgram(gl, programs, 'ascii-cast', castVertex, castFragment)
-      : undefined;
-  const lit = cast && optionalProgram(gl, programs, 'ascii-washed', fullscreenVertex, washedFragment); // prettier-ignore
-  const signs = shows && lit && optionalProgram(gl, programs, 'ascii-signs', signVertex, signFragment); // prettier-ignore
+  const cast = count || shows ? linkCast(gl, programs) : undefined;
+  const lit = cast && linkWashed(gl, programs);
+  const signs = shows && lit && linkSigns(gl, programs);
   if (cast && lit && (count || signs)) {
     const uniforms = { ...drawingUniforms(targets, frame), u_slots: frame.slots };
     const target = readyTarget(gl, cast, frame.slots);
@@ -319,7 +328,7 @@ const drawFaces: Drawing = (gl, programs, targets, frame) => {
       : [];
   });
   if (!near.length) return;
-  const face = optionalProgram(gl, programs, 'ascii-screens', faceVertex, faceFragment);
+  const face = linkFaces(gl, programs);
   if (!face) return;
   gl.useProgram(face.program);
   gl.bindVertexArray(programs.emptyVao);
