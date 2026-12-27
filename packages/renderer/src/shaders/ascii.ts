@@ -112,6 +112,19 @@ const HEAVIER = PRINTED.flatMap((letter, i) => {
 
 /** What is brighter than so many times a faint drop is seen instead of it: by day, and in the dark. */
 const OUTSHINES = [0.85, 0.4] as const;
+/**
+ * No drop, however near, hides the outline of a street or a roof (`LINES`) that is this bright, nor
+ * anything as bright as the second: a stroke of the rain looks just like a piece of an outline, and
+ * streets with pieces missing can't be followed. Not so with `-`, which is also what roofs and water
+ * are full of. Only what sparkles in a lamp's light goes over them.
+ */
+const KEEPS = { lines: 0.36, any: 0.66 } as const;
+/**
+ * From afar, where few drops are seen, a hard rain is a veil over the city: so much of the colors goes,
+ * and of the light, and what it leaves is slate. The brighter something is, from the first to the last
+ * of `clear`, the less: main streets, the river and whoever drives stay what one finds the way by.
+ */
+const VEIL = { gray: 0.75, dim: 0.2, tint: [0.78, 1, 1.24], clear: [0.35, 0.75] } as const;
 
 /** `overRain(glyph)`: the same character, but one that no drop of the rain hides, if there is one. */
 export const overRainGlsl = /* glsl */ `
@@ -341,7 +354,7 @@ void main() {
   vec4 tint = river ? vec4(${BAND.tint.map(float).join(', ')}, mix(${float(BAND.leans[0])}, ${float(BAND.leans[1])}, u_day)) : u_tint[stuff];
   if (river || (stuff == ${Stuff.water} && cellAt(mid).g > 0.5)) {
     vec2 mud = mudHere();
-    if (mud.r > 0.0) tint = vec4(mudInk(mud), 0.95);
+    if (mud.r > 0.0) tint = river && glyph == ${LETTERS.indexOf(BAND.moves)} ? vec4(${BAND.sky.map(float).join(', ')}, 0.9) : vec4(mudInk(mud), 0.95);
     else if (silty(site, river ? ${float(BAND.silt)} * u_riverTone.a : u_riverTone.a)) tint = vec4(u_riverTone.rgb, 0.85);
   }
   if (band) tint = vec4(${CREEK_GREEN.join(', ')}, 0.75 * afar);
@@ -365,8 +378,9 @@ void main() {
 
 /**
  * The rain in each character: how deep in a sheet it is (red), the letter of the drop in it after 0 for
- * none (green), how much lamps shine on that (blue), and how bright it is (alpha). All four are the same all over a character,
- * so they are worked out here once, not in the print for each of its pixels.
+ * none (green), how much lamps shine on that (blue), and how bright it is (alpha), or without one how
+ * far it rains there at all. All four are the same all over a character, so they are worked out here
+ * once, not in the print for each of its pixels.
  */
 export const dropsFragment = /* glsl */ `#version 300 es
 precision highp float;
@@ -411,7 +425,12 @@ void main() {
   // A faint one is lost before what is brighter; a blank has nothing to show.
   float bright = max(dropBright, shine);
   if (bright < 1.0 && (under & 127) != ${LETTERS.indexOf(' ')} && max(pick.r, max(pick.g, pick.b)) > bright * mix(${OUTSHINES.map(float).join(', ')}, u_shines.x)) drop = -1;
-  o_rain = vec4(deep, float(drop + 1) / 255.0, shine, bright);
+  int line = under & 127;
+  if (shine <= ${float(GLINT.from)} && line != ${LETTERS.indexOf(' ')}) {
+    bool outline = ${[LINES.upright, LINES.under, LINES.rising, LINES.falling].map((letter) => `line == ${LETTERS.indexOf(letter)}`).join(' || ')};
+    if (max(pick.r, max(pick.g, pick.b)) > (outline ? ${float(KEEPS.lines)} : ${float(KEEPS.any)})) drop = -1;
+  }
+  o_rain = vec4(deep, float(drop + 1) / 255.0, shine, drop < 0 ? here : bright);
 }
 `;
 
@@ -510,6 +529,7 @@ uniform vec3 u_labelColor;
 uniform sampler2D u_drops;     // the rain in each character
 uniform bool u_rains;          // whether there is any
 uniform vec3 u_rainColor;
+uniform float u_veil;          // 0-1: how far the rain is a veil over the city
 uniform float u_dark;          // 0-1: how much of the night it is
 out vec4 o_color;
 ${overGlsl}
@@ -558,6 +578,8 @@ void main() {
       if (!drawn) color = mix(stroked(color, screen, (vec2(slot) + 0.5) * u_box - u_offset), color, 0.8 * max(lit, 0.0));
       // Less is seen through a sheet of the rain.
       color *= 1.0 - ${float(SHEET.dim)} * rain.r;
+      float veil = u_veil * rain.a * (1.0 - clamp(lit, 0.0, 1.0)) * (1.0 - smoothstep(${VEIL.clear.map(float).join(', ')}, peakOf(pick.rgb)));
+      if (u_rains) color = mix(color, dot(color, vec3(0.3, 0.55, 0.15)) * vec3(${VEIL.tint.map(float).join(', ')}), ${float(VEIL.gray)} * veil) * (1.0 - ${float(VEIL.dim)} * veil);
     }
     color = mix(u_paper, flashed(color), ink);
   }

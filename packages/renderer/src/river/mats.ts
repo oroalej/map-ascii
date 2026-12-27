@@ -54,16 +54,18 @@ uniform float u_holds;         // 0-1: how much of the fringe holds on
 uniform float u_bloom;         // 0-1: how many are in flower
 in vec4 v_way;
 in vec4 v_flow;
-// How far inside a mat a place is, m; less than 0 on open water.
+// How far inside a mat a place is, m; less than 0 on open water. Where there is none it is far outside
+// of one for a character of any size: a meter is still its rim where one covers four.
+const float NONE = -1e3;
 float mat_(vec2 at) {
   float left = at.y + v_way.z, right = v_way.w - at.y, wide = v_way.z + v_way.w, bank = min(left, right);
   float most = min(${float(MATS.wide)}, ${float(MATS.most)} * wide);
   // Out on the river no fringe can be: most characters are done here.
-  if (!u_piled && bank > most + ${float(MATS.uneven)}) return -1e3;
+  if (!u_piled && bank > most + ${float(MATS.uneven)}) return NONE;
   float rough = ${float(MATS.uneven)} * (drifts(at / 2.3 + 40.0) + 0.6 * drifts(at / 0.9) - 0.8);
   if (u_piled) {
     float up = v_flow.z, posts = floor(0.5 * v_flow.w + 0.1), cleared = v_flow.w - 2.0 * posts;
-    if (up <= 0.0) return -1.0;
+    if (up <= 0.0) return NONE;
     // The crew works its way from the one bank to the other.
     float open = cleared > 5e-4 ? left - cleared * (wide + 3.0) + 1.5 : 99.0;
     float gap = wide / (posts + 1.0);
@@ -77,13 +79,13 @@ float mat_(vec2 at) {
   int side = left < right ? 0 : 1;
   float has = drifts(groundAt() / ${float(MATS.stretch)} + float(side) * 37.3);
   float grown = smoothstep(1.0 - ${float(MATS.share)}, 1.0 - ${float(MATS.share)} + 0.2, has) * u_holds;
-  if (grown <= 0.0) return -1.0;
+  if (grown <= 0.0) return NONE;
   // By its place on the ground, which is so far across and down from this character's.
   vec2 off = at - v_way.xy, down = normalize(v_flow.xy);
   vec2 clump = groundAt() + down * off.x + vec2(-down.y, down.x) * off.y + float(side) * 211.0;
   float thick = 0.68 * drifts(clump / ${float(MATS.clumps[0])}) + 0.32 * drifts(clump / ${float(MATS.clumps[1])} + 19.0);
   grown *= smoothstep(${float(MATS.bare)}, ${float(MATS.full)}, thick);
-  return grown > 0.02 ? grown * most - bank + rough * min(1.0, 0.35 + 2.0 * grown) : -1.0;
+  return grown > 0.02 ? grown * most - bank + rough * min(1.0, 0.35 + 2.0 * grown) : NONE;
 }
 void main() {
   if (texelFetch(u_banks, ivec2(gl_FragCoord.xy), 0).a < 0.4) discard;

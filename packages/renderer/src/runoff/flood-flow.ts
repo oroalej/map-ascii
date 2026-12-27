@@ -29,7 +29,7 @@ export const FLOWS = {
   /** The share of the places that have one where it is slow, and where it rushes. */
   share: [0.55, 0.95],
   foam: [1, 0.95, 0.84],
-  water: [1, 0.7, 0.4],
+  water: [0.95, 0.77, 0.54],
 } as const;
 
 /** How fast the water of a flood goes, m/s, where it is so deep, m, on a slope of so much, per mille. */

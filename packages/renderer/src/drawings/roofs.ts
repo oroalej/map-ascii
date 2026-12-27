@@ -288,7 +288,8 @@ export const drawRoofs: Drawing = (gl, programs, targets, frame) => {
   const far = isFar(view.camera);
   const across = box[0] * metersPerPx;
   // Where all is blocks they keep what they need of the roofs (blocks.ts).
-  if (across > FARTHEST || calmShown(gl, programs, view.camera) >= 1) return;
+  const calm = calmShown(gl, programs, view.camera);
+  if (across > FARTHEST || calm >= 1) return;
   const { shown } = frame;
   const roof = roofsOf(gl, programs, !!shown);
   if (!roof) return;
@@ -310,6 +311,9 @@ export const drawRoofs: Drawing = (gl, programs, targets, frame) => {
     u_high: sunshine(frame),
     u_air: airOf(frame.daylight),
     u_night: nightAt(frame.daylight),
+    // Under a storm's clouds less light is left to take; and where all turns to blocks, those are
+    // lit by blocks.ts.
+    u_dark: nightAt(frame.daylight) * (1 - 0.4 * Math.min(1, weather.gloom ?? rain)) * (1 - calm),
     u_slabs: slabPaints(theme.uniforms.roofs),
     u_awake: frame.awake ?? ALL_UP,
     u_light: targets.lightTex,

@@ -4,6 +4,7 @@
  * stroke of it, which lies along the wind on the map. `dropsGlsl` is the shaders' twin of `dropOn`.
  */
 import type { RainKind } from '@atlas/shared';
+import { SIZES } from '../characters';
 import { cellHash, type WindDir } from '../glyphs/select';
 import { between, clamp } from '../math';
 import { GUST } from './gusts';
@@ -126,7 +127,8 @@ function comesIn([calm, breeze, storm]: DropLook['comes'], blows: number): numbe
 
 /**
  * The drops of a rain of this kind and strength in a wind. From far up, where a character is many
- * meters across, there are fewer, or they would hide the city.
+ * meters across, there are fewer, and fewer of those are right before the eye, or they would hide the
+ * city. Where people are an `o` themselves (characters.ts `SIZES`) none lands as one.
  */
 export function dropsOf(
   kind: RainKind,
@@ -138,11 +140,13 @@ export function dropsOf(
   const look = DROP_LOOKS[kind];
   const blows = wind?.strength ?? 0;
   const { glyph, step } = strokeOf(wind?.dir ?? [0, 1]);
-  const full =
-    Math.min(1, rain / RAINS[kind].rain[0]) / (1 + Math.max(0, metersPerCharacter - 1) / 4);
+  const high = Math.max(0, metersPerCharacter - 1);
+  const full = Math.min(1, rain / RAINS[kind].rain[0]) / (1 + high / 4);
   const far = comesIn(look.comes, blows);
   return {
     ...look,
+    near: look.near < 1 ? look.near / (1 + high / 1.5) : 1,
+    lands: look.lands === 'o' && metersPerCharacter > SIZES[2] ? look.taps : look.lands,
     far,
     stroke: look.falls ?? glyph,
     along: step,
