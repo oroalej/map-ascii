@@ -112,6 +112,7 @@ const PLACES: Record<
     | 'land'
     | 'gust'
     | 'cloud'
+    | 'raincloud'
     | 'falls'
     | 'signal'
     | 'flashlight'
@@ -388,6 +389,19 @@ export function answer(
     });
     return [{ name: 'waft', gain }, ...(tap.rains ? drops : [])];
   }
+  // It comes with a breath of air and its first drops, before the rain itself is heard, and goes
+  // with a lighter breath and the last one.
+  if (tap.kind === 'raincloud')
+    return tap.comes
+      ? [
+          { name: 'waft', gain: 0.8 },
+          { name: 'drip', after: 0.3, gain: 1.6 },
+          { name: 'drip', after: 0.5, gain: 1.8, rate: 1.25 },
+        ]
+      : [
+          { name: 'waft', gain: 0.6, rate: 1.2 },
+          { name: 'drip', after: 0.75, gain: 1.4, rate: 1.1 },
+        ];
   // Drops off the rock, a splash, or a whole river that comes down.
   if (tap.kind === 'falls') return FALLS.find(([from]) => tap.flow >= from)![1];
   if (tap.kind === 'water' && tap.muddy)

@@ -5,11 +5,14 @@
  * shadow left. `shadedFragment` then puts them on the picks, in the characters of the shadows by day.
  */
 import { SHADE } from '../../life/headlight-shadows';
+import { RULE } from '../../life/lamp-shadows';
 import { asVec3, drawingGlsl, letters } from '../drawings';
 import { float } from '../float';
 import { cellHashGlsl } from '../hash';
+import { inkedGlsl } from '../inked';
 import { SHADED } from './clouds';
-import { inkedGlsl, walledGlsl } from './headlights';
+import { walledGlsl } from './headlights';
+import { shadeGlsl } from './light-field';
 
 /** The casters come four to a matrix. */
 const FOURS = Array.from({ length: SHADE.casters / 4 }, (_, i) => i);
@@ -82,7 +85,8 @@ uniform sampler2D u_shade;
 uniform sampler2D u_beams;
 uniform sampler2D u_was;       // the picks before the headlights
 uniform sampler2D u_ground;    // and before whoever moves
-${cellHashGlsl}
+uniform float u_lamps;         // 1 where the light of the city's lamps is known
+${shadeGlsl}${cellHashGlsl}
 ${inkedGlsl}
 void main() {
   ivec2 at = ivec2(gl_FragCoord.xy);
@@ -94,7 +98,9 @@ void main() {
   uint hash = cellHash(site());
   float dice = float(hash & 255u) / 256.0;
   int glyph = int(was.a * 255.0 + 0.5) & 127;
-  float dark = clamp(1.7 * (here.g - here.r), 0.0, 1.0);
+  float dark = clamp(1.7 * (here.g - here.r), 0.0, 1.0), lamps = u_lamps * fieldAt(at).x;
+  // Where a lamp shines too, what a headlight loses there is seen less, or not at all.
+  dark *= smoothstep(${RULE.share.map(float).join()}, here.g / (here.g + lamps + 0.001));
   // The shadow of a lamp (lamp-shadows.ts) is on the ground, too.
   bool someone = was != texelFetch(u_ground, at, 0) && !(inked(was.rgb) && (glyph == '%' || glyph == ':'));
   bool line = glyph == '|' || glyph == '/' || glyph == '\\' || glyph == '_' || glyph == '-' || glyph == '=' || glyph == '#';

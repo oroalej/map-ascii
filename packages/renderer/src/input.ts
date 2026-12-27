@@ -38,8 +38,11 @@ export type InputIntents = {
   mouse?: (point: [number, number] | null) => void;
   /** New idle mouse activity, distinct from pointerdown clearing hover. */
   pointerActivity?: (left: boolean) => void;
-  /** A click or tap at (x, y): a press and release that barely moved. */
-  tap: (point: [number, number], pointerType: string) => void;
+  /**
+   * A click or tap at (x, y): a press and release that barely moved. `true`: it was for something that
+   * is now over, and the next one is no second tap.
+   */
+  tap: (point: [number, number], pointerType: string) => unknown;
   /** Whether a quick second tap here is one more tap, as on someone being poked, and not a zoom. */
   poking?: (point: [number, number], pointerType: string) => boolean;
   /** Enter, for whoever has no pointer: whether it was for the map. */
@@ -233,8 +236,8 @@ export function attachInput(canvas: HTMLCanvasElement, intents: InputIntents): (
         lastTap = null;
         intents.zoom(1, fromCenter({ x, y }));
       } else {
-        lastTap = { x, y, time: e.timeStamp };
-        intents.tap([x, y], e.pointerType);
+        const over = intents.tap([x, y], e.pointerType) === true;
+        lastTap = over ? null : { x, y, time: e.timeStamp };
       }
     } else if (up && !grip && intents.flick) {
       track(trail, { ...local(e), time: e.timeStamp });

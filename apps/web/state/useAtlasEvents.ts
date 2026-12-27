@@ -6,7 +6,7 @@ import { isPickable, useUiStore } from './ui';
 import { selectPlace } from './selection';
 import { isMomentId, isPastId } from '@/lib/timeline';
 import { timelineControls, useTimelineStore } from './timeline';
-import { toolChanged, useToolStore } from './tools';
+import { cloudChanged, toolChanged, useToolStore } from './tools';
 import { tourControls } from './tour';
 
 /** Search and Places in view approach a landmark at least this close. */
@@ -74,9 +74,12 @@ export function useAtlasEvents() {
       atlas.setHighlighted([]);
     });
     const offTool = atlas.on('toolchange', toolChanged);
+    const offCloud = atlas.on('cloudchange', cloudChanged);
     return () => {
       offTool();
       toolChanged({ on: null });
+      offCloud();
+      cloudChanged(false);
       offReady();
       offLost();
       useUiStore.setState({ ready: false, following: null });

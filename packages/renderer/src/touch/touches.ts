@@ -90,6 +90,8 @@ export type Touch = {
   glides?: boolean | 'apart';
   /** It is up in the air, so near the eye that the rain comes down behind it. */
   fore?: boolean;
+  /** It hangs over the birds too, which fly over the rest of its layer. */
+  above?: true;
   /** It billows: all such touches together get no place brighter more than twice a second (rise/calm.ts). */
   calm?: boolean;
   /** How high over the ground all of it is, m, where the map leans: in front of what is lower there. */

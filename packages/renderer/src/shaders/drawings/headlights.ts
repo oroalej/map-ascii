@@ -10,6 +10,7 @@ import { HEADLIGHTS, IN_WAY } from '../../life/headlights';
 import { drawingGlsl, letters } from '../drawings';
 import { float } from '../float';
 import { cellHashGlsl } from '../hash';
+import { inkedGlsl } from '../inked';
 import { shownGlsl, subAt } from './shown';
 import { Ground, placeGlsl } from './streets';
 
@@ -155,10 +156,6 @@ void main() {
   o_pick = vec4(light, fog, glow, made);
 }
 `;
-
-/** Whether a character is a shadow's own (clouds.ts, leaf-shadows.ts): in such light there is none left of it. */
-export const inkedGlsl = /* glsl */ `
-bool inked(vec3 color) { return color.b < 0.4 && color.b > 1.45 * color.r && color.b > 1.3 * color.g; }`;
 
 export const litFragment = /* glsl */ letters(`${drawingGlsl}${placeGlsl}
 uniform sampler2D u_beams;

@@ -36,6 +36,13 @@ const link = (gl: GL, programs: Programs) =>
 /** Whether a stage can be drawn yet: until then no clock on it runs. */
 export const stageReady = (gl: GL, programs: Programs) => !!link(gl, programs);
 
+/** The light that a stage was last laid with, a texel a character, if it was in a picture as large as this. */
+export const lightOf = (programs: Programs, stage: Stage, slots: readonly [number, number]) => {
+  const info = programs.optional?.get('scenes')?.info;
+  const sheet = info && sheets.get(info)?.get(stage);
+  return sheet?.size === slots.join() ? sheet.light : undefined;
+};
+
 /** The characters of a frame, for a stage to open on. */
 export function stageView({
   placement,

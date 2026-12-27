@@ -5,7 +5,7 @@
  * part (festive/) finds what it needs in a frame. Loaded with the first event or season.
  */
 import type { DialogueChoice } from '@atlas/shared';
-import type { DrawingFrame } from './drawings/frame';
+import type { DrawingFrame, StageLight } from './drawings/frame';
 import { assembly } from './festive/assembly';
 import { linesByTopic, tellBubbles, type ToldBubble } from './festive/bubbles';
 import { christmas } from './festive/christmas';
@@ -41,7 +41,7 @@ import type { Programs } from './gpu-context';
 import type { StreetFixture } from './life/fixtures';
 import type { VisibleAgent } from './life/simulate';
 import { Stage, type StageView } from './scenes/stage';
-import { layStage, stageReady, stageView } from './stage-pass';
+import { layStage, lightOf, stageReady, stageView } from './stage-pass';
 
 /** Pictures a second: characters step, so more would only cost. A view that moves gets them all. */
 export const FESTIVE = { rate: 12 } as const;
@@ -219,6 +219,17 @@ export class Festive {
     const changed = this.compose(stageView(frame));
     layStage(gl, programs, targets, frame, this.stage, { same: !changed });
   }
+
+  /**
+   * The light of its lanterns as they were last drawn, for the shadows by night (drawings/light-field.ts),
+   * and how many characters the map has moved since.
+   */
+  readonly light = (programs: Programs, { slots, base }: DrawingFrame): StageLight | undefined => {
+    const { laid, view } = this;
+    const texture = laid && view && lightOf(programs, this.stage, slots);
+    if (!texture) return undefined;
+    return { texture, moved: [base[0]! - view.base[0], base[1]! - view.base[1]] };
+  };
 
   /** Whether the stage has somebody of the simulation already, once its picture is on the map (drawings/agents.ts). */
   readonly draws = (agent: VisibleAgent) => {

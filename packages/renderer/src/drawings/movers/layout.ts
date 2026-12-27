@@ -158,6 +158,7 @@ export function layOut(
       if (wide <= TINY.foot || !isKite(agent)) layOne(pen, agent);
     } else if (agent.dizzy && !isCarried(pen, agent)) stars(pen, agent);
   if (leader?.kind === 'bird') bracket(pen, leader);
+  touched(pen, true, true);
   if (frame.carried) inHand(pen, frame.carried);
   if (frame.light && frame.light.strength >= 0.5) inLight(pen, frame.light);
   if (gliding) stepAside(box, time);
