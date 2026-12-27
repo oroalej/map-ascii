@@ -32,6 +32,8 @@ import { species } from './year';
 
 /** The on-screen classes are read back at most this often. */
 const CLASS_READ_MS = 250;
+/** What the legend lists can wait while the map moves, but no longer than this. */
+const MOVING_LOOK_MS = 1000;
 
 /** What is on screen, read back from the cells: for the legend, the sound and whoever goes by the ground. */
 export class ReadsState {
@@ -146,7 +148,8 @@ export const lookInView = (atlas: AtlasState, now: number) => {
     slopes,
     year,
   } = atlas;
-  if (!reads.lookout || !reads.classRead || now - reads.lastLook < CLASS_READ_MS) return;
+  const every = now - cells.movedAt < CLASS_READ_MS ? MOVING_LOOK_MS : CLASS_READ_MS;
+  if (!reads.lookout || !reads.classRead || now - reads.lastLook < every) return;
   reads.lastLook = now;
   const sparks = picture.programs?.fireworks;
   reads.lookout(now, {

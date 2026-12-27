@@ -21,7 +21,7 @@ import { morphFragment } from './morph';
 import { late, loadLate, type Late } from './late-loader';
 import {
   deleteOptionalPrograms,
-  linking,
+  linksAtOnce,
   optionalProgram,
   type LinkQueue,
 } from './optional-programs';
@@ -69,16 +69,15 @@ export type BootStage = 'wait' | 'grace' | 'boot' | 'full';
 export const BOOT_GRACE_MS = 500;
 /**
  * How long the glyph program, the first of the large ones, may take to link. Slower than this, the
- * machine is weak: the full select program is about twice the work, so it would hold a core for
- * 8 s or more of the visit, only to add shadows and water depth, which the lower
- * quality tiers such a machine settles on mostly drop. It keeps the lite select. A desktop of 2018
- * takes two to three seconds.
+ * machine is weak: the cells' light would hold a core for seconds more of the visit, only to add
+ * shadows and water depth, which the lower quality tiers such a machine settles on mostly drop. It
+ * does without. A desktop of 2018 takes two to three seconds.
  */
 export const SLOW_LINK_MS = 4000;
 export type Boot = {
   /**
-   * Once per frame, before drawing. Never waits on a link or a download. `full` is whether this quality shows
-   * what the full select program adds.
+   * Once per frame, before drawing. Never waits on a link or a download. `full` is whether this
+   * quality shows the cells' light.
    */
   poll(now: number, full?: boolean): BootStage;
   /** After `poll` said `full`: drop the boot programs. Until now they are still the ones drawn. */
@@ -88,15 +87,7 @@ export type Boot = {
 };
 
 type BaseName =
-  | 'pick'
-  | 'print'
-  | 'labels'
-  | 'cell'
-  | 'select'
-  | 'selectLite'
-  | 'glyph'
-  | 'bootSelect'
-  | 'bootGlyph';
+  'pick' | 'print' | 'labels' | 'cell' | 'select' | 'light' | 'glyph' | 'bootSelect' | 'bootGlyph';
 /** The first to link: with them the map draws. */
 const SMALL = ['bootSelect', 'bootGlyph', 'labels', 'cell', 'print', 'pick'] as const;
 type BaseLinks = {
@@ -107,15 +98,19 @@ type BaseLinks = {
 export type Programs = LinkQueue & {
   /** Present until the full programs are in use; the `select` and `glyph` getters draw boot. */
   boot?: Boot;
+  /** What the queue of links goes by (optional-programs.ts `LinkQueue`). */
+  blocks?: LinkQueue['blocks'];
+  foul?: LinkQueue['foul'];
+  compiling?: number;
+  later?: LinkQueue['later'];
   /**
-   * The lite select program is drawing (shaders/select.ts `selectLiteFragment`): no shadows
-   * or water depth yet.
+   * The cells' light (shaders/cell-light.ts) hasn't linked: no shadows or water depth yet.
    */
   lite?: boolean;
   /** The glyph program took longer than `SLOW_LINK_MS`: `lite` is all this machine gets unasked. */
   weak?: boolean;
   /**
-   * While `lite`: once per frame. True when the full select program has just taken over. It is
+   * While `lite`: once per frame. True when the cells' light has just come. Its program is
    * submitted by the first call with `wanted` that finds nothing else compiling.
    */
   upgrade?(wanted?: boolean): boolean;
@@ -140,6 +135,8 @@ export type Programs = LinkQueue & {
   streetText: StreetTextMesh;
   cell: ProgramInfo;
   select: ProgramInfo;
+  /** The cells' light, drawn before the select pass once it has linked and nothing else draws it. */
+  light?: ProgramInfo;
   glyph: ProgramInfo;
   /** The minimal glyph program (0) and the variants frames have asked for, by feature bits. */
   glyphVariants?: Map<number, ProgramInfo>;
@@ -180,7 +177,7 @@ export function createPrograms(gl: GL, fullUniforms = false, holdBoot = false): 
   void loadLate();
   const large = {
     select: (from: Late) => from.selectFragment,
-    selectLite: (from: Late) => from.selectLiteFragment,
+    light: (from: Late) => from.cellLightFragment,
     glyph: (from: Late) =>
       coarse(
         from.glyphFragmentFor({ focus: false, effectClocks: false, seasonal: false, field: false }),
@@ -257,10 +254,10 @@ export function createPrograms(gl: GL, fullUniforms = false, holdBoot = false): 
       const small = SMALL.map(linked);
       if (!small.every(Boolean)) return 'wait';
       if (!holdBoot && late()) {
-        // One large link at a time, so the driver's compiler never has more than one core: once
-        // the small ones are done, the glyph program, then the lite select (the full one follows
-        // in `upgrade`). They start with the first frames, not with the program set: a set that is
-        // disposed at once (React's development double mount) never starts them, and a background
+        // One large link at a time, so the compiler of a small machine never has more than one core: once
+        // the small ones are done, the glyph program, then the select, then the cells' light (from
+        // `upgrade` on a cold cache). They start with the first frames, not with the program set: a set
+        // that is disposed at once (React's development double mount) never starts them, and a background
         // tab starts them only when it is shown. Without parallel compile each one blocks, so the
         // boot shaders draw a frame before each.
         const next = (name: BaseName) => {
@@ -270,29 +267,27 @@ export function createPrograms(gl: GL, fullUniforms = false, holdBoot = false): 
         };
         next('glyph');
         const cold = links.finished.has('bootSelect') || now - created >= BOOT_GRACE_MS;
+        // With cores to spare the select compiles beside it.
+        if (parallel && linksAtOnce() > 1) next('select');
         if (linked('glyph')) {
           finish('glyph');
           programs.weak ??= (parallel ? glyphWaitMs : timingOf('glyph')!.readyMs!) > SLOW_LINK_MS;
-          const lite = programs.weak || !full;
-          const first = parallel || lite ? 'selectLite' : 'select';
-          next(first);
-          if (linked(first)) {
-            if (first === 'selectLite') {
-              if (!cold && !lite && !timingOf('select')) submit('select');
-              if (linked('select')) {
-                // A warm cache: the lite program is never drawn.
-                links.pending.get('selectLite')?.cancel();
-                links.pending.delete('selectLite');
-              } else if (!cold && !lite) {
-                // Nothing drawn yet, and a warm cache finishes about now.
-                return 'grace';
-              } else {
-                finish('selectLite');
-                programs.lite = true;
-              }
+          next('select');
+          if (linked('select')) {
+            // Nothing drawn yet: a warm cache has the light about now. Without parallel compile it
+            // blocks like the others, after one more boot frame.
+            const wait = !programs.weak && full && !(parallel && cold);
+            if (wait) {
+              if (parallel && !timingOf('light')) submit('light');
+              else next('light');
             }
-            if (!programs.lite) finish('select');
-            return 'full';
+            if (!wait || linked('light')) {
+              finish('select');
+              programs.lite = !linked('light');
+              if (!programs.lite) finish('light');
+              return 'full';
+            }
+            if (parallel) return 'grace';
           }
         } else {
           // A hidden tab isn't polled: count no more than a second for a gap.
@@ -327,6 +322,7 @@ export function createPrograms(gl: GL, fullUniforms = false, holdBoot = false): 
     emptyVao = gl.createVertexArray();
     if (!emptyVao) throw new Error('ASCII Atlas: cannot allocate vertex array');
     const programs: Programs = {
+      blocks: !parallel,
       timings,
       timingsStart: created,
       baseLinks: links,
@@ -343,18 +339,21 @@ export function createPrograms(gl: GL, fullUniforms = false, holdBoot = false): 
         return finish('cell');
       },
       get select() {
-        if (programs.boot) return finish('bootSelect');
-        return finish(programs.lite ? 'selectLite' : 'select');
+        return finish(programs.boot ? 'bootSelect' : 'select');
+      },
+      get light() {
+        return programs.boot || programs.lite ? undefined : finish('light');
       },
       upgrade(wanted = false) {
         if (!programs.lite) return false;
-        if (wanted && !timingOf('select') && !linking(programs)) submit('select');
-        if (!linked('select')) return false;
-        finish('select');
+        // Small enough to compile beside the others.
+        if (wanted && !timingOf('light')) {
+          submit('light');
+          programs.compiling = (programs.compiling ?? 0) + 1;
+        }
+        if (!linked('light')) return false;
+        finish('light');
         programs.lite = false;
-        const lite = links.finished.get('selectLite');
-        links.finished.delete('selectLite');
-        if (lite) gl.deleteProgram(lite.program);
         return true;
       },
       get glyph() {

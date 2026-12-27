@@ -62,9 +62,12 @@ export class Sheet {
       const [c0, r0, c1, r1] = cells(around([a, b], REACH));
       for (let row = r0; row < r1; row++)
         for (let col = c0; col < c1; col++) {
-          const [x, y] = [box[0] + (col + 0.5) * grain - a[0], box[1] + (row + 0.5) * grain - a[1]];
+          const x = box[0] + (col + 0.5) * grain - a[0],
+            y = box[1] + (row + 0.5) * grain - a[1];
           const t = Math.max(0, Math.min(1, (x * dx + y * dy) / long));
-          const far = (x - t * dx) ** 2 + (y - t * dy) ** 2;
+          const across = x - t * dx,
+            down = y - t * dy;
+          const far = across * across + down * down;
           if (far < near[row * cols + col]!) near[row * cols + col] = far;
         }
     });

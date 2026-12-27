@@ -92,6 +92,8 @@ export type Stamp = {
   rows: number;
   /** A character code and a role for each, row by row. */
   cells: Uint8Array;
+  /** Where those of them are that take up room, once somebody has asked (beside.ts `placesOf`). */
+  places?: readonly number[];
 };
 
 /** Lines by the way a craft lies on the screen: along it, and from side to side. */

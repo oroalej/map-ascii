@@ -47,6 +47,7 @@ import {
   drawFarStreets,
   drawFurniture,
   drawStreets,
+  linkFoul,
   linkGround,
   linkLines,
   linkMarks,
@@ -66,7 +67,7 @@ import { findShown, linkLeans, linkTilt, markLeans, shownOf } from './drawings/t
 import { drawWallWeather } from './drawings/wall-weather';
 import type { GL } from './gpu';
 import type { Programs } from './gpu-context';
-import { linking } from './optional-programs';
+import { compilerFull } from './optional-programs';
 import { roadProgram } from './roads';
 
 export { printMoving } from './drawings/agents';
@@ -221,10 +222,10 @@ const NEAR = [
   linkBlocks,
   linkHandover,
 ];
-const STREETS = [roadProgram, linkGround];
+const STREETS = [roadProgram, linkGround, linkFoul];
 
 /**
- * Asks for what this view is drawn with: before anything else does, since one program compiles at a
+ * Asks for what this view is drawn with: before anything else does, since few programs compile at a
  * time, and between the map's own frames, which wait for the compiler. Returns how far it has got.
  * One that fails holds up none after it.
  */
@@ -238,7 +239,7 @@ export function linkDrawings(
   let linked = 0;
   for (const link of [...(near && streets ? STREETS : []), ...(near ? NEAR : FAR)]) {
     if (link(gl, programs, camera)) linked++;
-    else if (linking(programs)) break;
+    else if (compilerFull(programs)) break;
   }
   return linked;
 }

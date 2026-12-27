@@ -25,6 +25,7 @@ import { AWNING } from '../../raster/tile-marks';
 import { asVec3, drawingGlsl, letters } from '../drawings';
 import { float } from '../float';
 import { cellHashGlsl } from '../hash';
+import { packedGlsl } from '../packed';
 import { beamsGlsl, Shown, leaningGlsl, openGlsl, tiltGlsl } from '../tilt';
 import { flagGlsl } from './flags';
 import { homeGlowGlsl, homeGlsl, homeRoomGlsl } from './homes';
@@ -670,7 +671,7 @@ export const wallVertex = (marks: number, tilted = false) => /* glsl */ `#versio
 precision highp float;
 precision highp int;
 precision highp sampler2D;
-layout(location = 0) in vec4 a_who;   // a wall's ends, tile units, the building on its right; or a point
+layout(location = 0) in vec4 a_who;   // as shares (../packed.ts): a wall's ends, tile units, the building on its right; or a point
 layout(location = 1) in vec4 a_more;  // a wall's height, m; or a point's class, height and shape
 uniform sampler2D u_subClass;
 uniform vec2 u_shift;
@@ -687,6 +688,7 @@ flat out vec4 v_wall;                 // both ends, canvas px
 flat out float v_high;
 flat out int v_mark;
 flat out ivec3 v_stamp;
+${packedGlsl}
 ${builtGlsl}
 ${flagGlsl}
 ${tiltOnly(tilted, tiltGlsl)}
@@ -696,19 +698,21 @@ bool fits(vec2 middle, vec2 reach, float high) {
   return true;
 }
 void main() {
-  vec2 a = a_who.xy * u_place.xy + u_place.zw, b = a_who.zw * u_place.xy + u_place.zw, at;
+  // A point has bytes there, and only the first two of its place.
+  vec4 who = shorts(a_who), more = u_points ? bytes(a_more) : shorts(a_more);
+  vec2 a = who.xy * u_place.xy + u_place.zw, b = who.zw * u_place.xy + u_place.zw, at;
   v_mark = 0;
   v_rise = ivec2(0);
   v_stamp = ivec3(0);
   if (u_points) {
-    int cls = int(a_more.x + 0.5);
+    int cls = int(more.x + 0.5);
     v_mark = u_marks[cls];
-    v_high = a_more.y;
+    v_high = more.y;
     at = a;
     gl_PointSize = 13.0;
     if (v_mark < 0) {
       gl_PointSize = ceil(30.0 * u_perMeter / u_box.x);
-      if (v_high < 2.4 || int(a_more.w + 0.5) == ${RoofShape.flat}) v_mark = 0;
+      if (v_high < 2.4 || int(more.w + 0.5) == ${RoofShape.flat}) v_mark = 0;
     } else if (v_mark == 1 && v_high < 0.6) v_mark = 0;
     else if (v_mark > 0) {
       // Clear of the building's name, or else in its middle; the small one where the large won't fit.
@@ -736,7 +740,7 @@ void main() {
     if (length(shown - at) < 0.5 * gl_PointSize) at = shown;
     if (v_mark == 0) at = vec2(-99.0) * u_slots;
   } else {
-    v_high = a_more.x;
+    v_high = more.x;
     vec2 span = b - a;
     float long_ = length(span);
     vec2 along = span / max(long_, 0.01);

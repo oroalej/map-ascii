@@ -57,7 +57,8 @@ export function line(
             : '\\';
     for (let i = n ? 1 : 0; i <= steps; i++) {
       const paint = pen.paintOf(along[n++ % along.length]);
-      const [x, y] = [from[0] + dx * i * by, from[1] + dy * i * by];
+      const x = from[0] + dx * i * by,
+        y = from[1] + dy * i * by;
       // Each where the rope is, whoever pulls at its ends.
       pen.anchor = undefined;
       mark(pen, lean, x, y, paint);

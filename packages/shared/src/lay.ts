@@ -158,6 +158,9 @@ export type LayArc = {
   x: number;
   y: number;
   heading: number;
+  /** The cosine and sine of `heading`: a place is held against dozens of arcs. */
+  cos: number;
+  sin: number;
   bend: number;
   /** Before a line's first arc and after its last it goes on straight, as long as anything is near. */
   cap: -1 | 0 | 1;
@@ -168,18 +171,19 @@ export function arcsOf(
   [x, y]: readonly [number, number],
   line = 0,
 ): LayArc[] {
-  const arcs: LayArc[] = [{ line, since: 0, x, y, heading, bend: 0, cap: -1 }];
+  let [cos, sin] = [Math.cos(heading), Math.sin(heading)];
+  const arcs: LayArc[] = [{ line, since: 0, x, y, heading, cos, sin, bend: 0, cap: -1 }];
   let since = 0;
   for (const bend of bends) {
-    arcs.push({ line, since, x, y, heading, bend, cap: 0 });
+    arcs.push({ line, since, x, y, heading, cos, sin, bend, cap: 0 });
     const [along, across, turned] = alongArc(bend, LAY.arc);
-    const [cos, sin] = [Math.cos(heading), Math.sin(heading)];
     x += along * cos - across * sin;
     y += along * sin + across * cos;
     heading += turned;
+    [cos, sin] = [Math.cos(heading), Math.sin(heading)];
     since += LAY.arc;
   }
-  arcs.push({ line, since, x, y, heading, bend: 0, cap: 1 });
+  arcs.push({ line, since, x, y, heading, cos, sin, bend: 0, cap: 1 });
   return arcs;
 }
 
@@ -191,11 +195,10 @@ export const ARC_SLACK = 0.01;
  * (fields/shader.ts).
  */
 export function onArc(
-  { x, y, heading, bend, cap, since }: LayArc,
+  { x, y, cos, sin, bend, cap, since }: LayArc,
   px: number,
   py: number,
 ): { along: number; across: number; off: number } | undefined {
-  const [cos, sin] = [Math.cos(heading), Math.sin(heading)];
   const u = (px - x) * cos + (py - y) * sin,
     v = (py - y) * cos - (px - x) * sin;
   if (cap) return u * cap < -ARC_SLACK ? undefined : { along: since + u, across: v, off: Math.hypot(u, v) }; // prettier-ignore

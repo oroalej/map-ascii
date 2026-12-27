@@ -17,7 +17,7 @@ import {
 import { windowCells } from '../grid';
 import { late } from '../late-loader';
 import { createMorphSnapshot, morphFragment, type MorphSnapshot, releaseMorph } from '../morph';
-import { linking, optionalProgram } from '../optional-programs';
+import { compilerMoved, linkLater, optionalProgram } from '../optional-programs';
 import {
   type FrameLighting,
   type GlyphCover,
@@ -327,6 +327,7 @@ export const beginMorph = (atlas: AtlasState, now: number, duration?: number) =>
 export const stepShaders = (atlas: AtlasState, now: number): BootStage | undefined => {
   const { picture } = atlas;
   if (!picture.programs) return undefined;
+  const moved = compilerMoved(picture.programs);
   if (!picture.programs.boot) linkDrawings(atlas);
   let bootStage: BootStage | undefined;
   if (picture.programs.boot) {
@@ -347,16 +348,16 @@ export const stepShaders = (atlas: AtlasState, now: number): BootStage | undefin
         now - atlas.lastInput >= 1000,
     )
   ) {
-    // Shadows and water depth arrive with the full select program. It waits for a
-    // moment without input, for a tier that shows them, and on a weak machine to be asked for.
+    // Shadows and water depth arrive with the cells' light. It waits for a moment without input,
+    // for a tier that shows them, and on a weak machine to be asked for.
     beginMorph(atlas, now);
     atlas.drawDirty = true;
     resetQualitySamples(atlas);
   }
-  // A pass went without its program: draw again once the compiler is free, as nothing else may.
-  if (picture.programs.waiting && !linking(picture.programs)) {
+  // A pass went without its program: draw again once another has linked, as nothing else may.
+  if (moved && picture.programs.waiting) {
     picture.programs.waiting = false;
     atlas.drawDirty = true;
-  }
+  } else if (linkLater(picture.programs)) atlas.drawDirty = true;
   return bootStage;
 };

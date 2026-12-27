@@ -184,8 +184,8 @@ export type CellTargets = {
   idTex: WebGLTexture;
   glyphTex: WebGLTexture;
   /**
-   * RGBA8 per-cell light from the select pass (glyphs/select.ts `shadeTexel`: red the ground's,
-   * green the cell's own) and water depth (blue, `waterDepth`), `glyphFbo`'s second attachment;
+   * RGBA8 per-cell light (shaders/cell-light.ts, glyphs/select.ts `shadeTexel`: red the ground's,
+   * green the cell's own), water depth (blue, `waterDepth`) and the light grass ink follows (alpha);
    * LINEAR, so the ground can read it filtered.
    */
   shadeTex: WebGLTexture;
@@ -204,6 +204,7 @@ export type CellTargets = {
   depth: WebGLRenderbuffer;
   cellFbo: WebGLFramebuffer;
   glyphFbo: WebGLFramebuffer;
+  shadeFbo: WebGLFramebuffer;
   /**
    * The cell pass again at `SUB.cols × SUB.rows` samples per cell, for sub-cell
    * edges: class, attributes, and feature id, like the cell-resolution targets.
@@ -314,14 +315,18 @@ export function createCellTargets(
   const fixtureTex = createTexture(gl, gl.RGBA8, gl.RGBA, cols, rows);
   const signalLightTex = createTexture(gl, gl.RGBA8, gl.RGBA, cols, rows);
 
-  const glyphFbo = gl.createFramebuffer();
-  gl.bindFramebuffer(gl.FRAMEBUFFER, glyphFbo);
-  gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, glyphTex, 0);
-  gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT1, gl.TEXTURE_2D, shadeTex, 0);
-  // The select pass draws both; reads (readback.ts) name attachment 0 themselves.
-  gl.drawBuffers([gl.COLOR_ATTACHMENT0, gl.COLOR_ATTACHMENT1]);
-  gl.readBuffer(gl.COLOR_ATTACHMENT0);
-  checkComplete(gl, 'glyph');
+  const [glyphFbo, shadeFbo] = (
+    [
+      ['glyph', glyphTex],
+      ['cell light', shadeTex],
+    ] as const
+  ).map(([what, texture]) => {
+    const fbo = gl.createFramebuffer();
+    gl.bindFramebuffer(gl.FRAMEBUFFER, fbo);
+    gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, texture, 0);
+    checkComplete(gl, what);
+    return fbo;
+  }) as [WebGLFramebuffer, WebGLFramebuffer];
   gl.bindFramebuffer(gl.FRAMEBUFFER, null);
 
   return {
@@ -342,6 +347,7 @@ export function createCellTargets(
     depth: cell.depth,
     cellFbo: cell.fbo,
     glyphFbo,
+    shadeFbo,
     sub,
     base,
     subBase,
@@ -367,6 +373,7 @@ export function deleteCellTargets(gl: GL, t: CellTargets) {
   gl.deleteRenderbuffer(t.depth);
   gl.deleteFramebuffer(t.cellFbo);
   gl.deleteFramebuffer(t.glyphFbo);
+  gl.deleteFramebuffer(t.shadeFbo);
   deleteRasterTargets(gl, t.sub);
   deleteRasterTargets(gl, t.base);
   deleteRasterTargets(gl, t.subBase);
@@ -567,7 +574,7 @@ function uploadBeside(gl: GL, records: Float32Array): RecordBuffer {
   return { vao: roadRecords(gl), buffer, count: records.length / ROAD_STRIDE };
 }
 
-/** Records of a vec4, then a vec2, an instance each. */
+/** Records of a vec4, then a vec2, an instance each; whole numbers go as shares (shaders/packed.ts). */
 function uploadRecords(gl: GL, records: Float32Array | Int16Array, stride: number): RecordBuffer {
   const vao = gl.createVertexArray();
   gl.bindVertexArray(vao);
@@ -581,7 +588,7 @@ function uploadRecords(gl: GL, records: Float32Array | Int16Array, stride: numbe
     [1, 2, 4],
   ] as const) {
     gl.enableVertexAttribArray(index);
-    gl.vertexAttribPointer(index, size, type, false, stride * bytes, at * bytes);
+    gl.vertexAttribPointer(index, size, type, type === gl.SHORT, stride * bytes, at * bytes);
     gl.vertexAttribDivisor(index, 1);
   }
   gl.bindVertexArray(null);
@@ -610,6 +617,7 @@ function uploadShore(gl: GL, banks: Float32Array): RecordBuffer {
   return { vao, buffer, count: Math.max(0, banks.length / BANK_STRIDE - 1) };
 }
 
+/** Its whole numbers go to the shaders as shares (shaders/packed.ts). */
 function uploadMesh(gl: GL, arrays: GeometryArrays, indices?: Uint32Array): Mesh {
   const count = indices ? indices.length : arrays.ids.length;
   if (count === 0) return { vao: null, buffers: [], count };
@@ -629,16 +637,16 @@ function uploadMesh(gl: GL, arrays: GeometryArrays, indices?: Uint32Array): Mesh
   ];
   gl.bindBuffer(gl.ARRAY_BUFFER, buffers[0]!);
   gl.enableVertexAttribArray(0);
-  gl.vertexAttribPointer(0, 2, gl.SHORT, false, 0, 0);
+  gl.vertexAttribPointer(0, 2, gl.SHORT, true, 0, 0);
   gl.bindBuffer(gl.ARRAY_BUFFER, buffers[1]!);
   gl.enableVertexAttribArray(1);
-  gl.vertexAttribPointer(1, 4, gl.UNSIGNED_BYTE, false, 0, 0);
+  gl.vertexAttribPointer(1, 4, gl.UNSIGNED_BYTE, true, 0, 0);
   gl.bindBuffer(gl.ARRAY_BUFFER, buffers[2]!);
   gl.enableVertexAttribArray(2);
   gl.vertexAttribIPointer(2, 1, gl.UNSIGNED_INT, 0, 0);
   gl.bindBuffer(gl.ARRAY_BUFFER, buffers[3]!);
   gl.enableVertexAttribArray(3);
-  gl.vertexAttribPointer(3, 1, gl.SHORT, false, 0, 0);
+  gl.vertexAttribPointer(3, 1, gl.SHORT, true, 0, 0);
   if (arrays.surface) {
     buffers.push(buffer(gl.ARRAY_BUFFER, arrays.surface));
     gl.enableVertexAttribArray(4);
@@ -646,7 +654,7 @@ function uploadMesh(gl: GL, arrays: GeometryArrays, indices?: Uint32Array): Mesh
       4,
       arrays.surfaceSize ?? 2,
       arrays.surface instanceof Int16Array ? gl.SHORT : gl.FLOAT,
-      false,
+      arrays.surface instanceof Int16Array,
       0,
       0,
     );

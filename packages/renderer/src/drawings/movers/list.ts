@@ -118,19 +118,26 @@ export function covered(
   { cols, rows, cells }: Slot,
   col: number,
   row: number,
-  [wide, tall]: readonly [number, number],
+  slots: readonly [number, number],
   own = 0,
 ): number {
-  let [all, lost] = [0, 0];
-  for (let at = 0; at < cols * rows; at++) {
-    const role = cells[at * 2 + 1]!;
-    const [c, r] = [col + (at % cols), row + Math.floor(at / cols)];
-    if (role === Role.none || role === Role.trail || c < 0 || r < 0 || c >= wide || r >= tall)
-      continue;
-    if (!own) taken[r * wide + c]! |= role === Role.clear ? MARGIN : OWN;
-    else if (role !== Role.clear) {
-      all++;
-      lost += +(taken[r * wide + c]! >= own);
+  const wide = slots[0],
+    tall = slots[1];
+  let all = 0,
+    lost = 0;
+  // Every character of everybody, more than once a frame: nothing is made anew for one here.
+  for (let j = 0, at = 0; j < rows; j++) {
+    const r = row + j;
+    for (let i = 0; i < cols; i++, at++) {
+      const role = cells[at * 2 + 1]!,
+        c = col + i;
+      if (role === Role.none || role === Role.trail || c < 0 || r < 0 || c >= wide || r >= tall)
+        continue;
+      if (!own) taken[r * wide + c]! |= role === Role.clear ? MARGIN : OWN;
+      else if (role !== Role.clear) {
+        all++;
+        if (taken[r * wide + c]! >= own) lost++;
+      }
     }
   }
   return lost / Math.max(1, all);

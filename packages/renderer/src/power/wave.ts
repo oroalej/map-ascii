@@ -162,6 +162,13 @@ export type WaveScene = {
 };
 
 const keyOf = (lng: number, lat: number) => `${lng} ${lat}`;
+/** That of each lamp and streetlight, which are asked for again with every tile that comes. */
+const keys = new WeakMap<object, string>();
+const keyed = (one: object, lng: number, lat: number) => {
+  let key = keys.get(one);
+  if (key === undefined) keys.set(one, (key = keyOf(lng, lat)));
+  return key;
+};
 const ordinary = ({ state }: VisibleLamp) =>
   state === LampState.working || state === LampState.flicker || state === LampState.dead;
 
@@ -196,6 +203,9 @@ export class LampWave {
         out: readonly StreetFixture[];
       }
     | undefined;
+
+  /** Each streetlight as it is shown while its head is not lit as usual: most of them, by day. */
+  private copies = new WeakMap<StreetFixture, { lamp: Lamp; look: number; copy: StreetFixture }>();
 
   constructor(
     private readonly tell: {
@@ -267,7 +277,7 @@ export class LampWave {
         lamp.street ||
         Math.floor(sample(Math.floor(lamp.lng / patch), Math.floor(lamp.lat / patch), 0) * 2 ** 32);
       const all = streets.get(id);
-      const one = { at: [lamp.lng, lamp.lat] as const, lamp, key: keyOf(lamp.lng, lamp.lat) };
+      const one = { at: [lamp.lng, lamp.lat] as const, lamp, key: keyed(lamp, lamp.lng, lamp.lat) };
       if (all) all.push(one);
       else streets.set(id, [one]);
     }
@@ -321,7 +331,7 @@ export class LampWave {
     this.known = {
       of: lamps,
       own: lamps.map((lamp) =>
-        ordinary(lamp) ? this.lamps.get(keyOf(lamp.lng, lamp.lat)) : undefined,
+        ordinary(lamp) ? this.lamps.get(keyed(lamp, lamp.lng, lamp.lat)) : undefined,
       ),
     };
     this.count();
@@ -500,7 +510,9 @@ export class LampWave {
       hardware?.of === fixtures && hardware.known === known
         ? hardware.own
         : fixtures.map((fixture) =>
-            fixture.kind === 'streetlight' ? this.lamps.get(keyOf(...fixture.base)) : undefined,
+            fixture.kind === 'streetlight'
+              ? this.lamps.get(keyed(fixture, ...fixture.base))
+              : undefined,
           );
     const looks = Float32Array.from(own, (lamp) => (lamp?.whole ? lookOf(lamp) : LIT_LOOK));
     let out = hardware?.of === fixtures ? hardware.out : undefined;
@@ -510,10 +522,13 @@ export class LampWave {
         ? fixtures
         : fixtures.map((fixture, i) => {
             const lamp = own[i];
-            if (looks[i] === LIT_LOOK || !lamp) return fixture;
+            const look = looks[i]!;
+            if (look === LIT_LOOK || !lamp) return fixture;
+            const before = this.copies.get(fixture);
+            if (before?.lamp === lamp && before.look === look) return before.copy;
             const lone = fixture.kind === 'streetlight' && fixture.style === 'bulb';
             const lit = lone || inRow(fixture);
-            return {
+            const copy: StreetFixture = {
               ...fixture,
               // The light on the ground goes by the lamp itself, which only grows.
               ...(lit && { rising: lamp }),
@@ -521,6 +536,8 @@ export class LampWave {
                 ? { glow: lamp.head, tint: lamp.tint || (lone ? fixture.seed >> 3 : 0) }
                 : { out: true as const }),
             };
+            this.copies.set(fixture, { lamp, look, copy });
+            return copy;
           });
     this.hardware = { of: fixtures, known, own, version, looks, out };
     return out;

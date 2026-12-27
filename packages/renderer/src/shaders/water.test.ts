@@ -3,7 +3,7 @@ import { GLINT } from '../glyphs/select';
 import { LIFE_WAKE } from '../life/config';
 import { themes } from '../theme';
 import { glyphFragmentFor } from './glyph';
-import { selectFragment } from './select';
+import { cellLightFragment } from './cell-light';
 
 const luminance = (hex: number) =>
   0.2126 * ((hex >> 16) & 255) + 0.7152 * ((hex >> 8) & 255) + 0.0722 * (hex & 255);
@@ -50,7 +50,9 @@ describe('wakes', () => {
 
 describe('water depth', () => {
   it('writes depth only for water, and 1 with the water detail off', () => {
-    expect(selectFragment).toMatch(/o_shade = vec4\(shade, !u_waterDepth \? 1\.0 : kind == \d+ \?/);
+    expect(cellLightFragment).toMatch(
+      /o_shade = vec4\(lit\.xy, !u_waterDepth \? 1\.0 : kind == \d+ \?/,
+    );
   });
 
   it('tones water only behind the detail gate, for an unhighlighted cell', () => {

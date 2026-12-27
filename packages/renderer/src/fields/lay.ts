@@ -24,6 +24,7 @@ import {
 } from '@atlas/shared';
 import { sample } from '../life/exhaust';
 import { SKY } from '../life/sky';
+import { Spare } from './spare';
 
 /** A block's side, m; and how many of the straight ones go round before their texels are used again. */
 export const BLOCK = SKY.wrap / 80;
@@ -45,6 +46,9 @@ const PROBE = 8;
 
 /** Which block of which strip: along it and away from its line. */
 export type Block = readonly [strip: number, i: number, j: number];
+/** A number for each of them that no other has. */
+export const blockKey = ([strip, i, j]: Block) =>
+  ((strip + 1) * 4096 + (i + 2048)) * 4096 + (j + 2048);
 export type Strip = { strip: number; u: number; v: number };
 /** A place on the ground, m, which way its strip goes there, and to which side `v` grows: 1 or -1. */
 export type Bearing = { x: number; y: number; heading: number; side: 1 | -1; stretch: number };
@@ -80,6 +84,10 @@ export class FieldLay {
   private near: (readonly number[] | undefined)[] = [];
   private within: (readonly Block[] | undefined)[] = [];
   private buckets = new Map<number, number[]>();
+  /** How much of what is new there is time for (`blocks`, `ready`). */
+  readonly spare = new Spare();
+  /** The last box that `blocks` was asked for: a frame asks for the same one again and again. */
+  private asked: { box: readonly number[]; blocks: readonly Block[] } | undefined;
 
   constructor(
     lay?: Lay,
@@ -222,7 +230,7 @@ export class FieldLay {
     const [along, over, turned] = alongArc(arc.bend, u - arc.since);
     const side = strip & 1 ? -1 : 1;
     const across = side * v;
-    const [cos, sin] = [Math.cos(arc.heading), Math.sin(arc.heading)];
+    const { cos, sin } = arc;
     const heading = arc.heading + turned;
     return {
       x: arc.x + along * cos - over * sin - across * Math.sin(heading),
@@ -234,8 +242,14 @@ export class FieldLay {
     };
   }
 
-  /** The blocks with ground in a box, m. */
-  blocks([x0, y0, x1, y1]: readonly [number, number, number, number]): Block[] {
+  /** The blocks with ground in a box, m, but for those there is no time for yet. */
+  blocks(box: readonly [number, number, number, number]): readonly Block[] {
+    if (this.asked?.box.every((at, i) => at === box[i])) return this.asked.blocks;
+    const blocks = this.blocksOver(box);
+    this.asked = this.spare.late ? undefined : { box, blocks };
+    return blocks;
+  }
+  private blocksOver([x0, y0, x1, y1]: readonly [number, number, number, number]): Block[] {
     if (!this.farmed) {
       const [i0, j0, i1, j1] = [x0, y0, x1, y1].map((at) => Math.floor(at / BLOCK)) as [number, number, number, number]; // prettier-ignore
       const out: Block[] = [];
@@ -246,25 +260,30 @@ export class FieldLay {
       Math.min(most, Math.max(0, Math.floor((at - corner) / LAY.square)));
     const [left, right] = [x0, x1].map((x) => cell(x, this.corner[0], this.cols - 1)) as [number, number]; // prettier-ignore
     const [top, bottom] = [y0, y1].map((y) => cell(y, this.corner[1], this.rows - 1)) as [number, number]; // prettier-ignore
-    const out = new Map<string, Block>();
+    const out = new Map<number, Block>();
     for (let row = top; row <= bottom; row++)
       for (let col = left; col <= right; col++)
-        for (const block of this.blocksIn(row * this.cols + col)) out.set(block.join('/'), block);
+        for (const block of this.blocksIn(row * this.cols + col)) out.set(blockKey(block), block);
     return [...out.values()];
   }
   private blocksIn(square: number): readonly Block[] {
     if (!this.farmed![square]) return [];
     const known = this.within[square];
     if (known) return known;
+    if (!this.spare.left()) return [];
     const x = this.corner[0] + (square % this.cols) * LAY.square,
       y = this.corner[1] + Math.floor(square / this.cols) * LAY.square;
-    const blocks = new Map<string, Block>();
+    const blocks = new Map<number, Block>();
     for (let dy = PROBE / 2; dy < LAY.square; dy += PROBE)
       for (let dx = PROBE / 2; dx < LAY.square; dx += PROBE) {
         const block = this.blockOf(this.find(x + dx, y + dy)!);
-        blocks.set(block.join('/'), block);
+        blocks.set(blockKey(block), block);
       }
     return (this.within[square] = [...blocks.values()]);
+  }
+  /** Whether what is near a square is known, or there is time to find out. */
+  ready(square: number): boolean {
+    return !!this.near[square] || this.spare.left();
   }
   /** The squares in a box that have farmland, for the shader's record of them (drawing.ts). */
   squares([x0, y0, x1, y1]: readonly [number, number, number, number]): number[] {
@@ -303,6 +322,6 @@ function offArc(arc: LayArc, x: number, y: number): number {
   const start = Math.hypot(x - arc.x, y - arc.y);
   if (arc.cap) return start;
   const [along, over] = alongArc(arc.bend, LAY.arc);
-  const [cos, sin] = [Math.cos(arc.heading), Math.sin(arc.heading)];
+  const { cos, sin } = arc;
   return Math.min(start, Math.hypot(x - arc.x - along * cos + over * sin, y - arc.y - along * sin - over * cos)); // prettier-ignore
 }

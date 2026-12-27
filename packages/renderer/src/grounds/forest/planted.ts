@@ -38,13 +38,18 @@ const Dice = { along: 1, off: 2, grows: 3, lost: 4 } as const;
 const insideOf = ([x, y]: Spot, ring: readonly Spot[]) => {
   let within = false,
     near = Infinity;
-  ring.forEach(([bx, by], i) => {
-    const [ax, ay] = ring[(i || ring.length) - 1]!;
-    const [dx, dy] = [bx - ax, by - ay];
+  // Asked for every tree that a forest has room for, thousands of them.
+  for (let i = 0; i < ring.length; i++) {
+    const a = ring[(i || ring.length) - 1]!,
+      b = ring[i]!;
+    const ax = a[0],
+      ay = a[1],
+      dx = b[0] - ax,
+      dy = b[1] - ay;
     const t = Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / (dx * dx + dy * dy || 1)));
     near = Math.min(near, Math.hypot(x - ax - t * dx, y - ay - t * dy));
-    if (ay > y !== by > y && x < ax + ((y - ay) / dy) * dx) within = !within;
-  });
+    if (ay > y !== b[1] > y && x < ax + ((y - ay) / dy) * dx) within = !within;
+  }
   return within ? near : -near;
 };
 

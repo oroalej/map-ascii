@@ -18,6 +18,7 @@ it('sets crop uniforms every pass and clears stale state when the calendar is ab
       'useProgram',
       'bindVertexArray',
       'drawArrays',
+      'clearBufferfv',
       'enable',
       'disable',
       'scissor',

@@ -1,6 +1,6 @@
 /**
  * Which part of a shader the driver's compiler is slow on (`pnpm perf:shaders -- --output=<absolute
- * path> [--only=select|glyph|pick|print] [--min-body=400] [--base-only] [--dump=<absolute
+ * path> [--only=select|light|ground|glyph|pick|print] [--min-body=400] [--base-only] [--dump=<absolute
  * folder>]`). One fresh browser profile; each variant links alone, with one function's body
  * stubbed, and a nonce so no cache can answer. Run under heavy.ts --exclusive: a busy machine
  * stretches every number.
@@ -15,7 +15,9 @@ import { coarse } from '../../../packages/renderer/src/scene';
 import { asciiFragment, pickFragment } from '../../../packages/renderer/src/shaders/ascii';
 import { fullscreenVertex } from '../../../packages/renderer/src/shaders/fullscreen';
 import { glyphFragmentFor } from '../../../packages/renderer/src/shaders/glyph';
-import { selectFragment, selectLiteFragment } from '../../../packages/renderer/src/shaders/select';
+import { cellLightFragment } from '../../../packages/renderer/src/shaders/cell-light';
+import { groundFragment } from '../../../packages/renderer/src/shaders/drawings/streets';
+import { selectFragment } from '../../../packages/renderer/src/shaders/select';
 
 type GlslFunction = { type: string; name: string; open: number; close: number };
 type Variant = { shader: string; name: string; source: string };
@@ -86,7 +88,8 @@ const dump = args.get('--dump');
 
 const shaders: Record<string, string> = {
   select: selectFragment,
-  selectLite: selectLiteFragment,
+  light: cellLightFragment,
+  ground: groundFragment,
   // As the map links them: they draw into the half-size scene (scene.ts).
   'glyph:0': coarse(
     glyphFragmentFor({ focus: false, effectClocks: false, seasonal: false, field: false }),
@@ -102,7 +105,12 @@ const work = Object.entries(shaders)
   .filter(([name]) => !only || name.startsWith(only))
   // A sweep covers one shader of each kind; the other variants are for the baseline table.
   .flatMap(([name, source]) =>
-    variants(name, source, minBody, baseOnly || (name !== 'select' && name !== 'glyph:all')),
+    variants(
+      name,
+      source,
+      minBody,
+      baseOnly || !['select', 'light', 'ground', 'glyph:all'].includes(name),
+    ),
   );
 
 const profile = await mkdtemp(join(tmpdir(), 'atlas-probe-'));
@@ -156,7 +164,8 @@ try {
           gl.getExtension('WEBGL_debug_shaders')?.getTranslatedShaderSource(compiled[1]!) ?? null;
         const ok = gl.getProgramParameter(program, gl.LINK_STATUS) as boolean;
         const ms = performance.now() - start;
-        // A first draw can compile again inside the driver layer; reading a pixel waits for it.
+        // A first draw compiles again inside ANGLE Direct3D11 where it goes into more attachments
+        // than one (shaders/cell-light.ts); reading a pixel waits for it.
         const drawn = performance.now();
         let drawMs = 0;
         let fboMs = 0;
@@ -167,7 +176,7 @@ try {
           gl.drawArrays(gl.TRIANGLES, 0, 3);
           gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel);
           drawMs = performance.now() - drawn;
-          // Again into a two-attachment framebuffer, as the select pass draws.
+          // Again into a two-attachment framebuffer, which no pass with a large program may do.
           const again = performance.now();
           const fbo = gl.createFramebuffer();
           gl.bindFramebuffer(gl.FRAMEBUFFER, fbo);

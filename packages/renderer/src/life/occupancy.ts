@@ -66,6 +66,12 @@ export function boundsOf(points: readonly Point[]): [number, number, number, num
   return [x0, y0, x1, y1];
 }
 
+/** Setting an array's length is slow, also to what it is: four times as much as writing all the corners of a body. */
+const cut = <Of>(list: Of[], length: number): Of[] => {
+  if (list.length !== length) list.length = length;
+  return list;
+};
+
 /** Spatial-hash bin size, m. */
 const BIN_M = 12;
 /** Covers segmentCrossing's 1e-6 parametric tolerance on long edges, plus float rounding. */
@@ -82,11 +88,11 @@ export function binKeys(points: readonly Point[], pad = 0, out: number[] = []): 
     x1 = Math.max(x1, p.x);
     y1 = Math.max(y1, p.y);
   }
-  out.length = 0;
+  let count = 0;
   for (let y = Math.floor((y0 - pad) / BIN_M); y <= Math.floor((y1 + pad) / BIN_M); y++)
     for (let x = Math.floor((x0 - pad) / BIN_M); x <= Math.floor((x1 + pad) / BIN_M); x++)
-      out.push((x + 32768) * 65536 + (y + 32768));
-  return out;
+      out[count++] = (x + 32768) * 65536 + (y + 32768);
+  return cut(out, count);
 }
 
 function put<K, V>(bins: Map<K, Set<V>>, key: K, value: V) {
@@ -95,16 +101,23 @@ function put<K, V>(bins: Map<K, Set<V>>, key: K, value: V) {
   bin.add(value);
 }
 
+/**
+ * Always two fractions, from the start: the engine then writes over them in place. Of a plain `{ x, y }`,
+ * as there are all over, some hold whole numbers, and each write would make a new number for the heap.
+ */
+class Corner implements Point {
+  x = NaN;
+  y = NaN;
+}
 export function bodyCorners(b: Body, out: Point[] = []): Point[] {
   for (let i = 0; i < 4; i++) {
     const a = i === 0 || i === 3 ? -1 : 1,
       c = i < 2 ? -1 : 1;
-    const p = out[i] ?? (out[i] = { x: 0, y: 0 });
+    const p = out[i] ?? (out[i] = new Corner());
     p.x = b.x + (b.hx * a * b.length) / 2 - (b.hy * c * b.width) / 2;
     p.y = b.y + (b.hy * a * b.length) / 2 + (b.hx * c * b.width) / 2;
   }
-  out.length = 4;
-  return out;
+  return cut(out, 4);
 }
 
 /** Separating axes of both oriented rectangles; touching edges are allowed. */
@@ -381,10 +394,10 @@ export class Occupancy {
       y0 = Math.floor((Math.min(ya, yb, yc, yd) - 0.2) / BIN_M),
       y1 = Math.floor((Math.max(ya, yb, yc, yd) + 0.2) / BIN_M);
     const keys = this.scratchKeys;
-    keys.length = 0;
+    let count = 0;
     for (let y = y0; y <= y1; y++)
-      for (let x = x0; x <= x1; x++) keys.push((x + 32768) * 65536 + (y + 32768));
-    return keys;
+      for (let x = x0; x <= x1; x++) keys[count++] = (x + 32768) * 65536 + (y + 32768);
+    return cut(keys, count);
   }
   set(owner: object, bodies: readonly Body[]) {
     const previous = this.entries.get(owner);
@@ -803,21 +816,46 @@ export class PolygonIndex {
   hits(bodies: readonly Body[]): boolean {
     for (const b of bodies) {
       const query = ++this.query;
-      const corners = bodyCorners(b, this.corners);
-      const [x0, y0, x1, y1] = boundsOf(corners);
-      for (const key of binKeys(corners, 0, this.keys))
-        for (const entry of this.bins.get(key) ?? []) {
-          if (entry.seen === query) continue;
-          entry.seen = query;
-          if (
-            entry.x0 > x1 + BOUNDS_PAD_M ||
-            entry.x1 < x0 - BOUNDS_PAD_M ||
-            entry.y0 > y1 + BOUNDS_PAD_M ||
-            entry.y1 < y0 - BOUNDS_PAD_M
-          )
-            continue;
-          if (!isBeside(b, entry.polygon) && bodyHitsPolygon(b, entry.polygon, corners))
-            return true;
+      // The bounds of `bodyCorners`, in its order of arithmetic. Most bodies are near nothing at all,
+      // and every character of whoever is on foot asks (cell-guard.ts): their corners aren't needed.
+      const ax = (b.hx * b.length) / 2,
+        ay = (b.hy * b.length) / 2,
+        bx = (b.hy * b.width) / 2,
+        by = (b.hx * b.width) / 2;
+      const xa = b.x - ax + bx,
+        xb = b.x + ax + bx,
+        xc = b.x + ax - bx,
+        xd = b.x - ax - bx,
+        ya = b.y - ay - by,
+        yb = b.y + ay - by,
+        yc = b.y + ay + by,
+        yd = b.y - ay + by;
+      const x0 = Math.min(xa, xb, xc, xd),
+        x1 = Math.max(xa, xb, xc, xd),
+        y0 = Math.min(ya, yb, yc, yd),
+        y1 = Math.max(ya, yb, yc, yd);
+      const left = Math.floor(x0 / BIN_M),
+        right = Math.floor(x1 / BIN_M),
+        bottom = Math.floor(y1 / BIN_M);
+      let corners: Point[] | undefined;
+      for (let y = Math.floor(y0 / BIN_M); y <= bottom; y++)
+        for (let x = left; x <= right; x++) {
+          const bin = this.bins.get((x + 32768) * 65536 + (y + 32768));
+          if (!bin) continue;
+          for (const entry of bin) {
+            if (entry.seen === query) continue;
+            entry.seen = query;
+            if (
+              entry.x0 > x1 + BOUNDS_PAD_M ||
+              entry.x1 < x0 - BOUNDS_PAD_M ||
+              entry.y0 > y1 + BOUNDS_PAD_M ||
+              entry.y1 < y0 - BOUNDS_PAD_M ||
+              isBeside(b, entry.polygon)
+            )
+              continue;
+            corners ??= bodyCorners(b, this.corners);
+            if (bodyHitsPolygon(b, entry.polygon, corners)) return true;
+          }
         }
     }
     return false;

@@ -38,10 +38,9 @@ export type Beside = {
 };
 
 /** Where the characters of a drawing are, in columns and rows from its middle, without its blinkers. */
-const cellsOf = new WeakMap<Uint8Array, readonly number[]>();
-function placesOf({ cols, rows, cells }: Stamp): readonly number[] {
-  let places = cellsOf.get(cells);
-  if (places) return places;
+function placesOf(stamp: Stamp): readonly number[] {
+  if (stamp.places) return stamp.places;
+  const { cols, rows, cells } = stamp;
   const blinker = letter('*');
   const found: number[] = [];
   for (let at = 0; at < cols * rows; at++) {
@@ -49,8 +48,7 @@ function placesOf({ cols, rows, cells }: Stamp): readonly number[] {
     if (role <= Role.clear || (role === Role.signal && cells[at * 2] === blinker)) continue;
     found.push((at % cols) - cols / 2, Math.floor(at / cols) - rows / 2);
   }
-  cellsOf.set(cells, (places = found));
-  return places;
+  return (stamp.places = found);
 }
 
 /** How far each is moved aside, px across and down, one after the other. */
@@ -117,23 +115,25 @@ export function stepOut(
   vehicles: readonly Beside[],
   [w, h]: readonly [number, number],
 ): readonly [number, number] {
-  const own = placesOf(one.stamp),
-    x = one.x + (one.stamp.cols * w) / 2,
+  const x = one.x + (one.stamp.cols * w) / 2,
     y = one.y + (one.stamp.rows * h) / 2;
   let [ox, oy] = [0, 0];
   // Out from under one they may be under the next.
   for (let again = 0; again < 2; again++)
-    for (const { stamp, way, reach, ...at } of vehicles) {
-      const dx = x + ox - at.x - (stamp.cols * w) / 2,
-        dy = y + oy - at.y - (stamp.rows * h) / 2;
+    for (const vehicle of vehicles) {
+      const { stamp, reach } = vehicle;
+      const dx = x + ox - vehicle.x - (stamp.cols * w) / 2,
+        dy = y + oy - vehicle.y - (stamp.rows * h) / 2;
+      // Nearly all are nowhere near.
       if (Math.abs(dx) > reach + 3 * w || Math.abs(dy) > reach + 3 * h) continue;
+      const { way } = vehicle;
       const [tx, ty] = way,
         along = dx * tx + dy * ty,
         // Off its side, or off its end where they are past that.
         turned = (Math.abs(along) > reach ? along : dy * tx - dx * ty) < 0 ? -1 : 1;
       const [nx, ny] = Math.abs(along) > reach ? [tx * turned, ty * turned] : [-ty * turned, tx * turned]; // prettier-ignore
       const most = BESIDE.afoot * (Math.abs(nx) * w + Math.abs(ny) * h);
-      const by = partingOf(placesOf(stamp), own, [dx, dy], [nx, ny], [w, h], most);
+      const by = partingOf(placesOf(stamp), placesOf(one.stamp), [dx, dy], [nx, ny], [w, h], most);
       ox += nx * by;
       oy += ny * by;
     }

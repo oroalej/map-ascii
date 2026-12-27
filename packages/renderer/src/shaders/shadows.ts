@@ -16,6 +16,7 @@ import { SKY, skyNoiseGlsl } from '../life/sky';
 import { cloudGlsl, cloudUniformsGlsl } from './glyph';
 import { cellHashGlsl } from './hash';
 import { HIGH, leanGlsl } from './lean';
+import { packedGlsl } from './packed';
 import { RoadCover } from './roads';
 import { woodsPlaceGlsl } from './woods';
 import { speciesGlsl } from '../species';
@@ -47,8 +48,8 @@ export const castVertex = /* glsl */ `#version 300 es
 precision highp float;
 precision highp int;
 precision highp sampler2D;
-layout(location = 0) in vec4 a_who;    // a wall's ends, or a tree's trunk, radius (tile units) and height (m)
-layout(location = 1) in vec2 a_more;   // the wall's height (m); the tree's seed and mapped kind
+layout(location = 0) in vec4 a_who;    // a wall's ends, as shares (packed.ts), or a tree's trunk, radius (tile units) and height (m)
+layout(location = 1) in vec2 a_more;   // the wall's height (m), a share too; the tree's seed and mapped kind
 
 uniform int u_cast;                    // 0 walls, 1 trees, 2 a lattice of trees over mapped woods
 uniform vec4 u_place;                  // tile units to device px: scale, offset
@@ -73,15 +74,18 @@ flat out vec4 v_leaf;                  // the stamp's slot; its texels to a m; 1
 ${cellHashGlsl}
 ${speciesGlsl}
 ${woodsPlaceGlsl}
+${packedGlsl}
 void main() {
-  vec2 from = a_who.xy * u_place.xy + u_place.zw;
+  vec4 who = u_cast == 0 ? shorts(a_who) : a_who;
+  vec2 from = who.xy * u_place.xy + u_place.zw;
   vec2 dir = u_fall.xy;
   vec4 box;
   if (u_cast == 0) {
-    vec2 span = ((a_who.zw - a_who.xy) * u_place.xy) / u_perMeter;
+    float high = shorts(a_more.xyxy).x;
+    vec2 span = ((who.zw - who.xy) * u_place.xy) / u_perMeter;
     vec2 across = vec2(-dir.y, dir.x);
-    float foot = clamp(a_more.x * ${float(CAST.foot[0])}, ${float(CAST.foot[1])}, ${float(CAST.foot[2])});
-    float long_ = min(a_more.x * u_fall.z, u_reach);
+    float foot = clamp(high * ${float(CAST.foot[0])}, ${float(CAST.foot[1])}, ${float(CAST.foot[2])});
+    float long_ = min(high * u_fall.z, u_reach);
     // Only the walls turned from the sun cast: whatever the others would shade lies in their shadow
     // or under the roof. Those darken the ground at their foot alone.
     v_wall = vec2(dot(span, dir), dot(span, across));
@@ -90,14 +94,14 @@ void main() {
       v_wall = vec2(length(span), 0.0);
       long_ = 0.0;
     }
-    v_long = vec4(long_, a_more.x, foot, 0.0);
+    v_long = vec4(long_, high, foot, 0.0);
     float edge = max(foot, ${float(CAST.soft[0])} + ${float(CAST.soft[1])} * long_ + 1.0 / u_perMeter);
     box = vec4(min(0.0, v_wall.x) - edge, -edge, max(0.0, v_wall.x) + long_ + edge, v_wall.y + edge);
     v_turn = vec2(1.0, 0.0);
     v_leaf = vec4(0.0);
   } else {
-    float radius = max(a_who.z * u_place.x / u_perMeter, u_least);
-    float high = a_who.w;
+    float radius = max(who.z * u_place.x / u_perMeter, u_least);
+    float high = who.w;
     uint seed = uint(a_more.x);
     int kind = int(a_more.y + 0.5);
     bool wall = false;

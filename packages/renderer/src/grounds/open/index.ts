@@ -70,7 +70,8 @@ export class Open implements Troop {
   /** Those of the fields that have a crop which stands on some day of the year, and that machines harvest. */
   private readonly tall: readonly Plot[];
   private readonly cut: readonly Plot[];
-  private readonly grazed: readonly { field: OpenField; herds: Herd[] }[];
+  /** Those with cattle, whose herds are put on them once they are in view and graze. */
+  private readonly grazed: readonly { field: OpenField; box: Box; herds: () => Herd[] }[];
   private readonly herds: Herds;
   private readonly drivers: Drivers;
   private readonly egrets: PondLife;
@@ -87,7 +88,7 @@ export class Open implements Troop {
     const lines = <Line extends { line: LngLat[] }>(all: readonly Line[]) => all.map((one) => ({ ...one, line: one.line.map((at) => ground.meters(at)) })); // prettier-ignore
     const plots = fields.map((field, i) => fieldSheet(field, rings[i]!, now, () => this.clock));
     this.tall = plots.filter(({ field }) => field.year.some(([, look]) => look in FARMED));
-    this.cut = plots.filter(({ harvest }) => harvest);
+    this.cut = plots.filter(({ field }) => isCut(field));
     this.sheets = [
       ...plots,
       ...lines(tracks).map(({ line, wide }) => lineSheet(line, wide, { u_shows: Shows.track, u_half: wide / 2 }, ROOM)), // prettier-ignore
@@ -97,7 +98,11 @@ export class Open implements Troop {
         return { ...bed, get uniforms() { return { ...bed.uniforms, u_shows: Shows.gully, u_half: wide / 2, u_bed: bedOf(wide) / 2, u_runs: runsBy(now()) }; } }; // prettier-ignore
       }),
     ];
-    this.grazed = fields.flatMap((field, i) => field.cattle ? [{ field, herds: herdsOf(rings[i]!, field.cattle, 0x0c0f + i) }] : []); // prettier-ignore
+    this.grazed = fields.flatMap((field, i) => {
+      let herds: Herd[] | undefined;
+      const { cattle } = field;
+      return cattle ? [{ field, box: plots[i]!.box, herds: () => (herds ??= herdsOf(rings[i]!, cattle, 0x0c0f + i)) }] : []; // prettier-ignore
+    });
     this.herds = new Herds(ground);
     this.drivers = new Drivers(ground);
     const flocks = fields.filter(({ egrets }) => egrets);
@@ -149,7 +154,8 @@ export class Open implements Troop {
 
   update(scene: WildScene): Wild {
     const { day } = this.now;
-    const herds = this.grazed.filter(({ field }) => isGrazed(lookOn(field, day).now)).flatMap(({ herds: all }) => all); // prettier-ignore
+    const view = this.ground.boxOf(scene.bounds);
+    const herds = this.grazed.filter(({ field, box }) => meet(box, view) && isGrazed(lookOn(field, day).now)).flatMap(({ herds: all }) => all()); // prettier-ignore
     const [cattle, birds] = [this.herds.update(scene, herds), this.egrets.update(scene)];
     const cut = this.cut.filter(({ field }) => lookOn(field, day).cut);
     const crews = this.drivers.update(scene, () => cut.flatMap((plot) => this.harvesters(plot, scene)), Math.max(0, ...cut.map(({ harvest }) => harvest!.speed))); // prettier-ignore
@@ -190,8 +196,8 @@ function highOn(field: OpenField, day: number, looks?: ReadonlySet<OpenLook>): n
 type Plot = Painted & {
   field: OpenField;
   ring: readonly Spot[];
-  /** How it is cut, if machines do that. */
-  harvest: Harvest | undefined;
+  /** How it is cut, if machines do that: laid out on the first day that somebody asks. */
+  readonly harvest: Harvest | undefined;
   seed: number;
 };
 function fieldSheet(
@@ -203,7 +209,8 @@ function fieldSheet(
   const box = around(ring, 2);
   const middle: Spot = [(box[0] + box[2]) / 2, (box[1] + box[3]) / 2];
   const along: Spot = [Math.cos(field.way), Math.sin(field.way)];
-  const harvest = isCut(field) ? layHarvest(ring, field.way) : undefined;
+  let laid: Harvest | undefined;
+  const harvestOf = () => (isCut(field) ? (laid ??= layHarvest(ring, field.way)) : undefined);
   // From its middle to either end of it, the way its rows run.
   const reach = Math.max(...ring.map(([x, y]) => Math.abs((x - middle[0]) * along[0] + (y - middle[1]) * along[1]))); // prettier-ignore
   const paint = () => {
@@ -212,16 +219,18 @@ function fieldSheet(
     return sheet;
   };
   return {
-    ...{ field, ring, box, paint, harvest },
+    ...{ field, ring, box, paint },
+    get harvest() { return harvestOf(); }, // prettier-ignore
     seed: 0x4a2f + Math.round(Math.abs(middle[0]) + Math.abs(middle[1])),
     get uniforms() {
       const { before, now: look, turned, aged, cut } = lookOn(field, now().day);
       const since = cut ? clock() : 0;
+      const harvest = since ? harvestOf() : undefined;
       return {
         ...{ u_shows: Shows.field, u_middle: middle, u_along: along, u_reach: reach },
         u_look: [numberOf(before), numberOf(look), turned],
         u_aged: [1, aged],
-        ...(since && harvest ? { u_cut: 1, ...cutUniforms(harvest, since) } : { u_cut: 0 }),
+        ...(harvest ? { u_cut: 1, ...cutUniforms(harvest, since) } : { u_cut: 0 }),
       };
     },
   };

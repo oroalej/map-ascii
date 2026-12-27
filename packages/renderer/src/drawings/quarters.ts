@@ -11,6 +11,8 @@ export function quarterTexels({ rows }: Quarters): Uint8Array {
   );
 }
 
+const texelsOf = new WeakMap<Quarters, Uint8Array>();
+
 const NONE: Quarters = { bounds: [0, 0, 1, 1], rows: ['.'] };
 type Held = { quarters?: WebGLTexture; soils?: WebGLTexture; of: Quarters | undefined };
 /** Goes with the program, and so with the context. */
@@ -64,7 +66,12 @@ export function soilUniforms(gl: GL, info: ProgramInfo, frame: DrawingFrame) {
 export function quarterPlace(gl: GL, info: ProgramInfo, frame: DrawingFrame) {
   const known = heldFor(gl, info, frame.quarters);
   const of = frame.quarters ?? NONE;
-  known.quarters ??= upload(gl, of.rows, quarterTexels(of));
+  if (!known.quarters) {
+    // Each program has a texture of its own, all of them with the same in it.
+    let texels = texelsOf.get(of);
+    if (!texels) texelsOf.set(of, (texels = quarterTexels(of)));
+    known.quarters = upload(gl, of.rows, texels);
+  }
   const nowhere = frame.past || !frame.quarters;
   return {
     u_quarters: known.quarters,

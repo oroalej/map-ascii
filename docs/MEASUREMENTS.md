@@ -2,6 +2,29 @@
 
 What was measured for speed, when, against what, and how the measuring scripts work. It is a record: numbers are true for the day and the machine they name. The budgets themselves are in [`ARCHITECTURE.md`](ARCHITECTURE.md) §8. New results go here, under a heading with a date, not into `ARCHITECTURE.md`.
 
+## Zooming and the first visit on a real PC (2026-12-27)
+
+GTX 1650 SUPER, Ryzen 5 2600X, Windows 10, Chrome at 60 Hz, quality High, clock 2027-02-09. Before is `4d83553d`; zoom and drag after is `4dd8f42a`. Two runs each:
+
+| | Before | After |
+| --- | --- | --- |
+| Fast zoom, market, frames a second | 42.2, 40.7 | 53.0, 48.3 |
+| Fast zoom, downtown | 36.0, 43.5 | 50.5, 48.7 |
+| Pictures over 50 ms in 12 s | 26 to 40 | 6 to 16 |
+| Dragging | 53 to 60 | 57 to 60 |
+
+First visit with a fresh profile, ms from opening the page. Before is `4d83553d`, the middle `76511a51` (the cells' light on its own), after `4bec6981` (programs compiled side by side, the ground without its weather first):
+
+| | Before | Middle | After |
+| --- | --- | --- | --- |
+| Map (`ready`) | 1558, 1527 | 1502, 1509 | 1520, 1447, 1436 |
+| Shadows and light (`detail`) | 37242, 38934 | 33951, 35920 | 4420, 3925, 4043 |
+| Ground linked | 23800 | 22000 | 14500 to 17000 |
+| Freezes over 100 ms after `ready`, together | 3999, 4102 | 787, 1021 | 1807, 0, 101 |
+| Longest | 2045, 2118 | 319, 325 | 498, 0, 101 |
+
+One more run of the middle version froze for 1732 ms at once and the first run of the last one for 1807 ms in six pieces, each as a program first drew on that PC. The trace names no compile there, and no later run had them. The graphics driver probably builds each new program once and keeps it, but that isn't proven.
+
 ## City movement gates (2026-11-05)
 
 **Gates: all pass.** `perf:life --interleaved` against `616c5b0`, each row with a `--control` run on unchanged source. Change in cost:

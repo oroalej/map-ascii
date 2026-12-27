@@ -139,20 +139,18 @@ const memberCounts = new Uint8Array(4);
 const memberExpected = new Uint8Array(4);
 const memberPoints = new Float64Array(8);
 function capturedMembers(count: number): MemberRaster[] {
-  return Array.from({ length: count }, (_, member) => ({
-    expected: memberExpected[member]!,
-    cells: Array.from({ length: memberCounts[member]! }, (_, cell) => {
+  const members: MemberRaster[] = [];
+  for (let member = 0; member < count; member++) {
+    const cells: MemberRaster['cells'] = [];
+    for (let cell = 0; cell < memberCounts[member]!; cell++) {
       const at = (member * 4 + cell) * 6;
-      return {
-        col: memberCells[at]!,
-        row: memberCells[at + 1]!,
-        bytes: Array.from(memberCells.subarray(at + 2, at + 6)),
-      };
-    }),
-    point: Number.isNaN(memberPoints[member * 2]!)
-      ? undefined
-      : ([memberPoints[member * 2]!, memberPoints[member * 2 + 1]!] as [number, number]),
-  }));
+      const bytes = [memberCells[at + 2]!, memberCells[at + 3]!, memberCells[at + 4]!, memberCells[at + 5]!]; // prettier-ignore
+      cells.push({ col: memberCells[at]!, row: memberCells[at + 1]!, bytes });
+    }
+    const [x, y] = [memberPoints[member * 2]!, memberPoints[member * 2 + 1]!];
+    members.push({ expected: memberExpected[member]!, cells, point: Number.isNaN(x) ? undefined : [x, y] }); // prettier-ignore
+  }
+  return members;
 }
 function commitMembers(
   out: Uint8Array,
@@ -296,6 +294,14 @@ function writeCell(
   out[at + 3] = byte;
   if (drawingOwners) drawingOwners[at / 4] = drawingOwner;
 }
+/** When each agent has its turn. */
+let stages = new Int8Array(0);
+const stageOf = (agent: VisibleAgent) => {
+  if (lies(agent)) return -2;
+  if (agent.event || agent.eventGround) return -1;
+  if (agent.parked) return 1;
+  return agent.vehicle === 'cart' ? 2 : 3;
+};
 /** Cells (texel offset / 4) held by ground agents already drawn this frame. */
 let groundCells = new Uint8Array(0);
 let drawingSpeakers: SpeakerGrid | undefined;
@@ -413,21 +419,14 @@ export function packLife(
     // What lies on the ground, then event actors, then ownerless crowds; parked cars,
     // vendor carts and ordinary movers follow in that order.
     // Owner indices still refer to the caller's original array.
+    if (stages.length < agents.length) stages = new Int8Array(agents.length * 2);
+    agents.forEach((agent, index) => (stages[index] = stageOf(agent)));
     for (const priority of [-2, -1, 0, 1, 2, 3]) {
       if (priority === 0 && metadata.throng)
         drawn += packThrong(out, grid, metadata.throng, theme, glyphIndex, glyphs, metadata);
       for (let index = 0; index < agents.length; index++) {
+        if (stages[index] !== priority) continue;
         const agent = agents[index]!;
-        const stage = lies(agent)
-          ? -2
-          : agent.event || agent.eventGround
-            ? -1
-            : agent.parked
-              ? 1
-              : agent.vehicle === 'cart'
-                ? 2
-                : 3;
-        if (stage !== priority) continue;
         drawingOwner = index + 1;
         drawingMember = 0;
         drawingMini = false;
@@ -462,10 +461,8 @@ export function packLife(
         if (!journal) drawn += n;
         else if (journal.denied) {
           casters.count = shadows;
-          if (journal.memberCount !== undefined)
-            journal.members = capturedMembers(journal.memberCount);
           const eligible =
-            (n > 0 || !!journal.members?.length) &&
+            (n > 0 || !!journal.memberCount) &&
             !detailedPeopleStamp &&
             !agent.parked &&
             !agent.aboard &&
@@ -478,6 +475,8 @@ export function packLife(
               (agent.kind === 'person' && !agent.vehicle) ||
               agent.kind === 'cat' ||
               agent.kind === 'dog');
+          if (eligible && journal.memberCount !== undefined)
+            journal.members = capturedMembers(journal.memberCount);
           const retry =
             eligible &&
             !journal.incomplete &&
@@ -1247,8 +1246,9 @@ function drawPeople(
   let along: [number, number] = [0, 0];
   let right: [number, number] = [0, 0];
   let cellsPerMeter = 1;
-  let fits = looks.map(() => figureFit('adult', 1));
-  if (agent.ahead) {
+  let fits: ReturnType<typeof figureFit>[];
+  if (!agent.ahead) fits = looks.map(() => figureFit('adult', 1));
+  else {
     const [aheadCol, aheadRow] = toCell(agent.ahead[0], agent.ahead[1]);
     along = [aheadCol - col, aheadRow - row];
     const x = along[0] * cellWidth;

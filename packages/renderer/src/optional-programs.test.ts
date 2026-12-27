@@ -1,7 +1,11 @@
 import { beforeEach, expect, it, vi } from 'vitest';
 import { prepareProgram, type GL } from './gpu';
 import {
+  compilerMoved,
   deleteOptionalPrograms,
+  laterProgram,
+  linkLater,
+  linksAtOnce,
   linking,
   optionalProgram,
   type LinkQueue,
@@ -23,7 +27,11 @@ const link = (ready = true) => ({
   cancel: vi.fn(),
 });
 
-beforeEach(() => vi.clearAllMocks());
+const cores = (hardwareConcurrency: number) => vi.stubGlobal('navigator', { hardwareConcurrency });
+beforeEach(() => {
+  vi.clearAllMocks();
+  cores(4);
+});
 
 it('stays off for a program set without optional links', () => {
   expect(optionalProgram(context, {}, 'morph', 'v', 'f')).toBeUndefined();
@@ -62,7 +70,7 @@ it('stays off after a failed link or a failed submission, without throwing', () 
   expect(prepareProgram).toHaveBeenCalledTimes(2);
 });
 
-it('compiles one program at a time, behind the base programs too', () => {
+it('compiles one program at a time on a small machine, behind the base programs too', () => {
   const base = link(false);
   const first = link(false);
   vi.mocked(prepareProgram).mockReturnValueOnce(first).mockReturnValueOnce(link());
@@ -83,6 +91,78 @@ it('compiles one program at a time, behind the base programs too', () => {
   first.ready.mockReturnValue(true);
   ask('bloom');
   expect(vi.mocked(prepareProgram).mock.calls.map((call) => call[2])).toEqual(['ink', 'bloom']);
+});
+
+it('compiles more at once with cores to spare, and has a pass drawn again as each links', () => {
+  expect([2, 4, 8, 12, 64].map((count) => linksAtOnce(count))).toEqual([1, 1, 2, 3, 3]);
+  cores(12);
+  const links = ['a', 'b', 'c', 'd'].map(() => link(false));
+  for (const one of links) vi.mocked(prepareProgram).mockReturnValueOnce(one);
+  const programs: LinkQueue = { optional: new Map() as OptionalLinks };
+  const ask = () => ['a', 'b', 'c', 'd'].map((name) => optionalProgram(context, programs, name, 'v', 'f')); // prettier-ignore
+  ask();
+  expect(prepareProgram).toHaveBeenCalledTimes(3);
+  expect(compilerMoved(programs)).toBe(false);
+  links[1]!.ready.mockReturnValue(true);
+  expect(compilerMoved(programs)).toBe(true);
+  expect(compilerMoved(programs)).toBe(false);
+  expect(ask()).toEqual([undefined, info, undefined, undefined]);
+  expect(prepareProgram).toHaveBeenCalledTimes(4);
+  // One that links in the frame in which another is submitted counts too.
+  links[0]!.ready.mockReturnValue(true);
+  expect(compilerMoved(programs)).toBe(true);
+  // A machine that is slow to compile has one at a time all the same.
+  const slow: LinkQueue = { optional: new Map() as OptionalLinks, weak: true };
+  vi.mocked(prepareProgram).mockClear().mockReturnValue(link(false));
+  for (const name of ['a', 'b']) optionalProgram(context, slow, name, 'v', 'f');
+  expect(prepareProgram).toHaveBeenCalledOnce();
+});
+
+it('holds nothing up that the boot shaders wait for', () => {
+  cores(12);
+  const programs: LinkQueue = { optional: new Map() as OptionalLinks, boot: {} };
+  optionalProgram(context, programs, 'beds', 'v', 'f');
+  expect(prepareProgram).not.toHaveBeenCalled();
+  expect(programs.waiting).toBe(true);
+});
+
+it('leaves a program that can come later until nothing is missing, and waits for it nowhere', () => {
+  const programs: LinkQueue = { optional: new Map() as OptionalLinks };
+  const [first, whole] = [link(false), link(false)];
+  vi.mocked(prepareProgram).mockReturnValueOnce(first).mockReturnValueOnce(whole);
+  const later = () => laterProgram(context, programs, 'whole', 'v', 'f');
+  optionalProgram(context, programs, 'first', 'v', 'f');
+  expect(later()).toBeUndefined();
+  expect(linkLater(programs)).toBe(false);
+  expect(prepareProgram).toHaveBeenCalledOnce();
+  first.ready.mockReturnValue(true);
+  programs.waiting = false;
+  expect(linkLater(programs)).toBe(false);
+  expect(prepareProgram).toHaveBeenCalledTimes(2);
+  expect([later(), linking(programs), programs.waiting]).toEqual([undefined, false, false]);
+  whole.ready.mockReturnValue(true);
+  // Drawn once more when it has linked, and then it is there.
+  expect([linkLater(programs), linkLater(programs)]).toEqual([true, false]);
+  expect(later()).toBe(info);
+});
+
+it('hurries a program that could come later once it is needed, and has none on a slow machine', () => {
+  const programs: LinkQueue = { optional: new Map() as OptionalLinks };
+  vi.mocked(prepareProgram).mockReturnValue(link(false));
+  const ask = (which: typeof laterProgram) => which(context, programs, 'whole', 'v', 'f');
+  ask(laterProgram);
+  linkLater(programs);
+  expect(linking(programs)).toBe(false);
+  ask(optionalProgram);
+  expect([linking(programs), programs.waiting]).toEqual([true, true]);
+  expect(prepareProgram).toHaveBeenCalledOnce();
+  // Nor where every link holds the page up.
+  for (const why of [{ weak: true }, { blocks: true }]) {
+    const slow: LinkQueue = { optional: new Map() as OptionalLinks, ...why };
+    laterProgram(context, slow, 'whole', 'v', 'f');
+    expect(linkLater(slow)).toBe(false);
+  }
+  expect(prepareProgram).toHaveBeenCalledOnce();
 });
 
 it('deletes linked programs, cancels pending ones, and touches no GL handle after loss', () => {

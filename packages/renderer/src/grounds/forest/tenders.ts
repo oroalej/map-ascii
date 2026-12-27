@@ -89,8 +89,16 @@ function treesFrom(forest: YoungForest, meters: (at: readonly [number, number]) 
 }
 
 export class Tenders implements Troop {
-  /** Each with the way from somebody in a row to its trees. */
-  private readonly forests: readonly { ring: LngLat[]; trees: Spot; rounds: Rounds<'waters'> }[];
+  /**
+   * Each with the way from somebody in a row to its trees. Who goes round in it is worked out when it
+   * is first in view: for that every tree has to be found.
+   */
+  private readonly forests: readonly {
+    ring: LngLat[];
+    trees: Spot;
+    rounds: () => Rounds<'waters'> | undefined;
+    clear: () => void;
+  }[];
   private rain = 0;
   private poked: LngLat | undefined;
   private waved: { id: number; since: number } | undefined;
@@ -101,19 +109,19 @@ export class Tenders implements Troop {
     private readonly ground: Ground,
   ) {
     const meters = (at: readonly [number, number]) => ground.meters(at);
-    this.forests = forests.flatMap((forest, i) => {
-      const rows = rowsToTend(forest);
-      // Nobody waters what isn't there yet.
-      if (!rows.length) return [];
+    this.forests = forests.map((forest, i) => {
+      let rows: Row[] | undefined;
       const rounds = new Rounds<'waters'>({
         ...{ tag: TAG + i, many: TEND.many, every: TEND.every, pace: TEND.pace },
-        round: (_, id, trip) => tendingOf(forest, rows, meters, id, trip),
+        round: (_, id, trip) => tendingOf(forest, rows!, meters, id, trip),
         sets: (began, id, trip) =>
           this.rain < TEND.rain &&
           TEND.hours.some(([from, to]) => began >= from && began < to) &&
           sample(id, trip, Dice.comes) < TEND.share,
       });
-      return [{ ring: forest.ring, trees: treesFrom(forest, meters), rounds }];
+      // Nobody waters what isn't there yet.
+      const own = () => ((rows ??= rowsToTend(forest)).length ? rounds : undefined);
+      return { ring: forest.ring, trees: treesFrom(forest, meters), rounds: own, clear: () => rounds.clear() }; // prettier-ignore
     });
   }
 
@@ -127,8 +135,9 @@ export class Tenders implements Troop {
     const touches: LiveTouch[] = [];
     const cues: WildCue[] = [];
     const heard = new Map<number, string>();
-    for (const { ring, trees, rounds } of this.forests) {
-      if (!ring.some((at) => inside(bounds, at, 160))) continue;
+    for (const { ring, trees, rounds: roundsOf } of this.forests) {
+      const rounds = ring.some((at) => inside(bounds, at, 160)) && roundsOf();
+      if (!rounds) continue;
       for (const one of rounds.on(time, minutes, midnight === undefined)) {
         const { id, slot, trip, round, along, stop } = one;
         const { at, way } = poseAlong(round.way, along);
@@ -176,7 +185,7 @@ export class Tenders implements Troop {
     this.poked = at;
   }
   clear() {
-    for (const { rounds } of this.forests) rounds.clear();
+    for (const { clear } of this.forests) clear();
     this.poked = this.waved = undefined;
     this.heard.clear();
   }
