@@ -75,7 +75,14 @@ export type FacadeLook = {
   shops?: readonly FacadeShop[] | undefined;
 };
 
-/** The looks without what only a reader of the pack needs. */
+/** The looks without what only a reader of the pack needs, and without the heights (`facadeHeights`). */
 export const runtimeFacades = (
   facades: readonly (FacadeLook & { name?: unknown; source?: unknown })[],
-): FacadeLook[] => facades.map(({ name: _name, source: _source, ...look }) => look);
+): FacadeLook[] =>
+  facades.map(({ name: _name, source: _source, height: _height, ...look }) => look);
+
+/** How high each building is that the tiles have too low, in meters: the tiles are read with it. */
+export const facadeHeights = (facades: readonly FacadeLook[]): Record<string, number> =>
+  Object.fromEntries(
+    facades.flatMap(({ building, height }) => (height === undefined ? [] : [[building, height]])),
+  );

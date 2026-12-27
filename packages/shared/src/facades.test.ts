@@ -1,5 +1,12 @@
 import { expect, it } from 'vitest';
-import { FACADE_SHOPS, FACADE_SIGN, MOST_FACADES, runtimeFacades, SIGN_LETTERS } from './facades';
+import {
+  facadeHeights,
+  FACADE_SHOPS,
+  FACADE_SIGN,
+  MOST_FACADES,
+  runtimeFacades,
+  SIGN_LETTERS,
+} from './facades';
 import { City, Facade } from './schemas';
 
 const facade = {
@@ -52,5 +59,8 @@ it('takes a building once, and no more of them than the shader looks up', () => 
 it('ships only what the map draws', () => {
   const { name: _name, source: _source, ...drawn } = facade;
   expect(runtimeFacades([facade])).toEqual([drawn]);
-  expect(runtimeFacades([{ building: 'osm:way/7' }])).toEqual([{ building: 'osm:way/7' }]);
+  // The heights go apart, since the first tile already needs them.
+  const low = { building: 'osm:way/7', height: 13 };
+  expect(runtimeFacades([low])).toEqual([{ building: 'osm:way/7' }]);
+  expect(facadeHeights([facade, { ...low, building: 'osm:way/8' }])).toEqual({ 'osm:way/8': 13 });
 });
