@@ -27,8 +27,8 @@ export const WASH = {
   /** So deep in leaves, m, a beam has lost most of its light. */
   crown: 12,
 } as const;
-/** A screen from above: how deep its colors and its steel are, m, and a character each at least. */
-export const FACE = { colors: 1.4, steel: 0.8, foot: 0.32 } as const;
+/** A screen from above: how deep the row of its colors is, m, and a character at least. */
+export const FACE = { colors: 1.4 } as const;
 
 /** What a character is that is lit, in the target's alpha. */
 export const Made = { ground: 0.3, leaf: 0.6, roof: 1 } as const;
@@ -172,51 +172,44 @@ export const faceVertex = /* glsl */ `#version 300 es
 precision highp float;
 precision highp int;
 uniform vec4 u_at;             // the middle of its foot, canvas px, and the way it shines
-uniform float u_half;          // half its width, m
+uniform vec2 u_top;            // half its length, and how far its front is before its middle, m
 uniform vec2 u_slots;
 uniform vec2 u_box;
 uniform vec2 u_offset;
 uniform float u_perMeter;
 void main() {
   vec2 corner = vec2(gl_VertexID & 1, gl_VertexID >> 1) * 2.0 - 1.0;
-  vec2 at = (u_at.xy + corner * ((u_half + 1.0) * u_perMeter + 2.0 * max(u_box.x, u_box.y)) + u_offset) / u_box;
+  vec2 at = (u_at.xy + corner * ((u_top.x + u_top.y + 1.0) * u_perMeter + 2.0 * max(u_box.x, u_box.y)) + u_offset) / u_box;
   gl_Position = vec4(at / u_slots * 2.0 - 1.0, 0.0, 1.0);
 }
 `;
 
 export const faceFragment = letters(/* glsl */ `${drawingGlsl}
 uniform vec4 u_at;
-uniform float u_half;
+uniform vec2 u_top;
 uniform float u_raised;        // how high it stands, as a building's height counts
 uniform float u_on;            // 1 while it has power
-uniform float u_lit;           // how bright steel is at this hour
+uniform float u_lit;           // how bright it is without power at this hour
 uniform vec3 u_columns[${SLIDES.columns}];
 ${cellHashGlsl}
 ${tiltGlsl}${leaningGlsl}
 void main() {
   if (behindHouse(ivec2(gl_FragCoord.xy), u_raised)) discard;
   vec2 off = (middle() - u_at.xy) / u_perMeter, way = u_at.zw;
-  float front = dot(off, way), side = dot(off, vec2(way.y, -way.x));
+  float front = dot(off, way) - u_top.y, side = dot(off, vec2(way.y, -way.x));
   // How much ground one row of characters takes, along the way it shines and across it.
   vec2 one = u_box / u_perMeter;
   float deep = abs(way.x) * one.x + abs(way.y) * one.y, wide = abs(way.y) * one.x + abs(way.x) * one.y;
-  float half_ = max(u_half, 1.5 * wide);
+  float half_ = max(u_top.x, 1.5 * wide);
   if (abs(side) > half_) discard;
   uint hash = cellHash(site());
   float dice = float(hash & 255u) / 256.0;
-  if (front >= 0.0 && front < max(${float(FACE.colors)}, deep)) {
-    float across = (side / half_ * 0.5 + 0.5) * ${float(SLIDES.columns)};
-    vec3 color = u_columns[clamp(int(across), 0, ${SLIDES.columns - 1})];
-    float light = max(color.r, max(color.g, color.b)) * (0.85 + 0.15 * dice);
-    put(u_on < 0.5 ? (dice < 0.5 ? '=' : '-') : light > 0.85 ? (dice < 0.6 ? '@' : '#') : light > 0.6 ? '%' : '*', u_on < 0.5 ? vec3(0.3, 0.32, 0.36) * u_lit : color, vec4(1.0));
-    return;
-  }
-  if (front < 0.0 && front >= -max(${float(FACE.steel)}, deep)) {
-    // Two posts, and the frame between them.
-    bool post = abs(abs(side) - u_half * 0.6) < max(${float(FACE.foot)}, 0.5 * wide);
-    put(post ? 'H' : abs(way.y) > 0.7 ? '=' : abs(way.x) > 0.7 ? '|' : way.x * way.y > 0.0 ? '/' : '\\', vec3(0.62, 0.66, 0.72) * u_lit, vec4(1.0));
-    return;
-  }
-  discard;
+  // In front of the rim of its box (drawings/board-top.ts), which is a character wide.
+  front -= 0.5 * deep;
+  if (front < 0.0 || front >= max(${float(FACE.colors)}, deep)) discard;
+  float across = (side / half_ * 0.5 + 0.5) * ${float(SLIDES.columns)};
+  vec3 color = u_columns[clamp(int(across), 0, ${SLIDES.columns - 1})];
+  float light = max(color.r, max(color.g, color.b)) * (0.85 + 0.15 * dice);
+  put(u_on < 0.5 ? (dice < 0.5 ? '=' : '-') : light > 0.85 ? (dice < 0.6 ? '@' : '#') : light > 0.6 ? '%' : '*', u_on < 0.5 ? vec3(0.3, 0.32, 0.36) * u_lit : color, vec4(1.0));
 }
 `);

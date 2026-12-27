@@ -4,6 +4,7 @@
  * printed (shaders/drawings/headlights.ts `inBeam`). Without a light in view there is no target.
  */
 import { ramp } from '../characters';
+import { boxOf, steady } from '../drawings/board-top';
 import { coverUniforms } from '../drawings/cover';
 import { knownUniforms } from '../drawings/facades';
 import { drawingUniforms, type ColoredLights, type Drawing, type DrawingFrame } from '../drawings/frame'; // prettier-ignore
@@ -331,6 +332,7 @@ const drawFaces: Drawing = (gl, programs, targets, frame) => {
   const { view, metersPerPx, box, daylight, tilt, screens = [] } = frame;
   if (metersPerPx * box[0] > LIGHT.far[1]) return;
   const place = placed(frame);
+  const character = steady([metersPerPx * box[0], metersPerPx * box[1]]);
   const near = screens.flatMap((screen) => {
     const [{ x, y }, reach] = [place(screen.at), screen.width / metersPerPx + 40];
     return x > -reach && y > -reach && x < view.width + reach && y < view.height + reach
@@ -339,7 +341,7 @@ const drawFaces: Drawing = (gl, programs, targets, frame) => {
   });
   if (!near.length) return;
   if (tilt && frame.shown && linkUprights(gl, programs)) {
-    showPictures(standing, near, tilt, [metersPerPx * box[0], metersPerPx * box[1]]);
+    showPictures(standing, near, tilt, character);
     drawUprights(standing, false, gl, programs, targets, frame);
     return;
   }
@@ -348,6 +350,7 @@ const drawFaces: Drawing = (gl, programs, targets, frame) => {
   gl.useProgram(face.program);
   gl.bindVertexArray(programs.emptyVao);
   for (const { x, y, way, width, high, columns } of near) {
+    const { half, deep } = boxOf(width / 2, character);
     setChangedUniforms(
       face,
       {
@@ -355,7 +358,7 @@ const drawFaces: Drawing = (gl, programs, targets, frame) => {
         ...tiltUniforms(targets, frame),
         u_slots: frame.slots,
         u_at: [x, y, ...way],
-        u_half: width / 2,
+        u_top: [half, deep],
         u_raised: raisedOf(high),
         u_on: columns ? 1 : 0,
         u_lit: 0.65 + 0.35 * daylight,

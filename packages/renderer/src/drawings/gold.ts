@@ -135,8 +135,9 @@ export const drawGold: Drawing = (gl, programs, targets, frame) => {
   gl.enable(gl.STENCIL_TEST);
   gl.stencilOp(gl.KEEP, gl.KEEP, gl.KEEP);
   for (const [part, mask] of [
-    [Marked.trees, Marked.trees],
-    [Marked.stands, Marked.trees | Marked.stands],
+    [Marked.trees, Marked.trees | Marked.stands],
+    // Also what hangs so high that it has the mark of the trees too (`Uprights.aloft`).
+    [Marked.stands, Marked.stands],
     [0, Marked.trees | Marked.stands],
   ] as const) {
     gl.stencilFunc(gl.EQUAL, part, mask);
