@@ -7,9 +7,10 @@ import { utilitySeed, type BillboardLook } from '@atlas/shared';
 import type { Drawing } from '../drawings/frame';
 import { drawUprights, tileAround, Uprights } from '../drawings/upright';
 import { gustAt } from '../life/gusts';
-import type { Board as Standing } from '../drawings/pole-shadows';
+import { postsOf, type Board as Standing } from '../drawings/pole-shadows';
 import type { LngLatBounds } from '../life/procession';
 import type { Meters } from '../life/sky';
+import type { Shine } from '../screens/sources';
 import type { SightScene } from '../storm/sights';
 import { metersOf, placeOf } from '../storm/below';
 import { ADS, adOf, BOARD_PICTURES } from './ads';
@@ -48,6 +49,11 @@ export const TORN = {
 const ALL_MENDED = TORN.mends[1] + TORN.rolls;
 /** From which gust on a tarp waves, and is heard; how often its waves move on in a second; and for how long after a click, s. */
 const WAVE = { from: 0.22, heard: 0.6, rate: 5, quiet: 7, click: 1.6 } as const;
+/**
+ * What its lamps throw back off a tarp onto the ground before it by night: how far, m, and how bright,
+ * from up to so high, m, and fainter from higher up; and how much of it has the color of the lamps and not of the ad.
+ */
+export const GLOW = { reach: 24, bright: 0.6, near: 9, lamps: 0.45, lamp: [1, 0.93, 0.8] } as const;
 /** From how far out of view a tarp can still fly into it, m. */
 const MARGIN = 60;
 
@@ -92,6 +98,10 @@ export class Billboards {
   private readonly list = new Uprights(BOARD_PICTURES);
   private key = '';
   private shown: readonly Board[] = [];
+  /** What those near the view throw on the ground after dark (screens/sources.ts), the same until their tarps change. */
+  glow: readonly Shine[] = [];
+  /** Where those that stand on the ground have their posts, for the shadows in headlights: always the same ones. */
+  readonly posts: readonly (readonly [number, number])[];
   /** How many storms there have been. */
   private nth = 0;
   /** When the storm began, and when it was over. */
@@ -118,6 +128,7 @@ export class Billboards {
         had: [0, 0],
       };
     });
+    this.posts = this.boards.filter(({ foot }) => !foot).flatMap(postsOf);
   }
 
   /** Those that stand in or near the view, for what they shade (drawings/pole-shadows.ts). */
@@ -133,6 +144,7 @@ export class Billboards {
     this.lively = false;
     if (!scene) {
       this.shown = [];
+      this.glow = [];
       this.key = '';
       return [];
     }
@@ -160,6 +172,9 @@ export class Billboards {
       const [first] = this.shown;
       if (first) this.list.begin(tileAround({ lng: first.at[0], lat: first.at[1] }));
       for (const { board, powered, tarps } of poses) raiseBoard(this.list, board, tarps, powered);
+      this.glow = poses.flatMap(({ board, powered, tarps }) =>
+        powered ? glowOf(board, tarps) : [],
+      );
     }
     return heard;
   }
@@ -324,6 +339,22 @@ export class Billboards {
     });
     return [front, back];
   }
+}
+
+/** The light that comes off its tarps, to either side: none off one that is rolled down or gone. */
+function glowOf(board: Board, tarps: Tarps): Shine[] {
+  const { out } = waysOf(board);
+  const { at, half, low, top } = board;
+  const high = (low + top) / 2;
+  return tarps.flatMap((tarp, side): Shine[] => {
+    if (!tarp || tarp.loose || tarp.torn !== undefined) return [];
+    const bright = GLOW.bright * (tarp.up ?? 1) * Math.min(1, GLOW.near / high);
+    if (bright < 0.05) return [];
+    const { ink } = ADS[tarp.ad]!;
+    const color = [ink >> 16, (ink >> 8) & 255, ink & 255].map((one, i) => within([one / 255, GLOW.lamp[i]!], GLOW.lamps)); // prettier-ignore
+    const way = side ? ([-out[0], -out[1]] as const) : out;
+    return [{ at, way, half, reach: GLOW.reach, high, bright, colors: [color, color] }];
+  });
 }
 
 /** How long it is in the air that comes down there, s. */

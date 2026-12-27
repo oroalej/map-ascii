@@ -29,8 +29,9 @@ import { screenList, showPictures } from './stand';
 import { castFragment, castVertex, faceFragment, faceVertex, washedFragment } from './shaders';
 
 export const LIGHT = {
-  /** How far a screen lights the street, m, and how brightly. */
+  /** How far a screen lights the street, m, if it has so many m² or more, and how brightly. */
   reach: 46,
+  area: 45,
   bright: 1.25,
   /** The light goes as a character comes to cover so much ground, m; so does the screen itself. */
   far: [2.6, 4.2],
@@ -126,11 +127,13 @@ export function packLights(out: Float32Array, frame: DrawingFrame): number {
       parts: [x, y, ...way, reach, half, high, bright * shows, ...left, ...right, widens, windows, both ? 1 : 0], // prettier-ignore
     });
   };
-  for (const { at, way, width, high, columns } of screens) {
+  for (const { at, way, width, tall, high, columns } of screens) {
     if (!columns) continue;
     const middle = columns.length / 2;
     const colors = [averageOf(columns.slice(0, middle)), averageOf(columns.slice(middle))] as const;
-    shine({ at, way, half: width / 2, reach: LIGHT.reach, high, bright: LIGHT.bright, colors });
+    // A small one looks as bright as a large one, and lights less.
+    const reach = LIGHT.reach * Math.min(1, Math.sqrt((width * tall) / LIGHT.area));
+    shine({ at, way, half: width / 2, reach, high, bright: LIGHT.bright, colors });
   }
   shining(frame, shine);
   /** How much of a lamp's light is on the ground, and which one it is; one that comes on may blink. */

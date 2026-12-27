@@ -74,6 +74,7 @@ import { advanceNature, species } from './year';
 const SETTLE_MS = 150;
 /** How long a frame may take over fields that are new in the view, ms. */
 const FIELDS_MS = 3;
+const NO_POSTS: readonly never[] = [];
 
 /** All that the drawings go by in this frame, once they have come. */
 const drawnNow = (
@@ -141,7 +142,15 @@ const drawnNow = (
       screenSteel: atlas.screens.all?.drawSteel,
       venues: venuesNow(atlas),
       raised: inPast(atlas) ? undefined : atlas.raised.all,
-      boards: atlas.billboards.all?.standing,
+      boards: tilt && [
+        ...(atlas.billboards.all?.standing ?? []),
+        ...(atlas.screens.all?.standing ?? []),
+      ],
+      boardPosts: [
+        (tilt && atlas.billboards.all?.any && atlas.billboards.all.posts) || NO_POSTS,
+        atlas.screens.all?.posts ?? NO_POSTS,
+      ],
+      boardLights: atlas.billboards.all?.glow,
       paddies: inPast(atlas) ? undefined : wild.fields?.draw,
       grounds: grounds?.draw,
       lawns: grounds?.lawns,

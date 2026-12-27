@@ -11,7 +11,7 @@ import { SLIDES } from './slides';
 
 const STEEL = { ink: 0xc6d0dc, dim: 0x8c97a6, off: 0x555b66 } as const;
 /** How far out its posts stand, as a share of half its width. */
-const POSTS = 0.6;
+export const POSTS = 0.6;
 /** How many characters across a column of its picture is seen at least: narrower ones go together. */
 const LEAST = 1;
 

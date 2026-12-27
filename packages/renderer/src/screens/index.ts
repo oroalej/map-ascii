@@ -6,12 +6,13 @@
 import { minutesOf, SCREEN, type ScreenLook } from '@atlas/shared';
 import { hashString } from '../life/random';
 import type { Drawing } from '../drawings/frame';
+import { postsOf, type Board } from '../drawings/pole-shadows';
 import { drawUprights, tileAround } from '../drawings/upright';
 import type { LitScreen } from '../life/streaks';
 import type { WildCue } from '../wildlife/scene';
 import { drawScreens, LIGHT_AHEAD, lightsNow, SCREENS_AHEAD } from './draw';
 import { columnsAt, restsOn, skipped, slideAt } from './slides';
-import { screenList, standSteel } from './stand';
+import { POSTS, screenList, standSteel } from './stand';
 
 type LngLat = readonly [number, number];
 type Bounds = readonly [west: number, south: number, east: number, north: number];
@@ -48,6 +49,7 @@ export type ScreenScene = {
 /** One in so many of the slides comes with its tune, once somebody is near enough to hear it. */
 const TUNES = 3;
 const NONE: readonly LitScreen[] = [];
+const NOTHING: readonly never[] = [];
 const SILENT: readonly Tune[] = [];
 /** Where nothing moves a click changes the picture at once: not again within so many s, or it flashes. */
 const REST = 0.6;
@@ -78,6 +80,9 @@ export class Screens {
   /** What they show now. */
   lit = NONE;
   private scene: ScreenScene | undefined;
+  /** What each of them is for its shadow, and where those on the ground have their posts. */
+  private readonly boards: readonly Board[];
+  private readonly feet: readonly (readonly [number, number])[];
 
   constructor(looks: readonly ScreenLook[]) {
     this.screens = looks.map(({ id, at, facing, width, tall, high, foot = 0, hours }) => {
@@ -96,6 +101,19 @@ export class Screens {
         columns: undefined,
       };
     });
+    this.boards = this.screens.map(({ at, way, width, tall, high, foot }) => {
+      const [half, low, top] = [width / 2, high - tall / 2, high + tall / 2];
+      return { at, along: [way[1], -way[0]], half, posts: half * POSTS, foot, low, top };
+    });
+    this.feet = this.boards.filter(({ foot }) => !foot).flatMap(postsOf);
+  }
+
+  /** Those that are there, for what they shade (drawings/pole-shadows.ts), and in headlights. */
+  get standing() {
+    return this.scene ? this.boards : NOTHING;
+  }
+  get posts() {
+    return this.scene ? this.feet : NOTHING;
   }
 
   private on({ at, hours }: Screen, { minutes, unpowered }: ScreenScene) {

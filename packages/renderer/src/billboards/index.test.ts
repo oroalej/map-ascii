@@ -5,7 +5,7 @@ import { skyAnchor, type Meters } from '../life/sky';
 import { metersOf } from '../storm/below';
 import { KINDS, Upright } from '../shaders/drawings/upright';
 import { ADS, waved } from './ads';
-import { Billboards, looseAt, TORN, type BoardHeard, type BoardScene } from './index';
+import { Billboards, GLOW, looseAt, TORN, type BoardHeard, type BoardScene } from './index';
 
 const drawn = vi.hoisted(() => ({ lists: [] as unknown[] }));
 vi.mock('../drawings/upright', async (load) => ({
@@ -242,4 +242,38 @@ it('waves both of two over each other', () => {
   boards.press(boards.at(at, anchor, 1)!, 0);
   boards.step(scene({ time: 0.5 }));
   expect(pictured(boards).names.filter((name) => name.includes('~'))).toHaveLength(2);
+});
+
+it('throws the light of its lamps on the ground before each ad, fainter from higher up', () => {
+  const [low, high] = [
+    { ...looks[0]!, single: true },
+    { ...looks[1]!, low: 20, top: 26, foot: 15, single: true },
+  ];
+  const boards = new Billboards([low, high, looks[2]!, { ...looks[3]!, empty: true }], 7);
+  boards.step(scene());
+  const [near, far, front, back, ...others] = boards.glow;
+  expect(others).toEqual([]);
+  // They face south.
+  expect(near!.way![1]).toBeCloseTo(1);
+  expect(near!.bright).toBeLessThanOrEqual(GLOW.bright);
+  expect(far!.bright).toBeLessThan(near!.bright);
+  expect([front!.way![1], back!.way![1]].map(Math.round)).toEqual([1, -1]);
+  // The same until something changes, and none without power or on a flat map.
+  const { glow } = boards;
+  boards.step(scene({ time: 1 }));
+  expect(boards.glow).toBe(glow);
+  boards.step(scene({ dark: () => true }));
+  expect(boards.glow).toEqual([]);
+  boards.step(undefined);
+  expect(boards.glow).toEqual([]);
+  // Those on the ground have posts there, and those on a roof none.
+  expect(boards.posts).toHaveLength(2 * 3);
+});
+
+it('lights nothing with a tarp that is rolled down', () => {
+  const boards = new Billboards(looks, 7);
+  boards.step(scene());
+  const before = boards.glow.length;
+  run(boards, 60, { storm: true, wind: undefined });
+  expect(boards.glow.length).toBeLessThan(before);
 });

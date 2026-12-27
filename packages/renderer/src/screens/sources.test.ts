@@ -154,3 +154,8 @@ it('has a line of fire light both sides of it, as strongly as it burns', () => {
   expect(light).toMatchObject({ way: [0, 1], half: 7, both: true });
   expect(light!.bright).toBeCloseTo(FIRE_LINE.bright / 2);
 });
+
+it('has the light of the billboards as they tell it', () => {
+  const light = { at: [0, 0], reach: 20, high: 9, bright: 0.5, colors: [[1, 1, 1], [1, 1, 1]] }; // prettier-ignore
+  expect(lightsOf({ boardLights: [light] })).toEqual([light]);
+});
