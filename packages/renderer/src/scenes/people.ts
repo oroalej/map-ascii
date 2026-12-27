@@ -50,8 +50,8 @@ type Look = {
   child?: true;
 };
 const STEEL = 0xd5dbe5,
-  STRAW = 0xe0b04a,
-  SKIN = 0xe69e70;
+  STRAW = 0xe0b04a;
+export const SKIN = 0xe69e70;
 const LOOKS: Readonly<Record<ScenePerson, Look>> = {
   villager: { shirts: [0xd98a4a, 0xc9b27a, 0xb5653f, 0xa8a05a], legs: 0xb07a52, hats: 0.2 },
   settler: { shirts: [0xf0e4c8, 0xc8543e, 0x6f8fc8, 0xb8925c, 0x8aa86a], legs: 0x7a6a5a, hair: 0xb88a5a, head: 'O' }, // prettier-ignore
@@ -394,7 +394,8 @@ export function bust(
   const up = shoulders === '\\/' || shoulders === '#/' || shoulders === '\\#';
   const over = BUSTS[who];
   // Even so their arms go up.
-  const arms = shoulders.replaceAll('#', '8');
+  // Pressed against others they have no room for an arm beside their shoulders, but over their head.
+  const arms = up ? shoulders.replaceAll('#', '8') : '88';
   const glyphs = over && !up ? over : arms[0]! + (over?.[1] ?? head) + arms[1]!;
   stage.whole((col + 0.5) * stage.wide, (row + 0.5) * stage.tall, () => {
     const goes = walks && glides(stage, `${who}${n}`, ...walks, isMark(stage) ? SINGLE : [over ? [over, 'ccc'] : [up ? glyphs : `8${head}8`, 'lcd']], { paint, crown }, on); // prettier-ignore

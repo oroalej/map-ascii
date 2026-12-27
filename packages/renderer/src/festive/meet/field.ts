@@ -2,7 +2,7 @@
 import { sample } from '../../life/random';
 import type { Frame, Oval } from '../../gatherings/oval';
 import { alongside, isMark } from '../../scenes/people';
-import { closeOf, shouldered, uniformed, type Uniform } from '../../scenes/ranks';
+import { clasped, closeOf, shouldered, uniformed, type Uniform } from '../../scenes/ranks';
 import { clamp, mix, On, type Ink, type Stage } from '../../scenes/stage';
 import { apart } from '../pupils';
 import { brolly, sheet, yields } from '../shelter';
@@ -108,8 +108,11 @@ export function drawTeams(
           const { relief, figure, SKIN } = stand;
           relief.at(px, py);
           const face = relief.faces(fx, fy) > 0.2 ? SKIN : undefined;
-          figure(relief, { coat: wears, legs: SHORTS, hair, face, arms: happy ? (jumps ? 'up' : 'out') : claps ? 'out' : 'down', slim: true, on: On.land }, jumps ? 0.3 : 0, 1.6); // prettier-ignore
-        } else shouldered(stage, [wears, SHORTS, hair], px, py, jumps ? '\\/' : claps ? '()' : '##', On.land); // prettier-ignore
+          figure(relief, { coat: wears, legs: SHORTS, hair, face, arms: happy ? (jumps ? 'up' : 'out') : claps ? 'out' : 'down', on: On.land }, jumps ? 0.3 : 0, 1.6); // prettier-ignore
+        } else {
+          shouldered(stage, [wears, SHORTS, hair], px, py, jumps ? '\\/' : '##', On.land);
+          if (claps && !jumps) clasped(stage, px, py, Math.atan2(fy, fx), On.land);
+        }
       }
     if (weather.gale > 0.5) continue;
     // Their banner, ahead of them.

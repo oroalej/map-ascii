@@ -186,8 +186,8 @@ export function crew(stage: Stage, pose: Pose, u: number, v: number, shirt: Ink,
   const [x, y] = placeOn(pose, u, v);
   const [col, row] = [Math.floor(x / stage.wide), Math.floor(y / stage.tall)];
   if (stage.wide < SHOULDERS) {
-    stage.set(col - 1, row, '(', shirt);
-    stage.set(col + 1, row, ')', shirt);
+    stage.set(col - 1, row, '8', mix(shirt, 0xffffff, 0.12));
+    stage.set(col + 1, row, '8', mix(shirt, 0, 0.22));
   }
   stage.set(col, row, '@', head);
 }

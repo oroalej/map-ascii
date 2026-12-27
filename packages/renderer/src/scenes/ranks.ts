@@ -1,7 +1,7 @@
 /** People in uniform for the parade and the games, and what somebody holds before them, from above. */
 import { ARTS } from '../drawings/stamps';
 import { FLAP_PASSING } from '../life/people';
-import { alongside, facingOf, glides, isGone, isMark, roomOf, stepsOf, type Shoulders } from './people'; // prettier-ignore
+import { alongside, facingOf, glides, isGone, isMark, roomOf, SKIN, stepsOf, type Shoulders } from './people'; // prettier-ignore
 import { dimmed, mix, scaleOf, type Ink, type Stage } from './stage';
 
 /** What somebody wears: coat, legs or skirt, and cap. */
@@ -65,12 +65,33 @@ export function shouldered(
   const slides =
     walks && glides(stage, who, x, y, [['8@8', 'lcd']], { paint: coat, crown: cap }, on);
   if (slides) return;
-  const [left, right] = walks ? SWINGS[step]! : step;
+  const lit = mix(coat, 0xffffff, 0.12),
+    dark = dimmed(coat, 0.22);
+  const { wide, tall } = stage;
   stage.whole(x, y, () => {
-    stage.mark(x - stage.wide, y, left === '#' ? '8' : left!, mix(coat, 0xffffff, 0.12), on);
+    stage.mark(x - wide, y, '8', lit, on);
     stage.mark(x, y, '@', cap, on);
-    stage.mark(x + stage.wide, y, right === '#' ? '8' : right!, dimmed(coat, 0.22), on);
+    stage.mark(x + wide, y, '8', dark, on);
   });
+  // An arm goes on from its shoulder: up ahead of them, or down at their side.
+  const [left, right] = walks ? SWINGS[step]! : step;
+  if (left === '\\') beside(stage, x - wide, y - tall, left, lit, on);
+  if (left === '/') beside(stage, x - wide, y + tall, left, lit, on);
+  if (right === '/') beside(stage, x + wide, y - tall, right, dark, on);
+  if (right === '\\') beside(stage, x + wide, y + tall, right, dark, on);
+}
+
+/** An arm or a hand of theirs, where it hides nobody. */
+function beside(stage: Stage, x: number, y: number, glyph: string, ink: Ink, on: number) {
+  const [col, row] = [Math.floor(x / stage.wide), Math.floor(y / stage.tall)];
+  if (stage.isFree(col, row)) stage.set(col, row, glyph, ink, on);
+}
+
+/** The hands of one of them who faces `angle`, held before their chest. */
+export function clasped(stage: Stage, x: number, y: number, angle: number, on = 0) {
+  if (isGone(stage) || isMark(stage)) return;
+  const [aside, down] = [Math.round(Math.cos(angle)), Math.round(Math.sin(angle))];
+  beside(stage, x + 2 * aside * stage.wide, y + down * stage.tall, 'o', SKIN, on);
 }
 
 /** The place right before somebody who faces `angle`, where they hold a thing; `far` times that. */

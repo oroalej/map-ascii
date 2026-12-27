@@ -326,8 +326,8 @@ const laden = (
         const u = (i - 0.5) * length * 0.34 - 0.4;
         const shirt = TEAMS[(crew + i) % TEAMS.length]!;
         if (close) {
-          put(u, 0, greeted ? '\\' : '(', shirt, -1);
-          put(u, 0, greeted ? '/' : ')', shirt, 1);
+          put(u, 0, greeted ? '\\' : '8', mix(shirt, 0xffffff, 0.12), -1);
+          put(u, 0, greeted ? '/' : '8', mix(shirt, 0, 0.22), 1);
         }
         put(u, 0, close ? '@' : greeted ? '*' : '0', close ? HAIR : shirt);
       }

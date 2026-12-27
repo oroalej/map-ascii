@@ -65,7 +65,7 @@ type Doing = {
 };
 
 const UPRIGHT: Art = [['8@8', 'pcd']];
-const BOWED: Art = [['(o)', 'pcd']];
+const BOWED: Art = [['8o8', 'pcd']];
 const CHILD: Art = [['(o ', 'pc ']];
 /** One of them. */
 export function soul(
@@ -95,9 +95,9 @@ export function soul(
   const bust = child ? CHILD : bowed ? BOWED : UPRIGHT;
   if (goes !== undefined && glides(stage, goes, px, y, bust, { paint: shirt, crown: hair }, on))
     return;
-  stage.set(col - 1, row, child ? '(' : bowed ? '(' : '8', shirt, on);
+  stage.set(col - 1, row, child ? '(' : '8', shirt, on);
   stage.set(col, row, bowed || child ? 'o' : '@', hair, on);
-  if (!child) stage.set(col + 1, row, bowed ? ')' : '8', mix(shirt, 0, 0.25), on);
+  if (!child) stage.set(col + 1, row, '8', mix(shirt, 0, 0.25), on);
 }
 
 /** An awning, dark along its ridge's far side. */
