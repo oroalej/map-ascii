@@ -569,7 +569,7 @@ it('marks a river that is only a line while it is low or high, and never over a 
   }
 });
 
-it('has the ground without its weather until the whole of it has linked, which only bad weather is in a hurry for', () => {
+it('has the ground without its weather while it is fair, and the whole of it is asked for in a hurry only by bad weather', () => {
   const drawn = (weather: DrawingFrame['weather']) => {
     for (const mock of [setChangedUniforms, optionalProgram, laterProgram])
       vi.mocked(mock as () => void).mockClear();
@@ -583,8 +583,9 @@ it('has the ground without its weather until the whole of it has linked, which o
   };
   const fair = { rain: 0, wind: null };
   expect(drawn(fair)).toEqual({ first: 'ascii-ground', now: false, later: true });
+  // Nor does it pay for the weather once that has linked.
   vi.mocked(laterProgram).mockReturnValueOnce({ program: 'whole' } as never);
-  expect(drawn(fair).first).toBe('whole');
+  expect(drawn(fair).first).toBe('ascii-ground');
   const flood = { level: 0, lowlands: [], mire: { peak: 0.5, age: 9 } };
   for (const foul of [{ rain: 0.2 }, { wet: 0.1 }, { mist: 0.3 }, { flood }])
     expect(drawn({ ...fair, ...foul })).toEqual({ first: 'ascii-ground-weather', now: true, later: false }); // prettier-ignore

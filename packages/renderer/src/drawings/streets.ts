@@ -377,7 +377,9 @@ export const drawStreets: Drawing = (gl, programs, targets, frame) => {
   castShelter(gl, programs, targets, frame);
   castShore(gl, programs, targets, frame);
   const place = placeUniforms(programs.roads, targets, frame);
-  const ground = linkWeather(gl, programs, programs.foul) ?? fair;
+  // The same picture on a fair day, for less: the whole one is only there for when that ends.
+  const whole = linkWeather(gl, programs, programs.foul);
+  const ground = (programs.foul && whole) || fair;
   gl.useProgram(ground.program);
   setChangedUniforms(
     ground,
