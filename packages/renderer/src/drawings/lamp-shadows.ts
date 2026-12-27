@@ -7,10 +7,9 @@
  */
 import { characterMeters, ramp } from '../characters';
 import { createTexture, setChangedUniforms, type GL } from '../gpu';
-import type { Programs } from '../gpu-context';
-import { BULB, FLOOD, SHOP } from '../life/config';
+import { BULB, FLOOD, ROW_PAIR, SHOP } from '../life/config';
 import { tileAt } from '../life/headlight-shadows';
-import { LAMP_SHADE, shadesOf, type Light } from '../life/lamp-shadows';
+import { LAMP_SHADE, shadesOf, type Light, type TellShade } from '../life/lamp-shadows';
 import { LampState, type VisibleLamp } from '../life/lights';
 import { optionalProgram } from '../optional-programs';
 import type { ProgramInfo } from '../program-info';
@@ -29,17 +28,24 @@ import { casters, DIMS, nightly, STRIDE as CASTER } from './shade';
 const FAR = [1.5, 2] as const;
 /** From how much daylight of the lamps on they fade, and where they are gone. */
 const DAY = [0.25, 0.75] as const;
-/** At most so many lights and shadows a frame. */
-export const MOST = { lights: 200, shades: 400 } as const;
+/** At most so many lights a frame, so many `lamps` and shops among them, and so many shadows. */
+export const MOST = { lights: 400, lamps: 240, shades: 600 } as const;
 /** How far off the screen a light may be, m, that somebody on it has a shadow of. */
 const OUT = 14;
+/** And somebody whose shadow still comes onto it. */
+const OFF = LAMP_SHADE.longest + 3;
 /** Two lights nearer to each other than this, m, are one: a lone lamp's pool, and its color. */
 const SAME = 1.5;
+/** So far beside a promenade's lamps, m, their pair's color lies from afar: it is no light of its own. */
+const BESIDE = 9;
 
 /** Numbers a shadow: `a_at`, `a_reach`, `a_high`, `a_fall` and `a_light`. */
 const PARTS = [2, 4, 3, 4, 4] as const;
 export const STRIDE = 17;
 const list = new Float32Array(MOST.shades * STRIDE);
+/** Everybody's first shadow, then their second and so on: if there is no room for all, the faintest are left out. */
+const ranks = Array.from({ length: LAMP_SHADE.each + 1 }, () => new Float32Array(MOST.shades * STRIDE)); // prettier-ignore
+const filled = ranks.map(() => 0);
 
 /** How much of the lamps' light there is to have a shadow in, 0-1. */
 export function lampLight({ view, weather, daylight, focused, beams }: DrawingFrame): number {
@@ -47,9 +53,12 @@ export function lampLight({ view, weather, daylight, focused, beams }: DrawingFr
   const lit = 1 - ramp(weather.lampDay ?? daylight, DAY);
   return lit && lit * (1 - ramp(characterMeters(view.camera), FAR));
 }
+/** And how much of the moon's: from no farther than that of the lamps, which outshine it. */
+const moonLight = (frame: DrawingFrame): number =>
+  frame.beams === false ? 0 : moonShade(frame) * (1 - ramp(characterMeters(frame.view.camera), FAR)); // prettier-ignore
 /** Whether whoever moves has a shadow by night now, of a lamp or of the moon. */
 export const shadedByNight = (frame: DrawingFrame): boolean =>
-  frame.beams !== false && (lampLight(frame) > 0 || moonShade(frame) > 0);
+  lampLight(frame) > 0 || moonLight(frame) > 0;
 
 /** The lights of the frame: the same objects each time, of which so many count. */
 const lights: Light[] = [];
@@ -105,8 +114,8 @@ function findLights(frame: DrawingFrame, place: (tile: TileId) => ReturnType<typ
       ];
       const reach = at[i + 2]! * unit;
       if (!seen(x, y, Math.min(reach, OUT))) continue;
-      const light = another();
-      if (!light) return;
+      const light = found < MOST.lamps && another();
+      if (!light) break;
       const state = at[i + 4]!;
       const inside = state === LampState.shop;
       Object.assign(light, { x, y, reach, bright: at[i + 3]!, inside, soft: state === LampState.flood }); // prettier-ignore
@@ -145,6 +154,15 @@ function findLights(frame: DrawingFrame, place: (tile: TileId) => ReturnType<typ
       const one = lights[k]!;
       if (Math.abs(one.x - x) < SAME && Math.abs(one.y - y) < SAME && !one.inside) light = one;
     }
+    if (!light && round && all[at + 4] === ROW_PAIR.radius) {
+      let pair = false;
+      for (let k = 0; k < pools; k++) {
+        const one = lights[k]!;
+        if (one.inside || Math.hypot(one.x - x, one.y - y) > BESIDE) continue;
+        one.wash = pair = true;
+      }
+      if (pair) continue;
+    }
     if (light) light.bright = Math.max(light.bright, bright);
     else if (!(light = another())) return;
     else Object.assign(light, { x, y, bright, wayX: all[at + 2]!, wayY: all[at + 3]!, reach: all[at + 4]!, half: all[at + 5]!, high: Math.min(all[at + 6]!, LAMP_SHADE.high.lamp), widens: all[at + 14]!, both: !!all[at + 16] }); // prettier-ignore
@@ -158,9 +176,9 @@ export function packLampShadows(
   frame: DrawingFrame,
   place: (tile: TileId) => ReturnType<typeof roadPlace>,
 ): number {
-  const { box, offset, metersPerPx, moonCast } = frame;
+  const { box, offset, metersPerPx, moonCast, view } = frame;
   const strength = lampLight(frame);
-  const shine = moonShade(frame);
+  const shine = moonLight(frame);
   const [moonX, moonY, long] = shadowFall(moonCast);
   const moon = shine > 0 && long ? { east: moonX * long, south: moonY * long, dark: LAMP_SHADE.moon * shine } : undefined; // prettier-ignore
   found = 0;
@@ -168,19 +186,23 @@ export function packLampShadows(
   if (!found && !moon) return 0;
   const { list: all, count } = casters.now();
   const [across, down] = [box[0] * metersPerPx, box[1] * metersPerPx];
-  let [shades, at] = [0, 0];
-  const tell = (east: number, south: number, dark: number, wash: number, of?: Light) => {
-    if (shades === MOST.shades) return;
-    const to = shades++ * STRIDE;
-    for (let i = 0; i < CASTER; i++) out[to + i] = all[at + i]!;
-    out[to + 9] = east / across;
-    out[to + 10] = south / down;
-    out[to + 11] = of ? dark * strength : dark;
-    out[to + 12] = wash * strength;
-    out[to + 13] = of ? (of.x / metersPerPx + offset[0]!) / box[0] : 0;
-    out[to + 14] = of ? (of.y / metersPerPx + offset[1]!) / box[1] : 0;
-    out[to + 15] = of ? of.reach + of.half : 0;
-    out[to + 16] = of && !of.inside ? 1 : 0;
+  const [right, bottom] = [view.width * metersPerPx + OFF, view.height * metersPerPx + OFF];
+  let at = 0;
+  filled.fill(0);
+  const tell: TellShade = (east, south, dark, wash, of, rank) => {
+    const [own, many] = [ranks[rank]!, filled[rank]!];
+    if (many === MOST.shades) return;
+    filled[rank] = many + 1;
+    const to = many * STRIDE;
+    for (let i = 0; i < CASTER; i++) own[to + i] = all[at + i]!;
+    own[to + 9] = east / across;
+    own[to + 10] = south / down;
+    own[to + 11] = of ? dark * strength : dark;
+    own[to + 12] = wash * strength;
+    own[to + 13] = of ? (of.x / metersPerPx + offset[0]!) / box[0] : 0;
+    own[to + 14] = of ? (of.y / metersPerPx + offset[1]!) / box[1] : 0;
+    own[to + 15] = of ? of.reach + of.half : 0;
+    own[to + 16] = of && !of.inside ? 1 : 0;
   };
   for (let i = 0; i < count; i++) {
     at = i * CASTER;
@@ -188,8 +210,15 @@ export function packLampShadows(
     if (all[at + 8] === DIMS || all[at + 6]! > LAMP_SHADE.aloft) continue;
     const x = (all[at]! * box[0] - offset[0]!) * metersPerPx;
     const y = (all[at + 1]! * box[1] - offset[1]!) * metersPerPx;
+    if (x < -OFF || y < -OFF || x > right || y > bottom) continue;
     shadesOf(x, y, all[at + 7]!, lights, found, moon, tell);
   }
+  let shades = 0;
+  filled.forEach((many, rank) => {
+    const more = Math.min(many, MOST.shades - shades);
+    out.set(ranks[rank]!.subarray(0, more * STRIDE), shades * STRIDE);
+    shades += more;
+  });
   return shades;
 }
 

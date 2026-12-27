@@ -2,7 +2,7 @@ import { beforeEach, expect, it, vi, type Mock } from 'vitest';
 import type * as GpuModule from '../gpu';
 import { createTexture, setChangedUniforms, type CellTargets, type GL } from '../gpu';
 import type { Programs } from '../gpu-context';
-import { tileAt } from '../life/headlight-shadows';
+import { ROW_PAIR } from '../life/config';
 import { LampState, type VisibleLamp } from '../life/lights';
 import { optionalProgram } from '../optional-programs';
 import { lngLatToTile, metersPerUnit } from '../raster/tile-space';
@@ -162,9 +162,49 @@ it('takes a lamp and its color for one light, and keeps the color off the shadow
 it('never packs more than there is room for', () => {
   for (let i = 0; i < MOST.shades; i++) stand(43 + (i % 5) / 10, 20);
   expect(pack({ lamps: [lamp(0), lamp(6)] })).toBe(MOST.shades);
+  // Everybody has their first one before anybody has a second.
+  casters.clear();
+  for (let i = 0; i < MOST.shades - 100; i++) stand(43, 20);
+  stand(42.5, 21);
+  expect(pack({ lamps: [lamp(0), lamp(6)] })).toBe(MOST.shades);
+  expect(out[(MOST.shades - 100) * STRIDE]).toBeCloseTo(42.5);
   // The rest of the lights are too far off.
   const lamps = Array.from({ length: 2 * MOST.lights }, (_, i) => lamp(i ? 35 : 0));
-  expect(pack({ lamps })).toBe(MOST.shades);
+  expect(pack({ lamps })).toBe(MOST.shades - 99);
+  // However many lamps there are, a fire has room.
+  casters.clear();
+  stand(20, 40);
+  expect(pack({ lamps, fire: { at: [17, 40], reach: 20, strength: 1 } })).toBe(1);
+});
+
+it('leaves out who is so far off the screen that nothing of theirs is on it', () => {
+  stand(-8, 20);
+  stand(-20, 20);
+  const fire = { at: [-13, 20], reach: 30, strength: 1 };
+  expect(pack({ lamps: undefined, fire })).toBe(1);
+});
+
+it('has the moon’s only out of the lamps’ light, and from no farther than theirs', () => {
+  const moonCast = { azimuth: 90, altitude: 30, shade: 1 };
+  const seen = (zoom: number, over: object = {}) =>
+    pack({ moonCast, shadows: 1, view: { ...frame().view, camera: { ...camera, zoom } }, ...over });
+  stand(44, 20);
+  expect(seen(20, { lamps: undefined })).toBe(1);
+  expect(out[15]).toBe(0);
+  expect(seen(20)).toBe(1);
+  expect(out[15]).toBeGreaterThan(0);
+  expect(seen(17.5)).toBe(0);
+  expect(seen(17.5, { lamps: undefined })).toBe(0);
+});
+
+it('takes a promenade’s pair, whose color lies between them from afar, for no light more', () => {
+  stand(44, 20);
+  const list = new Float32Array(17);
+  list.set([420, 200, 0, 0, ROW_PAIR.radius, 0, 3.6, 1]);
+  const colored = () => ({ list, stride: 17, count: 1 });
+  expect(pack({ colored, lamps: [lamp(-3), lamp(7)] })).toBe(2);
+  expect(out[12]).toBeGreaterThan(0);
+  expect(out[STRIDE + 12]).toBeGreaterThan(0);
 });
 
 const draw = (over: object = {}) => drawLampShadows(gl, programs, targets, frame(over));

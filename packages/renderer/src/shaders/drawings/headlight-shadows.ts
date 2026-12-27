@@ -96,7 +96,7 @@ void main() {
   int glyph = int(was.a * 255.0 + 0.5) & 127;
   float dark = clamp(1.7 * (here.g - here.r), 0.0, 1.0);
   // The shadow of a lamp (lamp-shadows.ts) is on the ground, too.
-  bool someone = was != texelFetch(u_ground, at, 0) && !inked(was.rgb);
+  bool someone = was != texelFetch(u_ground, at, 0) && !(inked(was.rgb) && (glyph == '%' || glyph == ':'));
   bool line = glyph == '|' || glyph == '/' || glyph == '\\' || glyph == '_' || glyph == '-' || glyph == '=' || glyph == '#';
   if (dark > 0.12 + 0.3 * dice) {
     // Who stands in it and the lines of a street are darker, and stay what they are.

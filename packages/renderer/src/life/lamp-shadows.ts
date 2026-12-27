@@ -22,6 +22,8 @@ export const LAMP_SHADE = {
   around: 0.09,
   /** Between two lamps each takes less than half of the light, but both shadows are seen. */
   share: 0.5,
+  /** By how much the last of them has to outshine the next, or it fades: else one would jump to where the other is. */
+  ahead: 0.3,
   /** From how much light on there is one, to where it is all there. */
   from: [0.04, 0.2],
   /** The dark of the one that a full moon throws, where no lamp outshines it. */
@@ -50,7 +52,7 @@ export type Light = {
   both: boolean;
   /** Its light is colored, and put on the characters after whoever moves (screens/draw.ts). */
   wash: boolean;
-  /** It comes out of a building all round, whose walls don't stop it. */
+  /** It comes out of a building all round, whose own walls don't stop it. */
   inside: boolean;
   /** Whoever stands right at it carries it. */
   carried: boolean;
@@ -58,20 +60,21 @@ export type Light = {
   soft: boolean;
 };
 
-/** How much of a light comes to a place, 0-1 and more, and from where. */
+/** How much of a light comes to a place, 0-1 and more, and from where, if any does. */
 export type Ray = { light: number; fromX: number; fromY: number; far: number };
-const none: Ray = { light: 0, fromX: 0, fromY: 0, far: 0 };
+const NONE: Ray = { light: 0, fromX: 0, fromY: 0, far: 0 };
 
 /** The same sums as the shaders that draw it: a pool of the cells (life/lights.ts), or a `wash`. */
 export function rayTo(light: Light, x: number, y: number, ray: Ray): Ray {
+  ray.light = 0;
   const [dx, dy] = [x - light.x, y - light.y];
   const wide = light.reach + light.half;
-  if (Math.abs(dx) > wide || Math.abs(dy) > wide) return Object.assign(ray, none);
+  if (Math.abs(dx) > wide || Math.abs(dy) > wide) return ray;
   const { wayX, wayY, half, reach } = light;
   const round = !wayX && !wayY;
   let front = dx * wayX + dy * wayY;
   if (light.both) front = Math.abs(front);
-  if (!round && front <= 0) return Object.assign(ray, none);
+  if (!round && front <= 0) return ray;
   // From the nearest part of a wide one.
   const side = dx * wayY - dy * wayX;
   const part = round ? 0 : Math.max(-half, Math.min(half, side));
@@ -103,11 +106,13 @@ export type TellShade = (
   dark: number,
   wash: number,
   of: Light | undefined,
+  /** The how manieth of theirs it is, from 0 on. */
+  rank: number,
 ) => void;
 
-const rays: Ray[] = Array.from({ length: LAMP_SHADE.each }, () => ({ ...none }));
+const rays: Ray[] = Array.from({ length: LAMP_SHADE.each }, () => ({ ...NONE }));
 const lights: (Light | undefined)[] = [];
-let spare: Ray = { ...none };
+let spare: Ray = { ...NONE };
 
 /**
  * Tells `each` shadow of somebody at `x`, `y` whose top is so `tall`: those of the brightest lights
@@ -122,7 +127,8 @@ export function shadesOf(
   moon: { east: number; south: number; dark: number } | undefined,
   each: TellShade,
 ) {
-  let [sum, found] = [0, 0];
+  // `next`: the brightest one that has no shadow for all the others.
+  let [sum, found, next, rank] = [0, 0, 0, 0];
   for (let i = 0; i < count; i++) {
     const light = all[i]!;
     const ray = rayTo(light, x, y, spare);
@@ -131,7 +137,11 @@ export function shadesOf(
     if (light.soft) continue;
     let at = Math.min(found, LAMP_SHADE.each);
     while (at && rays[at - 1]!.light < ray.light) at--;
-    if (at === LAMP_SHADE.each) continue;
+    if (at === LAMP_SHADE.each) {
+      next = Math.max(next, ray.light);
+      continue;
+    }
+    if (found === LAMP_SHADE.each) next = Math.max(next, rays[found - 1]!.light);
     // The last one makes room, and is the next to be filled.
     spare = rays.pop()!;
     rays.splice(at, 0, ray);
@@ -139,17 +149,18 @@ export function shadesOf(
     found = Math.min(found + 1, LAMP_SHADE.each);
     lights.length = found;
   }
-  const { around, share, from } = LAMP_SHADE;
+  const { around, share, from, ahead } = LAMP_SHADE;
   for (let i = 0; i < found; i++) {
     const { light, fromX, fromY, far } = rays[i]!;
-    const dark = (light / (sum + around)) ** share * ramp(light, ...from);
+    let dark = (light / (sum + around)) ** share * ramp(light, ...from);
+    if (next && i === found - 1) dark *= ramp(1 - next / light, 0, ahead);
     if (dark < 0.1 || far < 0.05) continue;
     const of = lights[i]!;
     const falls = fallOf(far, of.high, tall) / far;
-    each((x - fromX) * falls, (y - fromY) * falls, dark, of.wash ? dark : 0, of);
+    each((x - fromX) * falls, (y - fromY) * falls, dark, of.wash ? dark : 0, of, rank++);
   }
   lights.length = 0;
   if (!moon) return;
   const dark = moon.dark * (1 - ramp(sum, 0.02, 0.25));
-  if (dark > 0.1) each(moon.east, moon.south, dark, 0, undefined);
+  if (dark > 0.1) each(moon.east, moon.south, dark, 0, undefined, rank);
 }

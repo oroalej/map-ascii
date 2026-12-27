@@ -55,6 +55,14 @@ it('gives one for each lamp near, fainter than that of a lamp alone, and for the
   expect(kept).toEqual([1, 0.9, 0.7].slice(0, LAMP_SHADE.each));
 });
 
+it('fades the last one as the next light gets as bright, so that none jumps from one to the other', () => {
+  const four = (bright: number) =>
+    shades(0, 0, [0.95, 0.9, 0.7, bright].map((bright, i) => lamp({ x: 3, y: i - 2, bright }))); // prettier-ignore
+  expect(four(0.2)[2]!.dark).toBeGreaterThan(0.4);
+  expect(four(0.6)[2]!.dark).toBeLessThan(four(0.2)[2]!.dark);
+  expect(four(0.69)).toHaveLength(2);
+});
+
 it('is not of a bulb whoever carries it, nor of the light that is everywhere, which only thins it', () => {
   const bulb = lamp({ carried: true });
   expect(shades(0.5, 0, [bulb])).toEqual([]);

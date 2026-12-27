@@ -31,7 +31,7 @@ layout(location = 0) in vec2 a_at;     // the middle of whoever casts it, in cha
 layout(location = 1) in vec4 a_reach;  // how far they go along and across, from there
 layout(location = 2) in vec3 a_high;   // from how high to how high they are, m; and their Flag if all of them is hidden at once
 layout(location = 3) in vec4 a_fall;   // how far it falls to a m of height, in characters; how dark it is; and of that light's color
-layout(location = 4) in vec4 a_light;  // where the light is, in characters, how far it reaches, m, and whether walls stop it
+layout(location = 4) in vec4 a_light;  // where the light is, in characters, how far it reaches, m, and 1, or 0 if it shines out of a house
 uniform vec2 u_slots;
 uniform sampler2D u_subClass;
 uniform float u_perMeter;
@@ -54,9 +54,14 @@ void main() {
   gl_Position = vec4(2.0, 2.0, 0.0, 1.0);
   int flags = int(a_high.z);
   if (flags > 0 && covered(a_at * u_box - u_offset, flags)) return;
-  if (a_light.w > 0.0)
-    for (int i = 1; i < ${LOOKS.light}; i++)
-      if (walled(mix(a_light.xy, a_at, float(i) / ${float(LOOKS.light)}))) return;
+  // What shines out of a house has its own walls behind it, but not those of the next one.
+  bool outside = a_light.w > 0.0;
+  if (a_light.z > 0.0)
+    for (int i = 1; i < ${LOOKS.light}; i++) {
+      bool wall = walled(mix(a_light.xy, a_at, float(i) / ${float(LOOKS.light)}));
+      if (wall && outside) return;
+      outside = outside || !wall;
+    }
   vec2 reach = abs(a_reach.xy) + abs(a_reach.zw), start = a_fall.xy * a_high.x, fall = a_fall.xy * (a_high.y - a_high.x);
   // It ends at a wall.
   for (int i = 1; i <= ${LOOKS.shadow}; i++) {
