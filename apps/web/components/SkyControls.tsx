@@ -1,6 +1,6 @@
 'use client';
 
-import type { RainChoice, WindChoice } from '@atlas/renderer';
+import type { WindChoice } from '@atlas/renderer';
 import {
   seasonalWind,
   windArrow,
@@ -11,10 +11,13 @@ import {
 import { useReducedMotion } from '@/lib/motion';
 import {
   minutesOf,
+  pickRain,
   RAIN_CHOICES,
+  skyRain,
   TIME_CHOICES,
   useLifeStore,
   WIND_CHOICES,
+  type SkyRain,
   type TimeChoice,
 } from '@/state/life';
 import { useMoment } from '@/state/timeline';
@@ -44,31 +47,40 @@ const TIME_TITLES: Partial<Record<TimeChoice, string>> = {
   sunset: 'Watch the sun go down over the city. Pick it again to see it again.',
 };
 
-const WIND_TITLES: Record<WindChoice, string> = {
+type Wind = Exclude<WindChoice, 'storm'>;
+/** The winds to pick by themselves: a storm is picked as the rain that it is. */
+const WINDS = WIND_CHOICES.filter((wind): wind is Wind => wind !== 'storm');
+const WIND_TITLES: Record<Wind, string> = {
   live: "The season's wind in the city",
   calm: 'A calm day',
   breeze: 'A breeze',
   gusty: 'Gusty',
-  storm: 'A storm, with lightning',
 };
 
-export const RAIN_LABELS: Record<RainChoice, string> = {
+/** From the lightest to the hardest, and then the one that needs the sun. */
+const RAINS: readonly SkyRain[] = RAIN_CHOICES.flatMap((rain) =>
+  rain === 'downpour' ? [rain, 'storm' as const] : [rain],
+);
+
+export const RAIN_LABELS: Record<SkyRain, string> = {
   live: 'Live',
   none: 'None',
   overcast: 'Overcast',
   drizzle: 'Drizzle',
   steady: 'Steady',
   downpour: 'Downpour',
+  storm: 'Storm',
   sunshower: 'In sunshine',
 };
 
-const RAIN_TITLES: Record<RainChoice, string> = {
+const RAIN_TITLES: Record<SkyRain, string> = {
   live: 'Showers and gray days that come and go by themselves, as often as in the city that month',
   none: 'No rain',
   overcast: 'A dry gray day: soft light, and no shadows',
   drizzle: 'Fine drops from a low gray sky',
   steady: 'Rain that goes on evenly',
   downpour: 'A cloudburst: water runs down the streets',
+  storm: 'The hardest rain, with strong wind and lightning',
   sunshower: 'Rain while the sun shines',
 };
 
@@ -118,7 +130,7 @@ export function TimeControl() {
 
 /**
  * The wind over grass, trees and water, with an arrow the way the season's wind blows and what that
- * is called in the city.
+ * is called in the city. In a storm none is the chosen one, as the storm brings its own.
  */
 export function WindControl({
   climate,
@@ -136,47 +148,54 @@ export function WindControl({
       label="Wind"
       mark={`${windArrow(seasonalWind(climate, month).from)}${name ? ` ${name}` : ''}`}
       value={wind}
-      options={WIND_CHOICES.map((value) => ({
+      options={WINDS.map((value) => ({
         value,
         label: capitalize(value),
         title: WIND_TITLES[value],
       }))}
       disabled={reduced}
-      note={reduced ? 'Still while your system asks for reduced motion.' : undefined}
+      note={
+        reduced
+          ? 'Still while your system asks for reduced motion.'
+          : wind === 'storm'
+            ? 'Storm wind'
+            : undefined
+      }
+      // Beside the choices: a line of its own would move the rain from under the pointer.
+      layout={wind === 'storm' && !reduced ? styles.beside : undefined}
+      title={wind === 'storm' ? 'The storm brings its own wind. Pick one to end it.' : undefined}
       onChoose={(next) => useLifeStore.setState({ wind: next })}
     />
   );
 }
 
-/** What falls. The live rain also says what is falling. */
+/** What falls, up to a storm. The live rain also says what is falling. */
 export function RainControl({ showers }: { showers: boolean }) {
-  const rain = useLifeStore((s) => s.rain) ?? 'live';
+  const rain = useLifeStore(skyRain);
   const wind = useLifeStore((s) => s.wind);
   const reduced = useReducedMotion();
   const falls = useRain();
   const note = reduced
     ? 'None while your system asks for reduced motion.'
-    : wind === 'storm'
-      ? 'The storm brings its own.'
-      : rain === 'sunshower' && falls === 'drizzle'
-        ? 'The sun is down, so it only drizzles.'
-        : rain !== 'live'
-          ? undefined
-          : wind !== 'live' && showers
-            ? 'Showers come with the live wind.'
-            : falls && PASSING[falls];
+    : rain === 'sunshower' && falls === 'drizzle'
+      ? 'The sun is down, so it only drizzles.'
+      : rain !== 'live'
+        ? undefined
+        : wind !== 'live' && showers
+          ? 'Showers come with the live wind.'
+          : falls && PASSING[falls];
   return (
     <Choices
       label="Rain"
       value={rain}
-      options={RAIN_CHOICES.map((value) => ({
+      options={RAINS.map((value) => ({
         value,
         label: RAIN_LABELS[value],
         title: RAIN_TITLES[value],
       }))}
-      disabled={reduced || wind === 'storm'}
+      disabled={reduced}
       note={note}
-      onChoose={(next) => useLifeStore.setState({ rain: next })}
+      onChoose={(next) => useLifeStore.setState((prefs) => pickRain(prefs, next))}
     />
   );
 }
