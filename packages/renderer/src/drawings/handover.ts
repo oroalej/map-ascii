@@ -24,7 +24,7 @@ export const HANDOVER = {
   zooms: 0.4,
 } as const;
 
-const handoverFragment = /* glsl */ `#version 300 es
+export const handoverFragment = /* glsl */ `#version 300 es
 precision highp float;
 precision highp int;
 precision highp sampler2D;
