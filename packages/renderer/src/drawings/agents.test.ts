@@ -13,7 +13,7 @@ import { metersPerCssPx, placeGrid, type View } from '../grid';
 import { PUFF_STRIDE, puffLook } from '../life/exhaust';
 import { headwear } from '../life/headwear';
 import { ProcessionGlyph } from '../life/procession-glyphs';
-import type { PersonLook } from '../life/people';
+import { type PersonLook, walkFlap } from '../life/people';
 import { parasolsOn, pointedAgent } from '../life/pointed';
 import type { VisibleAgent } from '../life/simulate';
 import { TOW_BED, type Towing } from '../life/crash-look';
@@ -1752,9 +1752,12 @@ it('has whoever a pothole splashed drip on the ground, in darker clothes', () =>
     for (let i = 0; i < 90; i++) {
       const over = { inspectionId: 71034, soaked: 1, people: [{ ...look, figure }] };
       const all = draw(frameOf([agent((speed * i) / 30, 0, over)], {}, { time: 200 + i / 30 }));
-      const [body, fallen] = [all.at(-1)!, all.slice(0, -1)];
+      const [body, fallen] = [
+        all.at(-1)!,
+        all.filter((one) => isDrop(one) && one.stamp[9] === Role.paint),
+      ];
       expect([isDrop(body), body.hidden]).toEqual([false, false]);
-      const whole = fallen.every((one) => isDrop(one) && !(one.col % 1) && !(one.row % 1));
+      const whole = fallen.every((one) => !(one.col % 1) && !(one.row % 1));
       expect(whole).toBe(true);
       const flat = passes.find(({ off }) => off === (Marked.trees | Marked.stands))?.count ?? 0;
       most = Math.max(most, fallen.length - flat);
@@ -1873,8 +1876,39 @@ const person = (over: Partial<PersonLook> = {}): Partial<VisibleAgent> => ({
 it('swings the arms and legs of whoever walks through four steps', () => {
   for (const figure of ['adult', 'child', 'pole-buckets', 'basket'] as const) {
     const steps = [0, 2, 1, 3].map((flap) => looks(person({ figure, flap }), 0)[0]);
-    expect(new Set(steps).size, figure).toBe(4);
+    // Between two steps nothing but their body is to be seen, and what they carry sways.
+    expect(new Set(steps).size, figure).toBeGreaterThanOrEqual(3);
   }
+});
+
+it('has hands and feet slide past a body that stays as it is, and a foot stay where it is put', () => {
+  glide();
+  const at = (i: number) => {
+    const far = (1.2 * Math.min(i, 120)) / 30;
+    const who = { ...person({ flap: walkFlap(far, 0.6) }), flap: walkFlap(far, 0.6) };
+    return draw(frameOf([agent(far, 0, { ...who, inspectionId: 72400 })], {}, { time: 500 + i / 30 })); // prettier-ignore
+  };
+  /** What the one character of a hand or a foot is, or nothing if it is more than that. */
+  const limb = ({ cols, stamp }: Instance) => (cols === 3 ? stamp[9] : undefined);
+  const seen = Array.from({ length: 160 }, (_, i) => at(i));
+  const walks = seen.slice(15, 120);
+  // Their body is laid out over the rest of them, and is as large all the way.
+  expect(new Set(walks.map((all) => `${all.at(-1)!.cols}x${all.at(-1)!.rows}`))).toEqual(new Set(['9x5'])); // prettier-ignore
+  for (const role of [Role.wheel, Role.skin]) {
+    const places = walks.map((all) => all.filter((one) => limb(one) === role).map(({ col }) => col)); // prettier-ignore
+    let stood = 0;
+    for (const [i, now] of places.entries()) {
+      expect(now).toHaveLength(2);
+      if (!i) continue;
+      const moved = now.map((col, one) => col - places[i - 1]![one]!);
+      for (const by of moved) expect(Math.abs(by)).toBeLessThan(0.75);
+      stood += +moved.some((by) => Math.abs(by) < 0.2);
+    }
+    // One foot or the other is on the ground, and the ground goes by under nobody's.
+    if (role === Role.wheel) expect(stood).toBeGreaterThan(0.95 * (places.length - 1));
+  }
+  // Whoever has come to a halt has them under their body.
+  expect(seen.at(-1)!).toHaveLength(1);
 });
 
 it('has whoever waits look around in their own time, and nobody while the clock stands at 0', () => {
@@ -3339,7 +3373,7 @@ it('has a farmer out in a straw hat always, and never with a bag, a backpack or 
       expect(headwear(figure, 'farmer', who)).toBe('straw');
   // From above it is the hat that shows, round their head.
   expect(ARTS.hat[0]![0]).toEqual([['O', 'c']]);
-  expect(layered([ARTS.adult[0]![0]!, ARTS.hat[0]![0]!])[1]![0][2]).toBe('O');
+  expect(layered([ARTS.adult[0]![0]!, ARTS.hat[0]![0]!])[1]![0][3]).toBe('O');
 });
 
 /** What those cast: the middle, along, across, and from how high to how high, m. */

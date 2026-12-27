@@ -14,120 +14,120 @@ import { ARTS, figuresOf, layered, type Figure } from '../../drawings/stamps';
 const TEXT = String.raw`
 $ reaps
     --o   :     lls  
- =##O     :  uppc    
+ =88O     :  uppc    
     -o)   :     lsh  
 -
     -o%   :     lsb  
- =##O-o(  :  uppclsh 
+ =88O-o(  :  uppclsh 
     "     :     l    
 -
  *%o-     :  bbsl    
- =##O     :  uppc    
+ =88O     :  uppc    
     -o)   :     lsh  
 -
         :        
   o o)  :   s sh 
   |O|   :   lcl  
-  ###   :   ppp  
+  888   :   ppp  
    "    :    u   
 -
   %     :   b    
   oo(   :   ssh  
   |O"   :   lcl  
-  ###   :   ppp  
+  888   :   ppp  
    "    :    u   
 -
         :        
  *  o)  :  b  sh 
  %oO|   :  bscl  
-  ###   :   ppp  
+  888   :   ppp  
    "    :    u   
 -
       o   :       s  
      /    :      l   
     O-o)  :     clsh 
-  ##      :   pp     
+  88      :   pp     
  =        :  u       
 -
       %   :       b  
      oo(  :      ssh 
     O-    :     cl   
-  ##      :   pp     
+  88      :   pp     
  =        :  u       
 -
   *       :   b      
   %o-     :   bsl    
     O-o)  :     clsh 
-  ##      :   pp     
+  88      :   pp     
  =        :  u       
 =
     o   :     s  
- =#O-)  :  upclh 
+ =8O-)  :  upclh 
         :        
 -
     o%  :     sb 
- =#O(   :  upch  
+ =8O(   :  upch  
         :        
 -
  %o     :  bs    
- =#O-)  :  upclh 
+ =8O-)  :  upclh 
         :        
 -
  o )  :  s h 
- #O#  :  pcp 
+ 8O8  :  pcp 
   "   :   u  
 -
  o(   :  sh  
- #O#  :  pcp 
+ 8O8  :  pcp 
   "   :   u  
 -
    )  :    h 
-%#O#  : bpcp 
+%8O8  : bpcp 
   "   :   u  
 -
    o  :    s 
   O-) :   clh
- #    :  p   
+ 8    :  p   
 -
    %  :    b 
   O(  :   ch 
- #    :  p   
+ 8    :  p   
 -
  %    :  b   
   O-) :   clh
- #    :  p   
+ 8    :  p   
 =
- #O)  :  pch 
+ 8O)  :  pch 
 -
- #O(  :  pch 
+ 8O(  :  pch 
 -
- #O,  :  pcb 
+ 8O,  :  pcb 
 -
   ) :   h
  O  :  c 
- #  :  p 
+ 8  :  p 
 -
  (  :  h 
  O  :  c 
- #  :  p 
+ 8  :  p 
 -
     :    
 %O  : bc 
- #  :  p 
+ 8  :  p 
 -
     :    
  O) :  ch
-#   : p  
+8   : p  
 -
   ( :   h
  O  :  c 
-#   : p  
+8   : p  
 -
 %   : b  
  O  :  c 
-#   : p  
+8   : p  
 =
-#O  : pc 
+8O  : pc 
 -
   :  
 O : c
@@ -139,89 +139,89 @@ O : c
 =
 o : p
 $ picks
-   ##-o   :    ppls  
+   88-o   :    ppls  
  (%)O     :  abac    
-   ##     :    pp    
+   88     :    pp    
 -
-   ##     :    pp    
+   88     :    pp    
  (%)O     :  abac    
-   ##-o   :    ppls  
+   88-o   :    ppls  
 -
-   ##-    :    ppl   
+   88-    :    ppl   
  (%)O     :  abac    
- 'o##     :  bspp    
+ 'o88     :  bspp    
 -
         :        
  o      :  s     
- ##O##  :  ppcpp 
+ 88O88  :  ppcpp 
   (%)   :   aba  
         :        
 -
         :        
      o  :      s 
- ##O##  :  ppcpp 
+ 88O88  :  ppcpp 
   (%)   :   aba  
         :        
 -
         :        
         :        
- ##O##  :  ppcpp 
+ 88O88  :  ppcpp 
   (%)o  :   abas 
     '   :     b  
 -
           :          
-   ##/o   :    ppls  
-   #O#    :    pcp   
- (%)##    :  abapp   
+   88/o   :    ppls  
+   8O8    :    pcp   
+ (%)88    :  abapp   
           :          
 -
           :          
-   ##     :    pp    
-   #O#-o  :    pcpls 
- (%)##    :  abapp   
+   88     :    pp    
+   8O8-o  :    pcpls 
+ (%)88    :  abapp   
           :          
 -
           :          
-   ##/    :    ppl   
-   #O#    :    pcp   
- (%)##    :  abapp   
+   88/    :    ppl   
+   8O8    :    pcp   
+ (%)88    :  abapp   
   'o      :   bs     
 =
-  #-o   :   pls  
+  8-o   :   pls  
  (%O    :  abc   
-  #     :   p    
+  8     :   p    
 -
-  #     :   p    
+  8     :   p    
  (%O    :  abc   
-  #-o   :   pls  
+  8-o   :   pls  
 -
-  #-    :   pl   
+  8-    :   pl   
  (%O    :  abc   
- '#     :  bp    
+ '8     :  bp    
 -
  o    :  s   
- #O#  :  pcp 
+ 8O8  :  pcp 
   %   :   b  
 -
    o  :    s 
- #O#  :  pcp 
+ 8O8  :  pcp 
   %   :   b  
 -
       :      
- #O#  :  pcp 
+ 8O8  :  pcp 
   %'  :   bs 
 -
- #-o  :  pls 
- #O#  :  pcp 
- %#   :  bp  
+ 8-o  :  pls 
+ 8O8  :  pcp 
+ %8   :  bp  
 -
- #    :  p   
- #O-o :  pcls
- %#   :  bp  
+ 8    :  p   
+ 8O-o :  pcls
+ %8   :  bp  
 -
- #-   :  pl  
- #O#  :  pcp 
-'%#   : sbp  
+ 8-   :  pl  
+ 8O8  :  pcp 
+'%8   : sbp  
 =
  %O'  :  bcs 
 -
@@ -266,120 +266,120 @@ O : c
 o : p
 $ cuts
     --o   :     lls  
- =##O     :  uppc    
+ =88O     :  uppc    
   /o-     :   hsl    
 -
     --o   :     lls  
- =##O     :  uppc    
+ =88O     :  uppc    
     -o--  :     lshh 
 -
     -o|   :     lsa  
- =##O |   :  uppc a  
+ =88O |   :  uppc a  
     -o|   :     lsa  
 -
         :        
   o     :   s    
   |O    :   lc   
-  ###o  :   ppps 
+  888o  :   ppps 
    " \  :    u h 
 -
     |   :     h  
   o o   :   s s  
   |O|   :   lcl  
-  ###   :   ppp  
+  888   :   ppp  
    "    :    u   
 -
         :        
 =o===o= : asaaasa
   |O|   :   lcl  
-  ###   :   ppp  
+  888   :   ppp  
    "    :    u   
 -
       o   :       s  
      /    :      l   
     O     :     c    
-  ##-o    :   ppls   
+  88-o    :   ppls   
  =    \   :  u    h  
 -
       o   :       s  
      / /  :      l h 
     O-o   :     cls  
-  ##      :   pp     
+  88      :   pp     
  =        :  u       
 -
     \     :     a    
      o\   :      sa  
     O-o\  :     clsa 
-  ##      :   pp     
+  88      :   pp     
  =        :  u       
 =
     o   :     s  
- =#O    :  upc   
+ =8O    :  upc   
   /     :   h    
 -
     o   :     s  
- =#O--  :  upclh 
+ =8O--  :  upclh 
         :        
 -
     o|  :     sa 
- =#O |  :  upc a 
+ =8O |  :  upc a 
     o|  :     sa 
 -
  o    :  s   
- #O#  :  pcp 
+ 8O8  :  pcp 
   "\  :   uh 
 -
  o |  :  s h 
- #O#  :  pcp 
+ 8O8  :  pcp 
   "   :   u  
 -
 =o=o= : asasa
- #O#  :  pcp 
+ 8O8  :  pcp 
   "   :   u  
 -
    o  :    s 
   O   :   c  
- # \  :  p h 
+ 8 \  :  p h 
 -
    o/ :    sh
   O-  :   cl 
- #    :  p   
+ 8    :  p   
 -
   \   :   a  
   O\  :   ca 
- #  \ :  p  a
+ 8  \ :  p  a
 =
- #O'  :  pch 
+ 8O'  :  pch 
 -
- #O-  :  pch 
+ 8O-  :  pch 
 -
- #O|  :  pca 
+ 8O|  :  pca 
 -
     :    
  O  :  c 
- #\ :  ph
+ 8\ :  ph
 -
   | :   h
  O  :  c 
- #  :  p 
+ 8  :  p 
 -
 === : aaa
  O  :  c 
- #  :  p 
+ 8  :  p 
 -
     :    
  O  :  c 
-# \ : p h
+8 \ : p h
 -
   / :   h
  O  :  c 
-#   : p  
+8   : p  
 -
  \  :  a 
  O\ :  ca
-#   : p  
+8   : p  
 =
-#O  : pc 
+8O  : pc 
 -
   :  
 O : c
@@ -392,44 +392,44 @@ O : c
 o : p
 $ gathers
     --o   :     lls  
- =##O     :  uppc    
+ =88O     :  uppc    
     --o   :     lls  
 -
         :        
   o o   :   s s  
   |O|   :   lcl  
-  ###   :   ppp  
+  888   :   ppp  
    "    :    u   
 -
       o   :       s  
      /    :      l   
     O-o   :     cls  
-  ##      :   pp     
+  88      :   pp     
  =        :  u       
 =
     o   :     s  
- =#O    :  upc   
+ =8O    :  upc   
     o   :     s  
 -
  o o  :  s s 
- #O#  :  pcp 
+ 8O8  :  pcp 
   "   :   u  
 -
    o  :    s 
   O-o :   cls
- #    :  p   
+ 8    :  p   
 =
- #O"  :  pcs 
+ 8O"  :  pcs 
 -
 " " : s s
  O  :  c 
- #  :  p 
+ 8  :  p 
 -
   " :   s
  O  :  c 
-#   : p  
+8   : p  
 =
-#O  : pc 
+8O  : pc 
 -
   :  
 O : c
@@ -441,40 +441,40 @@ O : c
 =
 o : p
 $ stretches
- <#   :  lp  
+ <8   :  lp  
   O   :   c  
- <#   :  lp  
+ <8   :  lp  
 -
       :      
- #O#  :  pcp 
+ 8O8  :  pcp 
  v v  :  l l 
 -
- ##   :  pp  
- #O#  :  pcp 
- <v#  :  llp 
+ 88   :  pp  
+ 8O8  :  pcp 
+ <v8  :  llp 
 =
 <   : l  
  O  :  c 
 <   : l  
 -
       :      
- #O#  :  pcp 
+ 8O8  :  pcp 
   v   :   l  
 -
- #    :  p   
+ 8    :  p   
   O   :   c  
-  v#  :   lp 
+  v8  :   lp 
 =
- #  :  p 
+ 8  :  p 
  O  :  c 
- #  :  p 
+ 8  :  p 
 -
     :    
-#O# : pcp
+8O8 : pcp
     :    
 -
     :    
-#O# : pcp
+8O8 : pcp
     :    
 =
 O : c

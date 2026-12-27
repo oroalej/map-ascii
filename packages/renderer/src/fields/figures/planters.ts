@@ -13,46 +13,46 @@ import { ARTS, figuresOf, layered, type Figure } from '../../drawings/stamps';
 const TEXT = String.raw`
 $ plants
        *  :        a 
-   (##O-, :    dppcsa
+   (88O-, :    dppcsa
           :          
 -
        *  :        a 
-   (##O-  :    dppcs 
+   (88O-  :    dppcs 
           :          
 -
       -*  :       sa 
-   (##O   :    dppc  
+   (88O   :    dppc  
           :          
 -
        *  :        a 
-   (##O)  :    dppcs 
+   (88O)  :    dppcs 
           :          
 -
      *    :      a   
-    #O    :     pc   
+    8O    :     pc   
           :          
 -
 * , : a a
 \O/ : lcl
-(#) : dpd
+(8) : dpd
     :    
     :    
 -
 * . : a s
 \O/ : lcl
-(#) : dpd
+(8) : dpd
     :    
     :    
 -
 *.  : as 
 \O) : lcl
-(#) : dpd
+(8) : dpd
     :    
     :    
 -
 *_  : as 
 \O/ : lcl
-(#) : dpd
+(8) : dpd
     :    
     :    
 -
@@ -64,65 +64,65 @@ $ plants
 -
     *   :     a  
     O-, :     csa
-  (#    :   dp   
+  (8    :   dp   
         :        
         :        
 -
     *   :     a  
     O-  :     cs 
-  (#    :   dp   
+  (8    :   dp   
         :        
         :        
 -
     *'  :     as 
     O   :     c  
-  (#    :   dp   
+  (8    :   dp   
         :        
         :        
 -
     *   :     a  
     O)  :     cs 
-  (#    :   dp   
+  (8    :   dp   
         :        
         :        
 -
         :        
    *    :    a   
-  #O    :   pc   
+  8O    :   pc   
         :        
         :        
 =
-  #O, :   pca
+  8O, :   pca
 -
-  #O- :   pcs
+  8O- :   pcs
 -
-  #O* :   pca
+  8O* :   pca
 -
-  #O) :   pcs
+  8O) :   pcs
 -
   O*  :   ca 
 -
  '  :  a 
 *O  : ac 
- #  :  p 
+ 8  :  p 
     :    
     :    
 -
  |  :  s 
 *O  : ac 
- #  :  p 
+ 8  :  p 
     :    
     :    
 -
     :    
 *O  : ac 
- #  :  p 
+ 8  :  p 
     :    
     :    
 -
  _  :  s 
 *O  : ac 
- #  :  p 
+ 8  :  p 
     :    
     :    
 -
@@ -134,25 +134,25 @@ $ plants
 -
     , :     a
    O  :    c 
-  #   :   p  
+  8   :   p  
       :      
       :      
 -
     - :     s
    O  :    c 
-  #   :   p  
+  8   :   p  
       :      
       :      
 -
   *   :   a  
    O  :    c 
-  #   :   p  
+  8   :   p  
       :      
       :      
 -
       :      
    O) :    cs
-  #   :   p  
+  8   :   p  
       :      
       :      
 -
@@ -162,37 +162,37 @@ $ plants
       :      
       :      
 =
-  #O' :   pca
+  8O' :   pca
 -
-  #O  :   pc 
+  8O  :   pc 
 -
-  #O  :   pc 
+  8O  :   pc 
 -
-  #O  :   pc 
+  8O  :   pc 
 -
   O   :   c  
 -
  '  :  a 
  O  :  c 
- #  :  p 
+ 8  :  p 
     :    
     :    
 -
     :    
  O  :  c 
- #  :  p 
+ 8  :  p 
     :    
     :    
 -
     :    
  O  :  c 
- #  :  p 
+ 8  :  p 
     :    
     :    
 -
     :    
  O  :  c 
- #  :  p 
+ 8  :  p 
     :    
     :    
 -
@@ -203,19 +203,19 @@ $ plants
     :    
 -
    O' :    ca
-  #   :   p  
+  8   :   p  
       :      
 -
    O  :    c 
-  #   :   p  
+  8   :   p  
       :      
 -
    O  :    c 
-  #   :   p  
+  8   :   p  
       :      
 -
    O  :    c 
-  #   :   p  
+  8   :   p  
       :      
 -
       :      
@@ -226,17 +226,17 @@ O : c
 =
 o : c
 $ stretches
- <#   :  pp  
+ <8   :  pp  
   O)  :   cp 
- <#   :  pp  
+ <8   :  pp  
 -
   _   :   p  
- #O#  :  pcp 
+ 8O8  :  pcp 
  v v  :  p p 
 -
- ##)  :  ppp 
- #O#  :  pcp 
- <##  :  ppp 
+ 88)  :  ppp 
+ 8O8  :  pcp 
+ <88  :  ppp 
 =
  <O)  :  pcp 
 -

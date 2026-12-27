@@ -67,6 +67,6 @@ export function block(
       }
       const coat = coats[Math.floor(own * 97) % coats.length]!;
       const cap = caps[Math.floor(own * 53) % caps.length]!;
-      stage.set(col, row, head ? (small ? 'o' : '@') : '#', head ? cap : mix(coat, 0, 0.12), On.land); // prettier-ignore
+      stage.set(col, row, head ? (small ? 'o' : '@') : '8', head ? cap : mix(coat, 0, 0.12), On.land); // prettier-ignore
     }
 }

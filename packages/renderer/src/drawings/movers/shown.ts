@@ -12,7 +12,9 @@ import {
   flagsOf,
   folk,
   isParkedCar,
+  KEY,
   lights,
+  limbOf,
   list,
   lowest,
   MARGIN,
@@ -48,7 +50,7 @@ export function shown(slots: readonly [number, number], standing = false, time =
     /** Those who have no room, and are gone in a moment. */
     leaves = new Set<number>(),
     over = new Set<number>();
-  const front = Array.from(order.subarray(0, count), (at) => at % 65536).reverse();
+  const front = Array.from(order.subarray(0, count), (at) => at % KEY).reverse();
   const apart = new Set(folk.map(({ from }) => from));
   /** Each character of an instance that is on the screen, by its place there. */
   const each = (one: number, visit: (place: number) => void) => {
@@ -71,7 +73,11 @@ export function shown(slots: readonly [number, number], standing = false, time =
   for (const vehicles of [true, false]) {
     // Birds are over everybody, and what lies flat is under them.
     const all = front.filter(
-      (one) => solid[one] === vehicles && !(flagsOf(one) & CellBit.bird) && !lowest[one],
+      (one) =>
+        solid[one] === vehicles &&
+        !(flagsOf(one) & CellBit.bird) &&
+        !lowest[one] &&
+        limbOf[one]! < 0,
     );
     taken.fill(0);
     const crowd = all.filter(crowds);
@@ -104,6 +110,13 @@ export function shown(slots: readonly [number, number], standing = false, time =
         if (!lights[one]) each(one, (place) => (bodies[place] ||= one + 1));
       } else each(one, (place) => bodies[place] && over.add(bodies[place] - 1));
     }
+  }
+  // Their hands and feet come and go with them.
+  for (let one = 0; one < count; one++) {
+    const whose = limbOf[one]!;
+    if (whose < 0) continue;
+    if (gone.has(whose)) gone.add(one);
+    else list[one * STRIDE + 2]! += list[whose * STRIDE + 2]! % 1;
   }
   // It is over everybody, but for those who are there for a while.
   const middle = (one: number, i: 0 | 1) =>

@@ -56,6 +56,9 @@ export const lowest: boolean[] = [];
 /** Whether each stays whole where it meets another of them (glide.ts `Mover`). */
 export const mixes: boolean[] = [];
 
+/** Which one each is a hand or a foot of (gait.ts), or -1. */
+export const limbOf: number[] = [];
+
 /** How long a shadow each has in the visitor's flashlight (flashlight.ts `Stander`), if any. */
 export const longs: number[] = [];
 
@@ -84,6 +87,9 @@ export const vapor: number[] = [];
 
 /** Into how many parts of a row those on foot are told apart by how far down they are. */
 const ROW_PARTS = 16;
+
+/** What `order` counts one part of a row as: under it is which of the instances it is. */
+export const KEY = 65536;
 
 /** What birds are drawn after, and by how many rows whoever is over all vehicles is before them. */
 export const OVER_ALL = 1 << 12,
@@ -179,12 +185,12 @@ export function again(most: number, [wide, tall]: readonly [number, number]) {
     }
     if (!met) continue;
     grow();
-    order[count] = count;
+    order[count] = KEY + count;
     drawn[count] = drawn[one]!;
     forms[count] = forms[one];
     solid[count] = stands[count] = true;
     lowest[count] = false;
-    rides[count] = -1;
+    rides[count] = limbOf[count] = -1;
     longs[count] = 0;
     [owners[count], opens[count], ids[count]] = [owners[one]!, opens[one]!, ids[one]];
     list.copyWithin(count * STRIDE, from, from + STRIDE);
@@ -272,8 +278,13 @@ export function add(
     row = Math.round(v);
   if (pen.glides) {
     pen.anchor ??= [u, v, inPx(pen, u, 0), inPx(pen, v, 1)];
-    col = pen.anchor[2] + Math.round(u - pen.anchor[0] + TIE);
-    row = pen.anchor[3] + Math.round(v - pen.anchor[1] + TIE);
+    const [across, down] = [u - pen.anchor[0], v - pen.anchor[1]];
+    col =
+      pen.anchor[2] +
+      (pen.limbOf >= 0 ? Math.round(across * box[0]) / box[0] : Math.round(across + TIE));
+    row =
+      pen.anchor[3] +
+      (pen.limbOf >= 0 ? Math.round(down * box[1]) / box[1] : Math.round(down + TIE));
   }
   if (col >= slots[0] || row >= slots[1] || col + cols <= 0 || row + rows <= 0) {
     if (casts) cast(pen, casts, col, row, cols, rows);
@@ -306,8 +317,9 @@ export function add(
   const over =
       pen.tied ?? (pen.flags & CellBit.bird ? OVER_ALL : pen.body ? (parked && !pen.alarmed ? 0 : 1 + pen.nearer) : pen.flags & Flag.whole ? row + rows + 1 + pen.nearer : pen.below ? 0 : 1); // prettier-ignore
   if (pen.tying) pen.tied = over;
-  // By parts of a row: of two who go down a street side by side, the same one stays in front.
-  order[count] = Math.floor(over * ROW_PARTS) * 65536 + count;
+  // By parts of a row: of two who go down a street side by side, the same one stays in front. Hands and
+  // feet are under all who are as far down.
+  order[count] = (Math.floor(over * ROW_PARTS) * 2 + +(pen.limbOf < 0)) * KEY + count;
   drawn[count] = slot!;
   forms[count] = form;
   solid[count] = pen.body;
@@ -317,6 +329,7 @@ export function add(
   stands[count] = pen.standing;
   lowest[count] = pen.flat;
   mixes[count] = pen.mingles;
+  limbOf[count] = pen.limbOf;
   longs[count] = pen.flags & (Flag.bare | CellBit.bird) ? 0 : pen.long;
   owners[count] = pen.owner;
   ids[count] = pen.who;
