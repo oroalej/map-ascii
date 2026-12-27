@@ -25,6 +25,12 @@ export const HALVED = 254;
 /** What a side has no picture by, in the second look: it is seen through from there. */
 export const NOTHING = 255;
 
+/** From so far below 0 on what is `lit` is so in parts (drawings/upright.ts `patterned`). */
+export const PATTERNED = 2;
+/** How many parts, and in how many steps over the darkest, which is so bright. */
+export const PATTERN = { across: 4, down: 2, steps: 6 } as const;
+const DARKEST = 0.45;
+
 /** From how many rows on that the edge of a board leans out the words that hang from it are read, and not its own. */
 const UNDER = 5;
 
@@ -49,7 +55,7 @@ flat out int v_tint;
 flat out vec4 v_ends;                  // of a line, canvas px; or where the middle of an unstretched picture is, characters, and how its rows go on
 flat out vec4 v_feet;                  // and where its ends are over
 flat out vec2 v_high;                  // and how high they count as
-out vec4 v_on;                         // along and up a flat piece, how high that counts as
+out vec4 v_on;                         // along and down its picture on a flat piece, how high that counts as, and half how far along the piece
 out vec2 v_foot;                       // and what it is over
 ${tiltGlsl}
 ${flagGlsl}
@@ -156,6 +162,8 @@ void raise(int corner_, mat2 units, vec2 origin, float floor_, vec3 at, vec3 alo
     v_high = vec2(raised[from], raised[to]);
     v_feet = vec4(feet[from], feet[to]);
     v_picture.x = 0;
+    // Whether it is seen from its end to where it begins.
+    v_first.y = (from & 1) > (to & 1) ? 1 : 0;
     if (v_shine > 0.0) v_shine += 1.0;
     line(q, seen[from], seen[to]);
     return;
@@ -192,7 +200,7 @@ void raise(int corner_, mat2 units, vec2 origin, float floor_, vec3 at, vec3 alo
   // Its picture reads from left to right, and from the top, whichever way the piece lies.
   int corner = int(q.x) + 2 * int(q.y);
   bool back = abs(along.x) > abs(along.y) * 0.5 ? along.x < 0.0 : along.y < 0.0;
-  v_on = vec4(back ? 1.0 - q.x : q.x, 1.0 - q.y, raised[corner], halved ? q.x + q.y : 0.0);
+  v_on = vec4(back ? 1.0 - q.x : q.x, 1.0 - q.y, raised[corner], halved ? q.x + q.y : 0.5 * q.x);
   v_foot = feet[corner];
   gl_Position = vec4((seen[corner] + u_offset) / u_box / u_slots * 2.0 - 1.0, 0.0, 1.0);
 }
@@ -234,6 +242,20 @@ uniform float u_lamps;         // 0-1: how far the streetlights are on
 uniform float u_day;           // how light it is up there, 0-1, whatever it stands on
 uniform bool u_tells;          // for \`u_shown\`, not to be seen
 uniform bool u_over;           // right on what stands there already
+// How brightly what is lit in parts is, so far along it and down (drawings/upright.ts \`PATTERN\`).
+float partOf(vec2 at) {
+  int all_ = int(-v_shine - ${float(PATTERNED - 0.5)});
+  float steps[${PATTERN.across * PATTERN.down}];
+  for (int i = 0; i < ${PATTERN.across * PATTERN.down}; i++) {
+    steps[i] = float(all_ % ${PATTERN.steps + 1});
+    all_ /= ${PATTERN.steps + 1};
+  }
+  vec2 on = clamp(at * vec2(${PATTERN.across}.0, ${PATTERN.down}.0) - 0.5, vec2(0.0), vec2(${PATTERN.across - 1}.0, ${PATTERN.down - 1}.0));
+  ivec2 a = ivec2(on), b = min(a + 1, ivec2(${PATTERN.across - 1}, ${PATTERN.down - 1}));
+  vec2 t = on - vec2(a);
+  float upper = mix(steps[a.y * ${PATTERN.across} + a.x], steps[a.y * ${PATTERN.across} + b.x], t.x), lower = mix(steps[b.y * ${PATTERN.across} + a.x], steps[b.y * ${PATTERN.across} + b.x], t.x);
+  return mix(${float(DARKEST)}, 1.0, mix(upper, lower, t.y) / ${PATTERN.steps}.0);
+}
 void main() {
   ivec2 slot = ivec2(gl_FragCoord.xy);
   float higher = v_kind == ${Upright.line} ? 2.0 : fwidth(v_on.z);
@@ -242,6 +264,7 @@ void main() {
   vec4 one = vec4(v_ink, 0.0);
   int glyph;
   bool blank = false;
+  vec2 part = vec2(2.0 * v_on.w, v_on.y);
   if (v_kind == ${Upright.line}) {
     // One character to a row where it is steep, to a column where it is flat: the one whose middle is
     // on this part of it, so where one ends the next goes on.
@@ -272,6 +295,7 @@ void main() {
     } else if (v_picture.x > 0) glyph = v_picture.x;
     raised = mix(v_high.x, v_high.y, t) + (blank ? 0.0 : 0.2);
     foot = mix(v_feet.xy, v_feet.zw, t);
+    part = vec2(v_first.y > 0 ? 1.0 - t : t, 0.0);
   } else {
     ivec2 at = slot - v_first;
     if (v_kind == ${Upright.stamp}) {
@@ -307,8 +331,9 @@ void main() {
     if (sparked(seen)) discard;
     float light = lightOf(seen.rgb), day = clamp(0.35 + light * 1.8, mix(0.45, 0.95, u_day), 1.1) * v_light;
     // A flat piece that is lit, as a board by its lamps, is turned to the light by day.
-    float lit = v_kind == ${Upright.line} ? (v_shine < 0.0 ? -v_shine : v_shine - 1.0) : v_kind == ${Upright.sheet} ? v_shine : 0.0;
-    if (lit > 0.0) day = max(day, lit * max(u_lamps, u_day));
+    bool parts = v_shine <= -${float(PATTERNED)} && v_kind != ${Upright.stamp};
+    float lit = parts ? 1.0 : v_kind == ${Upright.line} ? (v_shine < 0.0 ? -v_shine : v_shine - 1.0) : v_kind == ${Upright.sheet} ? v_shine : 0.0;
+    if (lit > 0.0) day = max(day, lit * max(u_lamps * (parts ? partOf(part) : 1.0), u_day));
     if (glyph < 128) put(glyph, blank ? vec3(0.0) : one.rgb * day, seen);
     else {
       // As a lamp on a flat map is (shaders/drawings/streets.ts).

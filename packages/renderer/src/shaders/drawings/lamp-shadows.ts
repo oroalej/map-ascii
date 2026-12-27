@@ -42,7 +42,7 @@ export const LOOKED = { faint: 0.14, full: 0.6, moon: 0.4 } as const;
 
 /** Whether all of a wide light shines on a place, and not only the nearest part of it, as a home's window does. */
 const rowGlsl = /* glsl */ `
-bool rowOf(Lamp l) { return l.form == ${Form.panel} || l.form == ${Form.line} || l.form == ${Form.beam} || (l.form == ${Form.house} && l.widens > 0.0); }
+bool rowOf(Lamp l) { return l.form == ${Form.panel} || l.form == ${Form.flood} || l.form == ${Form.line} || l.form == ${Form.beam} || (l.form == ${Form.house} && l.widens > 0.0); }
 `;
 
 export const lampShadeVertex = /* glsl */ `#version 300 es
@@ -141,25 +141,29 @@ void main() {
   float facing = clamp(side, spread - l.across, l.across - spread);
   bool row = rowOf(l);
   vec2 front = l.at + l.way * clamp(dot(off, l.way), -l.along, l.along);
-  int inside = 0, under = 0;
+  // Of floodlights each has a part of the looks, that counts for as much as it gives there.
+  int under = 0, heads = l.form == ${Form.flood} ? int(l.heads) & 7 : 0;
+  float inside = 0.0, gives[4] = float[4](1.0, 1.0, 1.0, 1.0), all_ = 0.0;
+  for (int i = 0; i < heads; i++) all_ += gives[i] = floodOf(l, dot(off, l.way), side, headAt(l, i));
+  for (int i = 0; i < heads; i++) gives[i] *= float(heads) / max(all_, 0.0001);
   for (int i = 0; i < 12; i++) {
     vec2 here = at + ((vec2(i % 3, i / 3) + 0.5) / vec2(3.0, 4.0) - 0.5) * one - v_at;
     vec2 foot = v_own * here;
     if (v_high.x <= 0.0 && all(lessThan(abs(foot), vec2(1.0)))) under++;
     if (dark <= 0.02 || top <= v_high.x) continue;
     // A pair of headlights throws two; what is wide is looked at all along.
-    float along = l.lamps ? l.across * float((i & 1) * 2 - 1) : facing + spread * LOOKS[i].z;
+    float along = heads > 0 ? headAt(l, i % heads) : l.lamps ? l.across * float((i & 1) * 2 - 1) : facing + spread * LOOKS[i].z;
     vec2 lamp = (row ? front + aside * along : from) + 0.5 * l.size * LOOKS[i].xy;
     // How far the ray goes, in its own two ways, for each m it is higher.
     vec2 rise = v_own * (moon ? -l.way : (lamp - v_at - here) / l.high);
     rise = mix(rise, vec2(1e-5), lessThan(abs(rise), vec2(1e-5)));
     vec2 enters = (-1.0 - foot) / rise, leaves_ = (1.0 - foot) / rise, first = min(enters, leaves_), last = max(enters, leaves_);
-    if (max(max(first.x, first.y), v_high.x) <= min(min(last.x, last.y), top)) inside++;
+    if (max(max(first.x, first.y), v_high.x) <= min(min(last.x, last.y), top)) inside += heads > 0 ? gives[i % heads] : 1.0;
   }
   // Behind a lamp's own post it is as many times as wide as it lies farther off than that.
   float times = moon ? 1.0 : max(length(at - from) / max(length(v_at - from), 0.1), 1.0);
   float gain = clamp(${float(THIN.characters)} * min(one.x, one.y) / (v_thin * times), 1.0, ${float(THIN.most)});
-  float part = min(float(inside) / 12.0 * gain, 1.0);
+  float part = min(inside / 12.0 * gain, 1.0);
   dark *= part;
   if (dark > 0.0) {
     float dice = float(cellHash(site() + ivec2(53, 19)) & 255u) / 256.0;

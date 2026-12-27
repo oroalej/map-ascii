@@ -6,7 +6,7 @@
  * night go by, its `darkOf`.
  */
 import { SUB } from '../../glyphs/select';
-import { Form, LAMP_SHADE, SPILL } from '../../life/lamp-shadows';
+import { FLOODS, Form, LAMP_SHADE, SPILL } from '../../life/lamp-shadows';
 import { AROUND, LEAST, stageGlsl, WALL_LIGHT } from '../../life/light-sources';
 import { drawingGlsl } from '../drawings';
 import { float } from '../float';
@@ -31,13 +31,34 @@ struct Lamp {
   float inside;                        // it comes out of a house, whose walls may go on so far, m, or 0
   bool wash, lamps;                    // whether it is a colored one, and a vehicle's headlights
   vec3 left, right;                    // its color at its two ends
+  float heads, before;                 // of floodlights: where along their board they are, and how far before it, m
 };
+// Where along its board a floodlight is, m from the middle, and how much of it comes to a place (\`floodOf\` there).
+float headAt(Lamp l, int i) { return l.across * (float(int(l.heads) >> (3 + 5 * i) & 31) / 31.0 * 2.0 - 1.0); }
+float floodOf(Lamp l, float front, float side, float place) {
+  if (front < -l.before) {
+    bool past = abs(mix(place, side, l.before / -front)) > l.across;
+    if (!past && -front > l.widens * l.high && -front * ${float(FLOODS.over)} < l.before * l.high) return 0.0;
+  }
+  float square = (side - place) * (side - place) + front * front + l.high * l.high, aimed = max(l.high - l.near * front, 0.0) / sqrt(square);
+  return l.candela * l.high * pow(aimed, ${float(FLOODS.beam)}) / (square * sqrt(square));
+}
 // How much of it comes to a place, lux, and from which part of it.
 float comes(Lamp l, vec2 at, out vec2 from) {
   vec2 off = at - l.at, aside = vec2(l.way.y, -l.way.x);
   float front = dot(off, l.way), side = dot(off, aside);
   from = l.at;
   if ((l.form == ${Form.panel} || l.form == ${Form.beam}) && front <= 0.0) return 0.0;
+  if (l.form == ${Form.flood}) {
+    float sum = 0.0, most = 0.0, place = 0.0;
+    for (int i = 0; i < (int(l.heads) & 7); i++) {
+      float one = headAt(l, i), lux = floodOf(l, front, side, one);
+      sum += lux;
+      if (lux > most) { most = lux; place = one; }
+    }
+    from += aside * place;
+    return sum * (1.0 - smoothstep(${float(LAMP_SHADE.fades)}, 1.0, distance(at, from) / l.reach));
+  }
   from += aside * clamp(side, -l.across, l.across) + l.way * clamp(front, -l.along, l.along);
   vec2 ray = at - from;
   float square = dot(ray, ray), so = sqrt(square) / l.reach;
@@ -61,9 +82,9 @@ export const lampsGlsl = /* glsl */ `
 uniform sampler2D u_lights;            // all of them, ${TEXELS} texels each (drawings/light-field.ts)
 Lamp lampOf(int which) {
   vec4 a = texelFetch(u_lights, ivec2(0, which), 0), b = texelFetch(u_lights, ivec2(1, which), 0), c = texelFetch(u_lights, ivec2(2, which), 0);
-  vec4 d = texelFetch(u_lights, ivec2(3, which), 0);
+  vec4 d = texelFetch(u_lights, ivec2(3, which), 0), left = texelFetch(u_lights, ivec2(4, which), 0), right = texelFetch(u_lights, ivec2(5, which), 0);
   return Lamp(a.xy, a.zw, b.x, b.y, b.z, b.w, c.x, c.y, c.z, c.w, int(d.x), d.y, d.z, mod(d.w, 2.0) > 0.5, d.w > 1.5,
-    texelFetch(u_lights, ivec2(4, which), 0).rgb, texelFetch(u_lights, ivec2(5, which), 0).rgb);
+    left.rgb, right.rgb, left.a, right.a);
 }
 `;
 

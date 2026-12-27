@@ -12,7 +12,7 @@
  * All of it is in m from the canvas's corner, and in lux. `comesGlsl` (shaders/drawings/light-field.ts)
  * says the same to the shaders.
  */
-import { AROUND, LEAST, stageLux, WALL_LIGHT } from './light-sources';
+import { AROUND, LEAST, SOURCES, stageLux, WALL_LIGHT } from './light-sources';
 import { smoothstep } from './sky';
 
 /** How a light shines. */
@@ -33,6 +33,8 @@ export const Form = {
   moon: 6,
   /** One on the season's stage, whose light is drawn already: `candela` is how bright it looks, 0-1. Only for shadows. */
   stage: 7,
+  /** The floodlights along an edge of a billboard, each a beam that is aimed down and back at its tarp, which they stand `before`. */
+  flood: 8,
 } as const;
 export type Form = (typeof Form)[keyof typeof Form];
 
@@ -47,6 +49,17 @@ export const LAMP_SHADE = {
 
 /** A lamp that is aimed still gives so much of its strength to all that is before it, so wide, m a m: by the least that car makers are held to. */
 export const SPILL = { share: 0.05, widens: 1.2 } as const;
+
+/**
+ * Floodlights along the upper edge of a billboard (billboards/lamps.ts). `beam`: they are the fainter the farther
+ * from their middle, by the cosine of that angle to so high a power: half at 37°, a tenth at 62°, as floods with a
+ * wide beam are. And so far over the edge they hang, m.
+ */
+export const FLOODS = { beam: 3, over: SOURCES.board.high } as const;
+/** Where along an edge each lamp is, 0-1, in one number: how many, and 32 places for each. */
+export const packHeads = (places: readonly number[]) =>
+  places.reduce((all, at, i) => all + Math.round(at * 31) * 2 ** (3 + 5 * i), places.length);
+const headAt = (heads: number, i: number) => ((heads >> (3 + 5 * i)) & 31) / 31;
 
 /** How dark a shadow is where `own` of the light is kept off and `all` of it, with that, would be there, lux. */
 export const darkOf = (own: number, all: number): number =>
@@ -75,7 +88,9 @@ export type Light = {
   size: number;
   /**
    * A beam gets so much wider, m a m, and is aimed so far that what is nearer than this, m, gets less. Of a
-   * building, 1 if all along its walls it is lit, as a shop, and 0 if one window is, the nearest.
+   * building, 1 if all along its walls it is lit, as a shop, and 0 if one window is, the nearest. Floodlights
+   * shine under the lower edge of their board so far behind them for each m that they are high, and are aimed
+   * at it by `near` m for each m down.
    */
   widens: number;
   near: number;
@@ -89,6 +104,9 @@ export type Light = {
   inside: number;
   /** Whoever is nearer to it than this, m, carries it. */
   own: number;
+  /** Of floodlights: where along their board they are (`packHeads`), and how far before it, m. */
+  heads: number;
+  before: number;
   /** It is a pair of headlights, `half` off the middle each, or the one of a motorcycle. */
   lamps: boolean;
 };
@@ -105,12 +123,35 @@ export const DARK: Readonly<Light> = {
     wash: false,
     inside: 0,
     own: 0,
+    heads: 0,
+    before: 0,
     lamps: false,
   },
 };
 
 /** How much of a light comes to a place, lux, from where, and how far that is. */
 export type Ray = { light: number; fromX: number; fromY: number; far: number };
+
+/**
+ * How much of one floodlight of a row comes to a place `front` m before it and `side` m along from the middle of
+ * its board, lux. Behind it that board is in the way, but for what goes past its ends, over it or under it.
+ */
+function floodOf(
+  { high, candela, widens, near, half, before }: Light,
+  front: number,
+  side: number,
+  along: number,
+) {
+  const place = half * (2 * along - 1);
+  if (front < -before) {
+    const share = before / -front;
+    const past = Math.abs(place + (side - place) * share) > half;
+    if (!past && -front > widens * high && -front * FLOODS.over < before * high) return 0;
+  }
+  const square = (side - place) ** 2 + front * front + high * high;
+  const aimed = Math.max(0, high - near * front) / Math.sqrt(square);
+  return (candela * high * aimed ** FLOODS.beam) / (square * Math.sqrt(square));
+}
 
 export function rayTo(light: Light, x: number, y: number, ray: Ray): Ray {
   ray.light = 0;
@@ -121,6 +162,21 @@ export function rayTo(light: Light, x: number, y: number, ray: Ray): Ray {
   const front = dx * wayX + dy * wayY,
     side = dx * wayY - dy * wayX;
   if ((form === Form.panel || form === Form.beam) && front <= 0) return ray;
+  if (form === Form.flood) {
+    let [sum, most, along] = [0, 0, 0.5];
+    for (let i = 0; i < (light.heads & 7); i++) {
+      const at = headAt(light.heads, i);
+      const lux = floodOf(light, front, side, at);
+      sum += lux;
+      if (lux > most) [most, along] = [lux, at];
+    }
+    const place = half * (2 * along - 1);
+    ray.fromX = light.x + wayY * place;
+    ray.fromY = light.y - wayX * place;
+    ray.far = Math.hypot(x - ray.fromX, y - ray.fromY);
+    ray.light = ray.far < reach ? sum * (1 - smoothstep(LAMP_SHADE.fades, 1, ray.far / reach)) : 0;
+    return ray;
+  }
   // From the nearest part of a wide one.
   const part = Math.max(-half, Math.min(half, side)),
     along = Math.max(-deep, Math.min(deep, front));

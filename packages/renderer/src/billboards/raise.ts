@@ -1,17 +1,18 @@
 /** A billboard as lines and flat pieces (drawings/upright.ts): its steel, its lamps, and its tarps as they are. */
-import { BILLBOARD, type BillboardLook } from '@atlas/shared';
+import { BILLBOARD, BOARD_LAMPS, type BillboardLook } from '@atlas/shared';
 import { boxOf, STEEL_RIM, topOf, type Character, type Rim } from '../drawings/board-top';
 import type { Spot, Uprights } from '../drawings/upright';
 import { letter } from '../shaders/drawings';
+import { SOURCES } from '../life/light-sources';
+import { lampsOf, lightingOf, type Lighting } from './lamps';
 import { ADS, WAVES, type AdPicture, type BoardPicture } from './ads';
 
 export const STEEL = {
   /** How far out its posts stand, as a share of half its width; and what holds it up from behind, m. */
   posts: 0.64,
   leans: 5,
-  /** The walk in front of a side, and its lamps before that, m, or at least so many rows of characters. */
+  /** The walk in front of a side, m, and how many rows of characters before it its lamps are at least. */
   walk: 1,
-  lamps: 2.2,
   rows: 1.2,
   ink: 0xc6d0dc,
   dim: 0x8c97a6,
@@ -35,6 +36,7 @@ export type Tarp = {
 export type Tarps = readonly [Tarp?, Tarp?];
 export type Board = Omit<BillboardLook, 'id'>;
 export type Side = 0 | 1;
+const UNLIT = lightingOf(BILLBOARD, {});
 
 /** How wide a board is, and how high up its steel begins and its lower and upper edge are, m. */
 export const sizeOf = ({ width = BILLBOARD.width, low = BILLBOARD.low, top = BILLBOARD.top, foot = 0 }: Pick<Board, 'width' | 'low' | 'top' | 'foot'>) => ({ width, low, top, foot }); // prettier-ignore
@@ -50,6 +52,7 @@ export function raiseBoard(
   list: Uprights<BoardPicture>,
   board: Board,
   tarps: Tarps,
+  { front, edge }: Pick<Lighting, 'front' | 'edge'>,
   powered: boolean,
   character: Character,
 ) {
@@ -83,7 +86,8 @@ export function raiseBoard(
       spot(-half * way, deep * way, to),
     ] as const;
   };
-  const lit = powered ? 1 : 0;
+  // Without power what has lamps is as dark as what has none.
+  const [lit, along_] = powered ? [front, edge] : [UNLIT.front, UNLIT.edge];
   const bare = {
     front: 'frame',
     back: null,
@@ -105,19 +109,33 @@ export function raiseBoard(
     else if (up > 0)
       list.sheet(...panel(side, low, high), { front: pictureOf(tarp), ...printed, fits: true });
     // From above only the edge is seen by which it is fastened up there.
-    if (up === 1) rims[side] = { ink, lit, words: `rim${tarp.ad}` };
+    if (up === 1) rims[side] = { ink, lit: along_, words: `rim${tarp.ad}` };
     // Its roll, at the edge that is let down or pulled up.
     if (tarp.up !== undefined && up < 1) {
       const [from, to] = panel(side, high, high);
       list.line(from, to, { ink, glyph: letter('=') });
     }
     const way = side ? -1 : 1;
-    const [walk, lamps] = [deep + STEEL.walk, deep + Math.max(STEEL.lamps, STEEL.rows * character[1])]; // prettier-ignore
+    const walk = deep + STEEL.walk;
     list.line(spot(-half, way * walk, low), spot(half, way * walk, low), { ink: STEEL.dim });
-    for (const share of [-0.7, 0, 0.7])
-      list.stamp(spot(share * half, way * lamps, low), 'flood', { on: powered ? 0 : -1 });
   });
   topOf(list, spot, box, [low, top], rims, character);
+  // Its lamps, on their arms: those of a bare frame are off.
+  const { reach = BOARD_LAMPS.reach, ...edges } = lampsOf(board);
+  ([0, 1] as const).forEach((side) => {
+    if (side && (single || board.empty)) return;
+    const way = side ? -1 : 1;
+    const out_ = way * (deep + Math.max(reach, STEEL.rows * character[1]));
+    const hang = (places: readonly number[] = [], from: number, high: number) => {
+      for (const at of places) {
+        const right = way * half * (2 * at - 1);
+        list.line(spot(right, way * deep, from), spot(right, out_, high), { ink: STEEL.dim });
+        list.stamp(spot(right, out_, high), 'flood', { on: powered && tarps[side] ? 0 : -1 });
+      }
+    };
+    hang(edges.top, top, top + SOURCES.board.high);
+    hang(edges.foot, low, low - SOURCES.board.high);
+  });
   for (const tarp of tarps) {
     if (!tarp?.loose) continue;
     const { corner, along: runs, up, lies } = tarp.loose;

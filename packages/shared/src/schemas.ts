@@ -43,7 +43,7 @@ import {
   TREE_PLACES,
 } from './climate';
 import { FACADE_MATERIALS, FACADE_SIGN, FACADE_STYLES, MOST_FACADES } from './facades';
-import { BILLBOARD, MOST_BILLBOARDS } from './billboards';
+import { BILLBOARD, MOST_BILLBOARDS, MOST_BOARD_LAMPS } from './billboards';
 import { MOST_SCREENS, SCREEN } from './screens';
 import {
   DEFAULT_RHYTHM,
@@ -2220,6 +2220,7 @@ export const Screen = z
     { message: 'it reaches below its foot' },
   );
 
+const boardLamps = z.array(z.number().min(0).max(1)).min(1).max(MOST_BOARD_LAMPS);
 /** A big billboard beside a street or on a roof (billboards.ts). */
 export const Billboard = z
   .strictObject({
@@ -2233,6 +2234,14 @@ export const Billboard = z
     foot: z.number().min(0).max(28).optional(),
     single: z.boolean().optional(),
     empty: z.boolean().optional(),
+    /** Its floodlights, by their places along either edge; `{}` if it has none. An empty one's burn for nobody. */
+    lamps: z
+      .strictObject({
+        top: boardLamps.optional(),
+        foot: boardLamps.optional(),
+        reach: z.number().min(0.3).max(4).optional(),
+      })
+      .optional(),
     /** Who says that it stands there, or that nobody does: "Illustrative: …". */
     source: z.string().min(1),
   })

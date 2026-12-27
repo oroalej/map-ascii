@@ -15,7 +15,9 @@ import {
   FITTED,
   HALVED,
   KINDS,
+  PATTERNED,
   NOTHING,
+  PATTERN,
   Upright,
   uprightFragment,
   uprightVertex,
@@ -38,6 +40,16 @@ const PIECES = 6;
 const PALE = 0xd8d2c4;
 /** More records than a list ever has. */
 const MOST = 2 ** 20;
+
+/**
+ * A piece may be lit in parts, as a billboard is by its lamps: so many across, from where it begins, and so many
+ * down, from its top, each in a step of `PATTERN`. All of them are one number below 0, for the `lit` of a flat
+ * piece or a line; a line, and a flat piece from right above, has the upper ones.
+ */
+export const patterned = (steps: readonly number[]) =>
+  -PATTERNED - steps.reduce((all, step, i) => all + step * (PATTERN.steps + 1) ** i, 0);
+
+export { PATTERN };
 
 /** What flat pieces and stamps are drawn with, by name: each in three sizes, as `Stamp`s are. */
 export type Pictures<Name extends string = string> = {
@@ -178,7 +190,7 @@ export class Uprights<Name extends string = string> {
         from,
         way,
         [i / pieces, (i + 1) / pieces, sag],
-        [Upright.line, drawn, thick ? 1 + lit : -lit, ink],
+        [Upright.line, drawn, lit < 0 ? lit : thick ? 1 + lit : -lit, ink],
       );
   }
 
@@ -188,7 +200,7 @@ export class Uprights<Name extends string = string> {
    * what lies flat the one that is seen; without a `back` it is the same from both. The picture is
    * stretched over all of it, or repeats every so many m, or is as large as it was drawn if it `fits`, for
    * words: what is in its corner fills the rest. Once the streetlights are on it is so brightly
-   * `lit`, as by lamps of its own.
+   * `lit`, as by lamps of its own, or in parts (`patterned`).
    */
   sheet(
     [x, y, high]: Spot,
