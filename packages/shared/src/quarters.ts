@@ -126,6 +126,31 @@ export const quarterOf = (letter: string | undefined): { quarter: Quarter; estat
     : { quarter: QUARTER_NAMES[at]!, estate: 0 };
 };
 
+/**
+ * How much of the ground within `reach` m of a place is settled, 0–1: any kind of quarter but open
+ * country, as is all that lies past the grid's edge.
+ */
+export function settledShare(quarters: Quarters, lng: number, lat: number, reach: number) {
+  const {
+    bounds: [west, south, east, north],
+    rows,
+  } = quarters;
+  const METERS = 111_320;
+  const w = (((east - west) / rows[0]!.length) * METERS * Math.cos((lat * Math.PI) / 180)) / reach;
+  const h = (((north - south) / rows.length) * METERS) / reach;
+  // The place, and each cell round it, in cells from the grid's north-west corner.
+  const x = ((lng - west) / (east - west)) * rows[0]!.length;
+  const y = ((north - lat) / (north - south)) * rows.length;
+  let [settled, all] = [0, 0];
+  for (let row = Math.floor(y - 1 / h); row <= y + 1 / h; row++)
+    for (let col = Math.floor(x - 1 / w); col <= x + 1 / w; col++) {
+      if (Math.hypot((col + 0.5 - x) * w, (row + 0.5 - y) * h) > 1) continue;
+      all++;
+      if ((rows[row]?.[col] ?? QUARTERS.country) !== QUARTERS.country) settled++;
+    }
+  return all && settled / all;
+}
+
 /** What kind of place this is; open country past the grid's edge. */
 export function quarterAt({ bounds, rows }: Quarters, lng: number, lat: number) {
   const [west, south, east, north] = bounds;
