@@ -144,6 +144,8 @@ const labelFixture = vi.hoisted(() => ({
   loaded: undefined as LoadedTile | undefined,
   region: undefined as LoadedTile | undefined,
   reply: undefined as ((result: PickResult) => void) | undefined,
+  /** Where the last click was looked for a place. */
+  clicked: undefined as readonly [number, number] | undefined,
   arrive: undefined as (() => void) | undefined,
   requests: vi.fn(),
   residentialRequests: vi.fn(),
@@ -381,7 +383,7 @@ vi.mock('./picking', async (load) => ({
   ...(await load<typeof PickingModule>()),
   MAX_HIGHLIGHT: 64,
   Picker: class {
-    click = vi.fn();
+    click = vi.fn((point: readonly [number, number]) => void (labelFixture.clicked = point));
     constructor(_readback: unknown, _generation: unknown, reply: (result: PickResult) => void) {
       if (labelFixture.enabled) labelFixture.reply = reply;
     }
@@ -2703,6 +2705,27 @@ describe('live motion preference', () => {
       atlas.project([lng, lat]).forEach((px, i) => expect(px).toBeCloseTo(lamp[i]!, 1));
     });
 
+    it('count every quick click, however late the picture says that they are the lamp’s', async () => {
+      const heard = await night();
+      const reads: (() => void)[] = [];
+      vi.mocked(TouchModule.readGround).mockImplementation((_reads, _at, _frame, done) => {
+        reads.push(() => done(undefined, under));
+      });
+      const click = (clicked: number) => input.intents!.tap(lamp, 'mouse', clicked);
+      for (const ms of [0, 150, 300]) click(ms);
+      expect([reads.length, heard.mock.calls.length]).toEqual([1, 0]);
+      run(3000);
+      reads[0]!();
+      expect(heard.mock.calls).toMatchObject([false, true, false].map((on) => [{ kind: 'lamp', on }])); // prettier-ignore
+      // The next ones wait for nothing; by their own clock they are quick, though the map is not.
+      run(3000);
+      click(450);
+      run(3000);
+      click(600);
+      expect(reads).toHaveLength(1);
+      expect(heard.mock.lastCall![0]).toMatchObject({ kind: 'outage', on: true });
+    });
+
     it.each([
       ['with Life', {}],
       ['with the map at rest', { reducedMotion: true }],
@@ -2875,6 +2898,51 @@ describe('live motion preference', () => {
         tap(again);
         older();
         expect(facts()).toEqual(['none', 'facts']);
+      });
+
+      it('counts quick clicks on its lamp, and none of them opens its facts', async () => {
+        const { pick, facts } = await open();
+        const heard = vi.fn();
+        atlas.on('interact', heard);
+        finds({});
+        let answer: (() => void) | undefined;
+        const read = vi.mocked(TouchModule.readGround).getMockImplementation()!;
+        vi.mocked(TouchModule.readGround).mockImplementation((...of) => {
+          answer = () => read(...of);
+        });
+        const click = (clicked: number) => {
+          const point: [number, number] = [...lamp];
+          input.intents!.tap(point, 'mouse', clicked);
+          pick(point);
+        };
+        for (const ms of [0, 150, 300]) click(ms);
+        expect(heard).not.toHaveBeenCalled();
+        answer!();
+        for (const ms of [450, 600]) click(ms);
+        expect(heard.mock.lastCall![0]).toMatchObject({ kind: 'outage', on: true });
+        expect(facts()).not.toContain('facts');
+        expect(input.intents!.poking!(lamp, 'mouse')).toBe(true);
+      });
+
+      it('opens a statue once for quick clicks on it, though a lamp is beside it', async () => {
+        const { pick, facts } = await open();
+        const heard = vi.fn();
+        atlas.on('interact', heard);
+        finds({}, undefined, statue);
+        const answers: (() => void)[] = [];
+        const read = vi.mocked(TouchModule.readGround).getMockImplementation()!;
+        vi.mocked(TouchModule.readGround).mockImplementation((...of) => {
+          answers.push(() => read(...of));
+        });
+        for (const ms of [0, 150]) input.intents!.tap(lamp, 'mouse', ms);
+        // The second one is looked at once the first is known to be none of the lamp's.
+        expect(answers).toHaveLength(1);
+        answers[0]!();
+        expect(answers).toHaveLength(2);
+        pick(labelFixture.clicked as [number, number]);
+        answers[1]!();
+        expect(facts()).toEqual(['facts']);
+        expect(heard).not.toHaveBeenCalled();
       });
 
       it('keeps a lamp by its statue from setting off what hangs beside it', async () => {

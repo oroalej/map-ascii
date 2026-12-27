@@ -81,7 +81,14 @@ const keyOf = ([lng, lat]: LngLat) => Math.round(lng * 2e4) * 1e7 + Math.round(l
 
 type Wave = { at: LngLat; since: number };
 /** What a click may be on, as it was last drawn: m on the stage. What is `inner` to a ring isn't on it. */
-type Target = { x: number; y: number; reach: number; inner?: number; tap: () => ChristmasTap };
+type Target = {
+  name: string;
+  x: number;
+  y: number;
+  reach: number;
+  inner?: number;
+  tap: () => ChristmasTap;
+};
 
 /** A parol as it was last drawn, and whether a storm or a brownout has it out. */
 type Hung = { key: number; x: number; y: number; size: number; out: boolean };
@@ -102,6 +109,8 @@ class Christmas implements Festivity {
   private parols: Hung[] = [];
   /** Those that a visitor has switched off, and the one clicked last with when it was, by their `key`. */
   private readonly off = new Set<number>();
+  /** Since when those that they switched on again are lit. */
+  private readonly lit = new Map<number, number>();
   private pressed: { key: number; times: number[] } | undefined;
   private stars: Star[] = [];
   private readonly shown = new Set<ChristmasSeen>();
@@ -135,7 +144,7 @@ class Christmas implements Festivity {
       this.answer(x, y, reach, minds);
       return of;
     };
-    this.targets.push({ x, y, reach, inner, tap });
+    this.targets.push({ name, x, y, reach, inner, tap });
   }
 
   /** The first of them over whoever is there, the next beside them a moment later. */
@@ -219,7 +228,9 @@ class Christmas implements Festivity {
       x,
       y,
       size,
-      this.off.has(key) && look.night > 0.3 ? { ...look, out: true } : look,
+      (this.off.has(key) || this.frame!.time < (this.lit.get(key) ?? 0)) && look.night > 0.3
+        ? { ...look, out: true }
+        : look,
     );
     if (stage.sees(x, y)) this.parols.push({ key, x, y, size, out });
   }
@@ -337,7 +348,7 @@ class Christmas implements Festivity {
       this.answer(x, y, 2, ['carols', { mood: 'music' }]);
       return 'carolers' as const;
     };
-    this.targets.push({ x, y, reach: 3.2, tap });
+    this.targets.push({ name: 'carolers', x, y, reach: 3.2, tap });
   }
   /** Those who come to the gate of a house where somebody has knocked. */
   private visit(stage: Stage, frame: FestiveFrame) {
@@ -362,7 +373,7 @@ class Christmas implements Festivity {
         this.answer(x, y, 1.5, ['noche-buena', { mood: 'feast' }]);
         return 'christmas-feast' as const;
       };
-      this.targets.push({ x, y, reach: 1.8, tap });
+      this.targets.push({ name: 'feast', x, y, reach: 1.8, tap });
       this.shown.add('christmas-feast');
       const at = placeAt(stage, near, x, y - 1.5);
       const far = Math.hypot(x - midX, y - midY);
@@ -420,33 +431,48 @@ class Christmas implements Festivity {
     return kind === 'season-lantern' || (kind === 'season-installation' && HUNG.has(record.kind));
   }
 
-  tap({ at, agent, crowd, placed, ground, lamp }: FestiveClick, frame: FestiveFrame) {
+  /** What it has at a place: a parol, or anything else unless only those count. */
+  private things(
+    at: LngLat,
+    parols: boolean,
+  ): { target?: Target | undefined; hung?: Hung | undefined } {
     const { stage } = this;
-    if (!stage || agent || crowd || placed) return undefined;
-    const { time } = frame;
+    if (!stage) return {};
     const [x, y] = stage.spot([...at]);
-    this.clickAt = at;
     const near = (tx: number, ty: number, reach: number) =>
       Math.hypot((tx - x) / Math.max(reach, 1.6 * stage.wide), (ty - y) / Math.max(reach, 1.1 * stage.tall)); // prettier-ignore
-    if (!lamp) {
-      let best: Target | undefined,
-        least = 1;
-      for (const target of this.targets) {
-        if (target.inner && Math.hypot(target.x - x, target.y - y) < target.inner) continue;
-        const far = near(target.x, target.y, target.reach);
-        if (far < least) [best, least] = [target, far];
-      }
-      if (best) return best.tap();
+    let target: Target | undefined,
+      least = 1;
+    for (const one of parols ? [] : this.targets) {
+      if (one.inner && Math.hypot(one.x - x, one.y - y) < one.inner) continue;
+      const far = near(one.x, one.y, one.reach);
+      if (far < least) [target, least] = [one, far];
     }
-    const hung = this.parols.find((one) => near(one.x, one.y, 0.7 * one.size) < 1);
+    if (target) return { target };
+    return { hung: this.parols.find((one) => near(one.x, one.y, 0.7 * one.size) < 1) };
+  }
+  under(at: LngLat) {
+    const { target, hung } = this.things(at, false);
+    return target?.name ?? hung?.key;
+  }
+
+  tap({ at, agent, crowd, placed, ground, lamp, clicked }: FestiveClick, frame: FestiveFrame) {
+    if (!this.stage || agent || crowd || placed) return undefined;
+    const { time } = frame;
+    this.clickAt = at;
+    const { target, hung } = this.things(at, !!lamp);
+    if (target) return target.tap();
     if (hung) {
       // Without power there is nothing to switch; beside a dark streetlight it is that one's click.
       if (frame.night > 0.3 && frame.dark(at)) return lamp ? undefined : 'light-dark';
       // By day, and with a cord that a storm has torn, only the others answer.
-      const went = frame.night > 0.3 && !hung.out ? this.press(hung.key, time) : 'on';
+      const went = frame.night > 0.3 && !hung.out ? this.press(hung.key, time, clicked) : 'on';
       if (went !== 'on') return went;
-      this.waves.push({ at, since: time });
-      this.voices.say(at, 'christmas', time);
+      // However quickly it is clicked, the others light up once in a second.
+      if (!this.waves.some(({ since }) => time - since < 1)) {
+        this.waves.push({ at, since: time });
+        this.voices.say(at, 'christmas', time);
+      }
       return 'parol' as const;
     }
     if (!lamp && ground === 'building' && frame.night > 0.3 && !frame.dark(at))
@@ -454,9 +480,9 @@ class Christmas implements Festivity {
     return undefined;
   }
   /** Somebody switches a parol, off or on again. */
-  private press(key: number, time: number) {
+  private press(key: number, time: number, clicked = 1000 * time) {
     const before = this.pressed?.key === key ? this.pressed.times : [];
-    const times = [...before.filter((at) => time - at <= FUSE.within), time];
+    const times = [...before.filter((at) => clicked - at <= 1000 * FUSE.within), clicked];
     this.pressed = { key, times };
     if (times.length >= FUSE.times) {
       this.pressed = undefined;
@@ -464,7 +490,11 @@ class Christmas implements Festivity {
       this.off.delete(key);
       return 'light-fuse' as const;
     }
-    if (this.off.delete(key)) return 'on' as const;
+    if (this.off.delete(key)) {
+      const last = this.lit.get(key) ?? -Infinity;
+      this.lit.set(key, last > time ? last : Math.max(time, last + 1));
+      return 'on' as const;
+    }
     this.off.add(key);
     return 'light-off' as const;
   }
@@ -525,6 +555,7 @@ class Christmas implements Festivity {
     this.voices.clear();
     this.call = this.knocked = this.pressed = undefined;
     this.off.clear();
+    this.lit.clear();
   }
 }
 export const christmas = (): Festivity => new Christmas();

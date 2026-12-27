@@ -16,7 +16,7 @@ import type { LifeTile } from '../life/simulate';
 import { areaAround } from '../power/area';
 import { HOLDS_MS } from '../power/generators';
 import { ARC_LIGHT } from '../power/mark';
-import { backAfter, orderAt, type Outage } from '../power/outage';
+import { allLitAfter, orderAt, type Outage } from '../power/outage';
 import { between } from '../touch/ink';
 import type { Touch } from '../touch/touches';
 import { bubbleOver } from './bubble';
@@ -352,7 +352,7 @@ export class Cuts {
     if (crew === 'done' || time >= ends) {
       if (bright) return;
       power.tend(false);
-      this.calm = now + backAfter(outage.block, 255) + 1000 * CHEERED;
+      this.calm = now + allLitAfter(outage) + 1000 * CHEERED;
       // Nor does its sign stay; those who have mended it are pleased.
       stir(crew === 'done' ? bubbleOver(fault.call.at, 'thumbs', CUTS.crew.pleased, 'sign') : { at: fault.call.at, seconds: 0, layer: 'over', key: 'sign' }); // prettier-ignore
       if (power.repaired(now, false)) report(false);

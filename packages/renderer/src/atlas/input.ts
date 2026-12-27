@@ -7,6 +7,7 @@ import { attachInput, TAP_SLOP } from '../input';
 import { blow } from './answers';
 import { poking, tapAt, treeThere } from './clicks';
 import { dropHold, handsOn } from './holds';
+import { festiveUnder } from './events';
 import { lampAt, signalAt } from './mains';
 import { clearHover, clearLifePointer, cursorRipplesEnabled, lifePointer } from './pointer';
 import { billboardAt } from './billboards';
@@ -82,8 +83,12 @@ export const listen = (atlas: AtlasState) => {
       !!billboardAt(atlas, point) ||
       !!raisedAt(atlas, point) ||
       (!clicks.tapFactual &&
-        (!!(lampAt(atlas, point, pointerType) || signalAt(atlas, point, pointerType)) ||
-          treeThere(atlas, point))),
+        !!(
+          lampAt(atlas, point, pointerType) ||
+          signalAt(atlas, point, pointerType) ||
+          festiveUnder(atlas, point, pointerType) ||
+          treeThere(atlas, point)
+        )),
     flick: ({ from, to, speed }) => {
       if (!atlas.tools.on) blow(atlas, { from, to, speed });
     },
@@ -95,7 +100,8 @@ export const listen = (atlas: AtlasState) => {
       holds.holdGeneration = atlas.people.drawnLife?.generation;
       return (holds.hold = new modules.touch.Hold(point, pointerType, holds.holdMap));
     },
-    tap: (point, pointerType) => sendCloudOff(atlas) || tapAt(atlas, point, pointerType),
+    tap: (point, pointerType, clicked) =>
+      sendCloudOff(atlas) || tapAt(atlas, point, pointerType, clicked),
     enter: () => {
       if (!atlas.tools.on) return false;
       const { width, height } = cssSize(atlas);
