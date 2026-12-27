@@ -68,8 +68,8 @@ export type Board = {
 /** Adds what those shade that are in the view, or so near to it that their shadow comes in. */
 export function castPosts(frame: DrawingFrame) {
   const { shown, fixtures, boards = [], view, grid, placement, box, offset, slots, metersPerPx, sun } = frame; // prettier-ignore
-  if (!shown || sunShade(view.camera, frame) <= 0) return;
-  const falls = Math.max(shadowFall(sun, true)[2], SHADE.least);
+  if (sunShade(view.camera, frame) <= 0) return;
+  const falls = Math.max(shadowFall(sun, !!shown)[2], SHADE.least);
   const [across, down] = [metersPerPx * box[0], metersPerPx * box[1]];
   /** Where a place is in characters, if a shadow so long, m, comes into the view from there. */
   const placed = (at: readonly [number, number], long: number) => {
@@ -79,7 +79,8 @@ export function castPosts(frame: DrawingFrame) {
     const [aside, off] = [long / across, long / down];
     return x > -aside && y > -off && x < slots[0] + aside && y < slots[1] + off ? { x, y } : undefined; // prettier-ignore
   };
-  for (const { at, parts } of posts(fixtures)) {
+  // On a flat map a pole is no more than its foot, but a board is as large as a house.
+  for (const { at, parts } of shown ? posts(fixtures) : []) {
     const spot = placed(at, falls * POLE.top);
     if (!spot) continue;
     for (const { from, to, wide } of parts)

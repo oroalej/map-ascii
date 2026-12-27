@@ -32,7 +32,7 @@ import type { ProgramInfo } from '../program-info';
 import { headlightFragment, headlightVertex, litFragment } from '../shaders/drawings/headlights';
 import { fullscreenVertex } from '../shaders/fullscreen';
 import { coverUniforms } from './cover';
-import { drawingUniforms, type Drawing, type DrawingFrame } from './frame';
+import { belowBoards, drawingUniforms, type Drawing, type DrawingFrame } from './frame';
 import { TALL } from './movers/figures';
 import { feetUniforms, nightly } from './shade';
 import { placeUniforms } from './streets';
@@ -261,7 +261,7 @@ export const drawHeadlights: Drawing = (gl, programs, targets, frame) => {
     programs.fullUniforms,
   );
   gl.bindVertexArray(programs.emptyVao);
-  gl.drawArrays(gl.TRIANGLES, 0, 3);
+  belowBoards(gl, () => gl.drawArrays(gl.TRIANGLES, 0, 3));
   shone = target;
 };
 

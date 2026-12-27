@@ -5,6 +5,7 @@ import { asciiBox } from '../ascii';
 import { holdGrid, type HeldGrid } from '../hold';
 import { gridContains, screenArea, shiftGrid, windowMargin } from '../grid';
 import { AtlasLabels, type LabelSource } from '../label-controller';
+import { billboardPlaces, screenPlaces, signAreas } from '../label-boards';
 import { nameRules } from '../label-names';
 import { LabelRank } from '../labels';
 import { LIFE_TILE_MIN_ZOOM } from '../life/config';
@@ -21,9 +22,11 @@ import type { TileLabel } from '../raster/geometry';
 import type * as RoadsModule from '../roads';
 import { type TileId, tileKey } from '../tiles';
 import { tiltOf } from '../tilt';
+import { billboardsShow, characterOf } from './billboards';
 import { syncLamps } from './lights';
 import { syncLife } from './people';
 import { selectedIndex } from './pointer';
+import { screensShow } from './screens';
 import type { AtlasState } from './state';
 import { syncFixtures, syncResidentialSites } from './street';
 import type { LabelInView } from './types';
@@ -89,11 +92,20 @@ export class CellsState {
 
   constructor(atlas: AtlasState) {
     this.labelGrid = this.grid;
-    const { names } = atlas.options;
+    const { names, billboards, screens } = atlas.options;
+    const places = [billboardPlaces(billboards), screenPlaces(screens)] as const;
     this.names = new AtlasLabels(
       (v) =>
         atlas.modules.tiltRead?.nameLift(tiltOf(atlas.tilt, v), (id) => atlas.source.feature(id)),
       names && nameRules(names, (id) => atlas.source.feature(id)?.landmarkId),
+      (v, placement) =>
+        signAreas(
+          [...(billboardsShow(atlas) ? places[0] : []), ...(screensShow(atlas) ? places[1] : [])],
+          v,
+          placement,
+          characterOf(atlas),
+          atlas.modules.tiltRead && tiltOf(atlas.tilt, v),
+        ),
     );
     this.windowTiles = { camera: atlas.camera, size: { width: 1, height: 1 } };
   }

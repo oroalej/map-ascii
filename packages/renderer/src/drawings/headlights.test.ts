@@ -12,7 +12,7 @@ import {
   litFragment,
 } from '../shaders/drawings/headlights';
 import { glideFragment } from '../shaders/drawings/glide';
-import type { DrawingFrame } from './frame';
+import { Marked, OFF_GROUND, type DrawingFrame } from './frame';
 import {
   beamUniforms,
   drawHeadlights,
@@ -204,6 +204,12 @@ it('draws all beams in one go, lights the picks from a copy, and leaves them bou
   // Whoever glides is dark again once it is gone.
   drawHeadlights(gl, programs, targets, frame([]));
   expect(beamUniforms('none').u_beamed).toBe(0);
+});
+
+it('leaves out what hangs over the street, as the top of a billboard on a flat map', () => {
+  drawHeadlights(gl, programs, targets, frame([car(0, 0)]));
+  const { stencilFunc } = gl as unknown as Record<string, ReturnType<typeof vi.fn>>;
+  expect(stencilFunc!.mock.calls).toEqual([['NOTEQUAL', Marked.trees | Marked.stands, OFF_GROUND]]);
 });
 
 it('keeps its target until the screen has another size, or the context is lost', () => {

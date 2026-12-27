@@ -167,7 +167,11 @@ export const drawGround: Drawing = (gl, programs, targets, shown) => {
   drawTrees(gl, programs, targets, frame);
   gl.disable(gl.STENCIL_TEST);
   // From right above, steel and its wires go over the trees; where the map leans those mind it by themselves.
-  if (!frame.shown) frame.steel?.(gl, programs, targets, frame);
+  if (!frame.shown) {
+    frame.steel?.(gl, programs, targets, frame);
+    frame.billboards?.(gl, programs, targets, frame);
+    frame.screenSteel?.(gl, programs, targets, frame);
+  }
   frame.hills?.(gl, programs, targets, frame);
   if (!frame.focused && frame.streams) under(frame.streams.far)(gl, programs, targets, frame);
   drawGold(gl, programs, targets, frame);

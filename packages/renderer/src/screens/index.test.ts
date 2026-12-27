@@ -45,11 +45,11 @@ it('goes on to the next ad under a click, with its tune, and only where it is', 
   const screens = new Screens(looks);
   screens.step(scene());
   const { columns } = screens.lit[0]!;
-  expect(screens.press([0, 20 * M], 1, 0)).toBeUndefined();
-  expect(screens.press([8 * M, 0], 1, 0)).toBeUndefined();
+  expect(screens.press([0, 20 * M], 1, 0, [0.5, 1])).toBeUndefined();
+  expect(screens.press([8 * M, 0], 1, 0, [0.5, 1])).toBeUndefined();
   // Off at noon.
-  expect(screens.press([0.01, 0], 1, 0)).toBeUndefined();
-  const pressed = screens.press([4 * M, -1 * M], 1, 0)!;
+  expect(screens.press([0.01, 0], 1, 0, [0.5, 1])).toBeUndefined();
+  const pressed = screens.press([4 * M, -1 * M], 1, 0, [0.5, 1])!;
   expect(pressed.cue).toMatchObject({ kind: 'jingle', asked: true, lng: 0, lat: 0 });
   // Whoever is before it sees it.
   expect(pressed.at[1]).toBeLessThan(-5 * M);
@@ -61,7 +61,7 @@ it('goes on to the next ad under a click, with its tune, and only where it is', 
   for (let click = 0; click < 8; click++) {
     const start = 200 + click * 4;
     screens.step(scene({ time: start }));
-    screens.press([0, 0], 1, start);
+    screens.press([0, 0], 1, start, [0.5, 1]);
     for (let time = start; time < start + 2; time += 1 / 60)
       cues.push(...screens.step(scene({ time })));
   }
@@ -73,13 +73,13 @@ it('shows another picture under a click where nothing moves', () => {
   const still = scene({ time: 0, still: true });
   screens.step(still);
   const { columns } = screens.lit[0]!;
-  screens.press([0, 0], 1, 10);
+  screens.press([0, 0], 1, 10, [0.5, 1]);
   screens.step(still);
   const next = screens.lit[0]!.columns;
   expect(next).not.toEqual(columns);
   // But quick clicks don't make it flash: at most two pictures in any second.
   const clicked = (now: number) => {
-    expect(screens.press([0, 0], 1, now)).toBeDefined();
+    expect(screens.press([0, 0], 1, now, [0.5, 1])).toBeDefined();
     screens.step(still);
     return screens.lit[0]!.columns;
   };
@@ -130,7 +130,7 @@ it('is there for no other year', () => {
   expect(screens.step(undefined)).toEqual([]);
   expect(screens.lit).toEqual([]);
   expect(screens.within(view)).toBe(false);
-  expect(screens.press([0, 0], 1, 0)).toBeUndefined();
+  expect(screens.press([0, 0], 1, 0, [0.5, 1])).toBeUndefined();
 });
 
 it('stands there for its shadow, with posts on the ground unless it is on a roof', () => {
@@ -140,4 +140,15 @@ it('stands there for its shadow, with posts on the ground unless it is on a roof
   expect(screens.standing).toHaveLength(2);
   expect(screens.standing[0]).toMatchObject({ foot: 0, low: 8, top: 16 });
   expect(screens.standing[1]).toMatchObject({ foot: 6 });
+});
+
+it('is hit where its colors are drawn, before its steel, however large the characters', () => {
+  // It faces north or south; whichever row it is, the colors lie past its rim.
+  const screens = new Screens(looks);
+  screens.step(scene());
+  const hits = (m: number, tall: number) => !!screens.at([0, m * M], 0, [0.6 * tall, tall]);
+  for (const tall of [0.7, 1.3, 2.3]) {
+    const colors = Math.max(0.6, tall) + 0.5 * tall + 0.5 * Math.max(1.4, tall);
+    expect([hits(colors, tall), hits(-colors, tall)].filter(Boolean)).toHaveLength(1);
+  }
 });

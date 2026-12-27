@@ -75,6 +75,18 @@ export function grounded(gl: GL, { shown }: Pick<DrawingFrame, 'shown'>, draw: (
   gl.disable(gl.STENCIL_TEST);
 }
 
+/**
+ * Draws light from below on whatever is there, but not on what hangs so high over the street that from
+ * right above it hides it, as the top of a billboard does (`Uprights.aloft`): that has both marks.
+ */
+export function belowBoards(gl: GL, draw: () => void) {
+  gl.enable(gl.STENCIL_TEST);
+  gl.stencilFunc(gl.NOTEQUAL, Marked.trees | Marked.stands, OFF_GROUND);
+  gl.stencilOp(gl.KEEP, gl.KEEP, gl.KEEP);
+  draw();
+  gl.disable(gl.STENCIL_TEST);
+}
+
 /** The light on a stage (stage-pass.ts), a texel a character, and its lamps, m from its corner; and how many characters the map has moved since. */
 export type StageLight = {
   texture: WebGLTexture;

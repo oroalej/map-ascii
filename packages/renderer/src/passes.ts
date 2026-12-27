@@ -475,7 +475,7 @@ export function overlayPass(
   { streetText }: Programs,
   focus: readonly number[] = [],
   commitMemory = true,
-  names: Pick<PlaceStability, 'selected' | 'clear'> = {},
+  names: Pick<PlaceStability, 'selected' | 'clear' | 'signs'> = {},
 ): LabelCandidate[] {
   const { labelDev } = view;
   const buffers = overlayBuffers(targets);

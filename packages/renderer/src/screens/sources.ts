@@ -1,9 +1,8 @@
 /**
  * What else throws colored light by night, for the one drawing that adds all of it up (draw.ts): the
  * headlight of a train and its lit windows, the lamps on the roofs of emergency vehicles, and lines of
- * fire in the fields (fields/burning.ts) strings of bulbs over tables (nightlife/lights.ts), and
- * billboards on a map that leans (billboards/). Each is told in meters from where it is; `Shine` puts it on
- * the canvas.
+ * fire in the fields (fields/burning.ts), strings of bulbs over tables (nightlife/lights.ts), and
+ * billboards (billboards/). Each is told in meters from where it is; `Shine` puts it on the canvas.
  */
 import type { DrawingFrame } from '../drawings/frame';
 import type { VisibleAgent } from '../life/simulate';

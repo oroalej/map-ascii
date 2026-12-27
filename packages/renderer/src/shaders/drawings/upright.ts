@@ -8,6 +8,7 @@
  */
 import { lampTintGlsl } from '../../life/lights';
 import { drawingGlsl, letters } from '../drawings';
+import { float } from '../float';
 import { cellHashGlsl } from '../hash';
 import { HIGH, leaningGlsl, Shown, tiltGlsl } from '../tilt';
 import { flagGlsl } from './flags';
@@ -24,6 +25,9 @@ export const HALVED = 254;
 /** What a side has no picture by, in the second look: it is seen through from there. */
 export const NOTHING = 255;
 
+/** From how many rows on that the edge of a board leans out the words that hang from it are read, and not its own. */
+const UNDER = 5;
+
 /** What finds where a record is seen, in a vertex shader: `raise`. Also of what is on roofs (roof-things.ts). */
 export const raiseGlsl = /* glsl */ `
 uniform vec2 u_slots;
@@ -36,7 +40,7 @@ uniform sampler2D u_places;            // a picture's columns, rows and first ro
 uniform float u_lamps;                 // how far the streetlights are on
 uniform int u_large;                   // which size stamps are
 flat out int v_kind;
-flat out ivec4 v_picture;              // columns, rows, first row; how often it repeats
+flat out ivec4 v_picture;              // columns, rows, first row; how often it repeats; or a line's character
 flat out ivec2 v_first;                // a stamp's first character; more than 0 for a flat piece whose picture isn't stretched
 flat out vec3 v_ink;
 flat out float v_light;                // how much of the day a side has
@@ -96,7 +100,9 @@ void raise(int corner_, mat2 units, vec2 origin, float floor_, vec3 at, vec3 alo
       if (i == 0) v_feet.xy = foot;
       else v_feet.zw = foot;
     }
-    v_picture.x = pictures;
+    // One of a single character, or with a row of them in its middle.
+    if (pictures > 255) v_picture = pictureOf(pictures - 256, 0);
+    else v_picture.x = pictures;
     line(q, ends[0], ends[1]);
     return;
   }
@@ -150,6 +156,7 @@ void raise(int corner_, mat2 units, vec2 origin, float floor_, vec3 at, vec3 alo
     v_high = vec2(raised[from], raised[to]);
     v_feet = vec4(feet[from], feet[to]);
     v_picture.x = 0;
+    if (v_shine > 0.0) v_shine += 1.0;
     line(q, seen[from], seen[to]);
     return;
   }
@@ -215,7 +222,7 @@ flat in ivec4 v_picture;
 flat in ivec2 v_first;
 flat in vec3 v_ink;
 flat in float v_light;
-flat in float v_shine;
+flat in float v_shine;        // of a line: how brightly it is lit, below 0, or 1 and over for a thick one
 flat in int v_tint;
 flat in vec4 v_ends;
 flat in vec4 v_feet;
@@ -250,7 +257,19 @@ void main() {
     blank = glyph < 0 && v_shine > 0.0 && steep && abs(off) < 1.5 * abs(n.x) * u_box.x;
     if (glyph < 0 && !blank) discard;
     if (blank) glyph = ' ';
-    else if (v_picture.x > 0) glyph = v_picture.x;
+    else if (v_picture.y > 0) {
+      // Its words read from the left, or from the top; what they begin with goes on to both ends.
+      ivec2 from = ivec2(floor((min(v_ends.xy, v_ends.zw) + u_offset) / u_box + 0.5));
+      ivec2 room = ivec2(floor(abs(way) / u_box + 0.5));
+      int n = steep ? slot.y - from.y : slot.x - from.x, all = steep ? room.y : room.x;
+      n -= (all - v_picture.x + 1) / 2;
+      // Once what hangs from it is seen, its words are read there.
+      bool leans = dot(v_feet.xy - v_ends.xy, vec2(-way.y, way.x)) > ${float(UNDER)} * u_box.y * span;
+      if (leans || n < 0 || n >= v_picture.x || all < v_picture.x - 2) n = 0;
+      one = texelFetch(u_stamps, ivec2(n, v_picture.z), 0);
+      glyph = int(one.a * 255.0 + 0.5);
+      one = vec4(one.rgb == vec3(1.0, 0.0, 1.0) ? v_ink : one.rgb, 0.0);
+    } else if (v_picture.x > 0) glyph = v_picture.x;
     raised = mix(v_high.x, v_high.y, t) + (blank ? 0.0 : 0.2);
     foot = mix(v_feet.xy, v_feet.zw, t);
   } else {
@@ -288,7 +307,8 @@ void main() {
     if (sparked(seen)) discard;
     float light = lightOf(seen.rgb), day = clamp(0.35 + light * 1.8, mix(0.45, 0.95, u_day), 1.1) * v_light;
     // A flat piece that is lit, as a board by its lamps, is turned to the light by day.
-    if (v_kind == ${Upright.sheet} && v_shine > 0.0) day = max(day, v_shine * max(u_lamps, u_day));
+    float lit = v_kind == ${Upright.line} ? (v_shine < 0.0 ? -v_shine : v_shine - 1.0) : v_kind == ${Upright.sheet} ? v_shine : 0.0;
+    if (lit > 0.0) day = max(day, lit * max(u_lamps, u_day));
     if (glyph < 128) put(glyph, blank ? vec3(0.0) : one.rgb * day, seen);
     else {
       // As a lamp on a flat map is (shaders/drawings/streets.ts).
