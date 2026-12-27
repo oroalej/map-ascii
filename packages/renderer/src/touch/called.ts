@@ -40,8 +40,10 @@ export function calledFor(at: readonly [number, number]): Touch {
         [1, 1],
       ] as const) {
         mark('+', across * x, down * y, color, true);
-        for (let i = 1; i <= CALLED.arms[0]; i++) mark('-', across * (x - i), down * y, color, true);
-        for (let i = 1; i <= CALLED.arms[1]; i++) mark('|', across * x, down * (y - i), color, true);
+        for (let i = 1; i <= CALLED.arms[0]; i++)
+          mark('-', across * (x - i), down * y, color, true);
+        for (let i = 1; i <= CALLED.arms[1]; i++)
+          mark('|', across * x, down * (y - i), color, true);
       }
     },
   };
