@@ -6,11 +6,13 @@
 import { minutesOf, SCREEN, type ScreenLook } from '@atlas/shared';
 import { hashString } from '../life/random';
 import type { Drawing } from '../drawings/frame';
-import { postsOf, type Board } from '../drawings/pole-shadows';
+import { boxOf, steady, type Character } from '../drawings/board-top';
+import type { Board } from '../drawings/pole-shadows';
 import { drawUprights, tileAround } from '../drawings/upright';
 import type { LitScreen } from '../life/streaks';
 import type { WildCue } from '../wildlife/scene';
-import { drawScreens, LIGHT_AHEAD, lightsNow, SCREENS_AHEAD } from './draw';
+import { drawScreens, LIGHT, LIGHT_AHEAD, lightsNow, SCREENS_AHEAD } from './draw';
+import { FACE } from './shaders';
 import { columnsAt, restsOn, skipped, slideAt } from './slides';
 import { POSTS, screenList, standSteel } from './stand';
 
@@ -79,10 +81,11 @@ export class Screens {
   private readonly screens: Screen[];
   /** What they show now. */
   lit = NONE;
+  /** Whether one of them is in the view, or just beside it. */
+  private near = false;
   private scene: ScreenScene | undefined;
-  /** What each of them is for its shadow, and where those on the ground have their posts. */
+  /** What each of them is for its shadow. */
   private readonly boards: readonly Board[];
-  private readonly feet: readonly (readonly [number, number])[];
 
   constructor(looks: readonly ScreenLook[]) {
     this.screens = looks.map(({ id, at, facing, width, tall, high, foot = 0, hours }) => {
@@ -105,15 +108,11 @@ export class Screens {
       const [half, low, top] = [width / 2, high - tall / 2, high + tall / 2];
       return { at, along: [way[1], -way[0]], half, posts: half * POSTS, foot, low, top };
     });
-    this.feet = this.boards.filter(({ foot }) => !foot).flatMap(postsOf);
   }
 
-  /** Those that are there, for what they shade (drawings/pole-shadows.ts), and in headlights. */
+  /** Those that are there, for what they shade (drawings/pole-shadows.ts, standing.ts). */
   get standing() {
     return this.scene ? this.boards : NOTHING;
-  }
-  get posts() {
-    return this.scene ? this.feet : NOTHING;
   }
 
   private on({ at, hours }: Screen, { minutes, unpowered }: ScreenScene) {
@@ -134,6 +133,7 @@ export class Screens {
     this.lit = scene ? this.screens : NONE;
     if (!scene) return SILENT;
     let tunes: Tune[] | undefined;
+    this.near = this.screens.some(({ at }) => inside(at, scene.view, BESIDE));
     for (const screen of this.screens) {
       const on = this.on(screen, scene);
       const seconds = scene.time + screen.ahead;
@@ -160,14 +160,19 @@ export class Screens {
     return !!this.scene && this.screens.some(({ at }) => inside(at, view));
   }
 
-  /** The one that is on there, or `slack` m beside it. */
-  at(place: LngLat, slack: number): Screen | undefined {
+  /** The one that is on where it is drawn for characters that are so large, or `slack` m beside it. */
+  at(place: LngLat, slack: number, character: Character): Screen | undefined {
     const { scene } = this;
     return (
       scene &&
       this.screens.find((screen) => {
         const { front, side } = from(screen, place);
-        const near = Math.abs(side) < screen.width / 2 + slack && Math.abs(front) < 1 + slack;
+        const { half, deep } = boxOf(screen.width / 2, character);
+        const row = character[1];
+        const near =
+          Math.abs(side) < half + slack &&
+          front > -deep - slack &&
+          front < deep + 0.5 * row + Math.max(FACE.colors, row) + slack;
         return near && this.on(screen, scene);
       })
     );
@@ -177,9 +182,9 @@ export class Screens {
    * The visitor clicked there, `now` s by the clock: it goes on to its next ad. `at` is where that is
    * seen from.
    */
-  press(place: LngLat, slack: number, now: number): Tune | undefined {
+  press(place: LngLat, slack: number, now: number, character: Character): Tune | undefined {
     const { scene } = this;
-    const hit = this.at(place, slack);
+    const hit = this.at(place, slack, character);
     if (!scene || !hit) return undefined;
     const seconds = scene.time + hit.ahead;
     if (!scene.still || now - (hit.pressed ?? -Infinity) >= REST) {
@@ -196,17 +201,22 @@ export class Screens {
   readonly lights = lightsNow;
   readonly draw = drawScreens;
 
-  /** What of them stands still on a map that leans, once anybody has seen it lean. */
-  private steel: ReturnType<typeof screenList> | undefined;
+  /** What of them stands still, and for characters of what size. */
+  private readonly steel = screenList();
+  private size: Character = [0, 0];
   readonly drawSteel: Drawing = (gl, programs, targets, frame) => {
     const [first] = this.lit;
-    if (!first) return;
-    if (!this.steel) {
-      this.steel = screenList();
+    // Far off it is not even made ready.
+    if (!first || !this.near) return;
+    const { box, metersPerPx } = frame;
+    if (metersPerPx * box[0] > LIGHT.far[1]) return;
+    const character = steady([metersPerPx * box[0], metersPerPx * box[1]]);
+    if (character.some((m, i) => m !== this.size[i])) {
+      this.size = character;
       this.steel.begin(tileAround({ lng: first.at[0], lat: first.at[1] }));
-      for (const screen of this.lit) standSteel(this.steel, screen);
+      for (const screen of this.lit) standSteel(this.steel, screen, character);
     }
-    drawUprights(this.steel, true, gl, programs, targets, frame);
+    drawUprights(this.steel, !!frame.shown, gl, programs, targets, frame);
   };
 
   /** Its programs, for `linkAhead`. */

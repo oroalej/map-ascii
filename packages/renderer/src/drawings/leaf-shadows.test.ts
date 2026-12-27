@@ -3,7 +3,7 @@ import type * as GpuModule from '../gpu';
 import { setChangedUniforms, type CellTargets, type GL } from '../gpu';
 import type { Programs } from '../gpu-context';
 import type { StreetFixture } from '../life/fixtures';
-import { TAIL } from '../life/lamp-shadows';
+import { ENDS, groundLight, reachOf, SOURCES } from '../life/light-sources';
 import { LampState, lightByte } from '../life/lights';
 import { lngLatToTile, metersPerUnit, tileToLngLat } from '../raster/tile-space';
 import {
@@ -13,7 +13,7 @@ import {
 } from '../shaders/drawings/leaf-shadows';
 import { cityTrees, type TreeTile } from '../species';
 import type { DrawingFrame } from './frame';
-import { BOUGHS, drawLeafShadows, leafPairs, leafShade, PAIR, STRIDE } from './leaf-shadows';
+import { drawLeafShadows, leafPairs, leafShade, PAIR, STRIDE } from './leaf-shadows';
 
 vi.mock('../gpu', async (load) => ({
   ...(await load<typeof GpuModule>()),
@@ -53,75 +53,101 @@ const grove = (...trees: number[][]): TreeTile => ({
 const city = cityTrees({
   kinds: [{ name: 'Narra', look: 'dome', share: 1, leaves: Array(12).fill(1) as number[] }],
 } as never);
-const pairs = (fixtures: StreetFixture[], tiles: TreeTile[], year?: object) => {
+const layers = (fixtures: StreetFixture[], tiles: TreeTile[], year?: object) => {
   const records = leafPairs(fixtures, tiles, tile, city, year as never);
   return Array.from({ length: records.length / STRIDE }, (_, i) => {
-    const [x, , byte, far, east, , radius, seed, palm, leaves, trunk, , reach] = records.slice(
-      i * STRIDE,
-    );
+    const [x, , byte, high, east, , radius, seed, palm, leaves, up, plain, reach, candela] =
+      records.slice(i * STRIDE);
     return {
       lamp: Math.round((x! - 2048) * unit),
       tree: Math.round((east! - 2048) * unit),
-      ...{ byte, far: far!, radius: radius!, seed, palm, leaves, trunk: trunk!, reach: reach! },
+      ...{ byte, high: high!, radius: radius!, seed, palm, leaves, up: up!, plain: plain! },
+      ...{ reach: reach!, candela: candela! },
     };
   });
 };
+/** Under which lamp and off which tree, once each. */
+const pairs = (fixtures: StreetFixture[], tiles: TreeTile[]) => [
+  ...new Set(layers(fixtures, tiles).map(({ lamp, tree }) => `${lamp} ${tree}`)),
+];
+const lantern = { style: 'lantern' };
 
-it('pairs a lamp that burns with the crowns close to it', () => {
-  const [pair, ...rest] = pairs([lamp(0)], [grove(tree(8, 4), tree(-40, 4, { seed: 78 }))]);
+it('pairs a lamp that burns with the crowns in its light, by two layers of their leaves', () => {
+  const [low, high, ...rest] = layers([lamp(0)], [grove(tree(8, 4), tree(-60, 4, { seed: 78 }))]);
   expect(rest).toEqual([]);
-  expect(pair).toMatchObject({ lamp: 0, tree: 8, seed: 77, palm: 0, leaves: 1 });
-  expect(pair!.byte).toBe(lightByte(LampState.working, 5));
-  expect(pair!.radius).toBeCloseTo(4, 1);
-  // Too far off by its rim, and by its middle.
-  expect(pairs([lamp(0)], [grove(tree(PAIR.rim + 3, 2))])).toEqual([]);
-  expect(pairs([lamp(0)], [grove(tree(PAIR.middle + 1, 9))])).toEqual([]);
-  // Unless it hangs under a crown that is wider than that.
-  expect(pairs([lamp(0)], [grove(tree(PAIR.middle + 1, 17))])).not.toEqual([]);
+  for (const layer of [low!, high!]) {
+    expect(layer).toMatchObject({ lamp: 0, tree: 8, seed: 77, palm: 0, leaves: 1 });
+    expect(layer).toMatchObject({ high: SOURCES.streetlight.high, candela: 2700 });
+    expect(layer.byte).toBe(lightByte(LampState.working, 5));
+    expect(layer.radius).toBeGreaterThan(2);
+    expect(layer.radius).toBeLessThanOrEqual(4);
+  }
   // A lamp that is dead, or was switched off, or has no power, throws none.
   for (const dark of [{ state: LampState.dead }, { out: true }])
     expect(pairs([lamp(0, dark)], [grove(tree(8, 4))])).toEqual([]);
   expect(pairs([lamp(0, { state: LampState.flicker })], [grove(tree(8, 4))])).toHaveLength(1);
 });
 
+it('throws only the leaves that hang lower than the lamp', () => {
+  // The crown of a tree of 14 m begins over the heads of a plaza's lanterns, whose light only its trunk stops.
+  expect(pairs([lamp(0, lantern)], [grove(tree(5, 5, { high: 14 }))])).toEqual([]);
+  expect(pairs([lamp(0)], [grove(tree(5, 5, { high: 14 }))])).toEqual(['0 5']);
+  // One of 6 m has leaves from 2 m up, and those over 3.6 m are out of its way.
+  const own = layers([lamp(0, lantern)], [grove(tree(3, 2, { high: 6 }))]);
+  expect(own).toHaveLength(2);
+  for (const { up } of own) {
+    expect(up).toBeGreaterThan(2);
+    expect(up).toBeLessThan(3.6);
+  }
+  // As high as the lamp or higher, however tall the tree is.
+  for (const high of [4, 8, 12, 20])
+    for (const { up } of layers([lamp(0)], [grove(tree(8, 4, { high }))])) {
+      expect(up).toBeLessThan(8);
+      expect(up).toBeLessThan(high);
+    }
+  // A palm's hang about its top: over 9 m, a streetlight is under them.
+  expect(layers([lamp(0)], [grove(tree(6, 3, { high: 12, kind: 1 }))])).toEqual([]);
+  expect(layers([lamp(0)], [grove(tree(6, 3, { high: 7, kind: 1 }))])).toMatchObject([{ palm: 1 }]);
+});
+
+it('throws none where so little of the light comes that it could not be told', () => {
+  // Leaves at 6 m, under a lamp at 8 m, lie four times as far off as they hang.
+  const far = layers([lamp(0)], [grove(tree(14, 2))]);
+  expect(far).toHaveLength(1);
+  expect(far[0]!.up).toBeLessThan(5);
+  expect(pairs([lamp(0)], [grove(tree(40, 4))])).toEqual([]);
+  for (const { lamp: east, tree: at, radius, up, high, candela } of layers(
+    [lamp(0), lamp(9, lantern)],
+    [grove(tree(12, 3), tree(20, 3, { seed: 3, high: 6 }), tree(4, 2, { seed: 9, high: 5 }))],
+  )) {
+    const begins = (Math.max(0, Math.abs(at - east) - radius - 1) * high) / (high - up);
+    expect(groundLight({ high, candela }, begins)).toBeGreaterThan(PAIR.least);
+  }
+});
+
+it('has the leaves near the lamp the least plain, as its breadth blurs them the most', () => {
+  const [low, high] = layers([lamp(0)], [grove(tree(8, 4))]);
+  expect(low!.plain).toBeGreaterThan(high!.plain);
+  expect(high!.plain).toBeGreaterThan(0.4);
+  expect(low!.plain).toBeLessThan(1);
+});
+
 it('throws one shadow of a tree that two tiles have, and by lamps that hang together', () => {
   const both = [grove(tree(8, 4)), grove(tree(8, 4))];
   expect(pairs([lamp(0)], both)).toHaveLength(1);
-  expect(pairs([lamp(0), lamp(1), lamp(2)], both)).toHaveLength(1);
+  expect(layers([lamp(0)], both)).toHaveLength(2);
+  expect(pairs([lamp(0), lamp(1), lamp(2)], both)).toEqual(['0 8']);
   // When the first of them goes out, the next one's is there.
-  expect(pairs([lamp(0, { out: true }), lamp(-1)], both).map(({ lamp }) => lamp)).toEqual([-1]);
-  expect(pairs([lamp(0), lamp(16)], both).map(({ lamp }) => lamp)).toEqual([0, 16]);
+  expect(pairs([lamp(0, { out: true }), lamp(-1)], both)).toEqual(['-1 8']);
+  expect(pairs([lamp(0), lamp(16)], both)).toEqual(['0 8', '16 8']);
 });
 
-it('hangs the boughs of a crown close by about the lamp, but not a palm’s', () => {
-  const [crown, boughs, ...rest] = pairs([lamp(0)], [grove(tree(6, 4))]);
-  expect(rest).toEqual([]);
-  expect(crown).toMatchObject({ tree: 6, trunk: 0, leaves: 1 });
-  expect(boughs).toMatchObject({ lamp: 0, tree: 1, radius: BOUGHS.radius, far: BOUGHS.reach });
-  expect(boughs!.leaves).toBeLessThan(1);
-  expect(boughs!.seed).not.toBe(crown!.seed);
-  // They are shaken with the trunk that they belong to.
-  expect(boughs!.trunk).toBeCloseTo(5, 1);
-  expect(pairs([lamp(0)], [grove(tree(6, 4, { kind: 1 }))])).toHaveLength(1);
-});
-
-it('throws it past the crown, farther from a lantern, and less far off a low tree', () => {
-  const far = (fixture: object, high: number) =>
-    pairs([lamp(0, fixture)], [grove(tree(8, 4, { high }))])[0]!.far;
-  const usual = far({}, 10);
-  expect(usual).toBeGreaterThan(12 + 4);
-  expect(far({ style: 'lantern' }, 10)).toBeGreaterThan(usual);
-  expect(far({}, 2)).toBeLessThan(usual - 2);
-  expect(far({}, 2)).toBeGreaterThan(12);
-});
-
-it('knows a palm, and a tree without leaves in its season', () => {
+it('knows a tree without leaves in its season', () => {
   const kinds = (leaves: number) => ({ dry: 0, river: 0, kinds: [{ flowers: 0, leaves, turning: 0 }] }); // prettier-ignore
-  expect(pairs([lamp(0)], [grove(tree(8, 4, { kind: 1 }))])[0]!.palm).toBe(1);
   // The low dice of its seed make it a dome, which is all of this city's kind.
   const own = [grove(tree(8, 4, { seed: 1 }))];
-  expect(pairs([lamp(0)], own, kinds(0))[0]!.leaves).toBe(0);
-  expect(pairs([lamp(0)], own, kinds(1))[0]!.leaves).toBe(1);
+  expect(layers([lamp(0)], own, kinds(0))[0]!.leaves).toBe(0);
+  expect(layers([lamp(0)], own, kinds(1))[0]!.leaves).toBe(1);
 });
 
 const lighting = { u_lampDay: 0, u_lampShow: 1, u_shimmer: true };
@@ -187,22 +213,26 @@ beforeEach(() => {
 
 it('works out all pairs aside, then puts them on the ground once, whose characters it copies first', () => {
   drawLeafShadows(gl, programs, targets, frame());
-  expect(spies.draw).toHaveBeenCalledExactlyOnceWith('TRIANGLE_STRIP', 0, 4, 1);
+  expect(spies.draw).toHaveBeenLastCalledWith('TRIANGLE_STRIP', 0, 4, 2);
   expect(spies.full).toHaveBeenCalledExactlyOnceWith('TRIANGLES', 0, 3);
   // The copy is of whatever is bound to be read: the ground, not where the leaves were drawn.
   const binds = spies.bind.mock.calls.slice(-3);
   expect(binds).toEqual([['FRAMEBUFFER', 'ground'], ['DRAW_FRAMEBUFFER', 'picks'], ['FRAMEBUFFER', 'ground']]); // prettier-ignore
 });
 
-it('has no shadow go farther than its light, which goes less far from a lantern', () => {
-  const reach = (style?: string) => pairs([lamp(0, { style })], [grove(tree(8, 4))])[0]!.reach;
-  expect(reach()).toBeCloseTo(12 * TAIL.lamp);
-  expect(reach('lantern')).toBeCloseTo(12 * TAIL.low);
+it('follows its light as far as that counts, which is less far from a lantern', () => {
+  const reach = (style?: string) => layers([lamp(0, { style })], [grove(tree(3, 2, { high: 6 }))])[0]!.reach; // prettier-ignore
+  expect(reach()).toBeCloseTo(reachOf(SOURCES.streetlight, ENDS));
+  expect(reach('lantern')).toBeCloseTo(reachOf(SOURCES.lantern, ENDS));
+  expect(reach('lantern')).toBeLessThan(reach());
 });
 
 it('gives its shaders all they ask for', () => {
   drawLeafShadows(gl, programs, targets, frame());
-  const [, leaf, shaded] = vi.mocked(setChangedUniforms).mock.calls.map(([, values]) => values);
+  const [leaf, shaded] = vi
+    .mocked(setChangedUniforms)
+    .mock.calls.slice(-2)
+    .map(([, values]) => values);
   const asked = (source: string) => [...source.matchAll(/^uniform \w+ (\w+)/gm)].map(([, name]) => name!); // prettier-ignore
   expect(asked(leafShadowVertex + leafShadowFragment).filter((name) => !(name in leaf!))).toEqual(
     [],

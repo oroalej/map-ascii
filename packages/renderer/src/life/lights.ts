@@ -12,7 +12,8 @@ import { localMetricProjection, placeLampSupports, type LitLine } from '@atlas/s
  * Pure, so it can be unit-tested.
  */
 import type { TilePoint } from '../raster/geometry';
-import { BEAM, BULB, CANDLE, FLOOD, LANTERN, SHOP, STREETLIGHT, TORCH } from './config';
+import { BEAM, CANDLE, FLOOD, STREETLIGHT, TORCH } from './config';
+import { luxOf, POOLS, SEEN, seenOf } from './light-sources';
 import { random } from './random';
 import type { VisibleAgent } from './simulate';
 import { VEHICLES, type CraftType } from './vehicles';
@@ -68,8 +69,8 @@ export { LAMP_STRIDE, LAMP_STYLES } from './geometry';
 /** Floats per floodlight in a tile's `floods`: its center x, y and radius (tile units). */
 export const FLOOD_STRIDE = 3;
 
-/** Floats per shop in a tile's `shops`: center x, y, radius (tile units), and 1 if it opens early. */
-export const SHOP_STRIDE = 4;
+/** Floats per shop in a tile's `shops`: center x, y, radius (tile units), 1 if it opens early, and its `WallBox`. */
+export const SHOP_STRIDE = 9;
 
 /** A seed for a place in the world (`x`, `y`, m), the same in every tile and at every zoom. */
 export const placeSeed = (x: number, y: number): number =>
@@ -125,8 +126,13 @@ export type VisibleLamp = {
   worldPool?: readonly [number, number, number, number];
   /** Seasonal fixtures provide their own glyph and need only the compact pool. */
   headless?: boolean;
-  /** It is a lantern: it hangs low, so its light doesn't go as far (life/lamp-shadows.ts `TAIL`). */
+  /** It is a lantern, or a lone lamp, which both hang low (life/light-sources.ts). */
   low?: true;
+  lone?: true;
+  /** The house that a shop shines out of: the way across its front, and half how wide and how deep it is, m. */
+  box?: readonly [wayX: number, wayY: number, half: number, deep: number];
+  /** What it is, if none of the city's own lamps (power.ts). */
+  by?: 'work' | 'flare' | 'arc' | 'spark';
   /** It has a power of its own, which no brownout takes (power.ts). */
   own?: true;
   lng: number;
@@ -157,12 +163,13 @@ export type LightGrid = {
  */
 export const SIDE_CELLS = 1.5;
 
-/** At most this many cells per pool: a streetlight has 55,000 at the closest zoom, 45 degrees north. */
-const MAX_POOL_CELLS = 60_000;
+/** At most this many cells per pool: a streetlight has 165,000 at the closest zoom, 45 degrees north. */
+const MAX_POOL_CELLS = 180_000;
 
 /**
  * A pool of light centered at (`cx`, `cy`) (cells), `rx` by `ry` cells across, `strength` at its
- * brightest (0–1), over `out`. It takes a cell where it is brighter than what is there, and
+ * brightest (0–1), over `out`, for what is no lamp: floodlit walls, and flames and flashlights, which the
+ * eye sees farther than a lamp's light where it is dark. It takes a cell where it is brighter than what is there, and
  * claims the ring just outside it (A) if nothing else has, so the filtered pool's rim takes its
  * light's state. Lamp heads keep theirs.
  */
@@ -213,6 +220,81 @@ function pool(
       out[at + 3] = 255;
     }
   }
+}
+
+/** How much light a texel means, lux (light-sources.ts `luxOf`), and the texel for so much. */
+const LUX = Float32Array.from({ length: 256 }, (_, i) => luxOf(i / 255));
+const texelOf = (lux: number) => Math.round(255 * seenOf(lux));
+/** Where the light of a frame's lamps is added up, and how much the strongest gives each cell. */
+type Sums = { all: Float32Array; most: Float32Array };
+const sums = new WeakMap<Uint8Array, Sums>();
+const cleanSums = (out: Uint8Array): Sums => {
+  let own = sums.get(out);
+  if (own) for (const one of [own.all, own.most]) one.fill(0);
+  else sums.set(out, (own = { all: new Float32Array(out.length / 4), most: new Float32Array(out.length / 4) })); // prettier-ignore
+  return own;
+};
+
+/**
+ * The light of a lamp on the ground round (`cx`, `cy`) (cells), as much as `groundLight`
+ * (light-sources.ts) has it: seen as far as `rx` by `ry` cells, and hung `rise` of that high. What it adds goes
+ * to `add`, lux; just outside, 0. A shop's begins at the walls of its `box`, of which `reach` m are as far as it is seen.
+ */
+export function shed(
+  { cols, rows }: Pick<LightGrid, 'cols' | 'rows'>,
+  [cx, cy, rx, ry]: readonly [number, number, number, number],
+  rise: number,
+  add: (cell: number, lux: number) => void,
+  box?: VisibleLamp['box'],
+  reach = 1,
+) {
+  const [wayX, wayY, half, deep] = box ?? NO_BOX;
+  const more = 1 + (half + deep) / reach;
+  const c0 = Math.max(0, Math.floor(cx - rx * more) - 1);
+  const c1 = Math.min(cols - 1, Math.floor(cx + rx * more) + 1);
+  const r0 = Math.max(0, Math.floor(cy - ry * more) - 1);
+  const r1 = Math.min(rows - 1, Math.floor(cy + ry * more) + 1);
+  if (c1 < c0 || r1 < r0) return;
+  // As far as it is seen it gives `SEEN.from`. A zoom casts every pool anew, so there are no powers in here.
+  const [up, most] = [rise * rise, SEEN.from * (1 + rise * rise) ** 1.5];
+  for (let r = r0; r <= r1; r++) {
+    const down = (r + 0.5 - cy) / ry;
+    for (let c = c0; c <= c1; c++) {
+      const across = (c + 0.5 - cx) / rx;
+      let square: number;
+      if (box) {
+        const [x, y] = [across * reach, down * reach];
+        const wide = Math.max(0, Math.abs(x * wayY - y * wayX) - half);
+        const far = Math.max(0, Math.abs(x * wayX + y * wayY) - deep);
+        square = (wide * wide + far * far) / (reach * reach);
+      } else square = across * across + down * down;
+      const slope = square + up;
+      add(r * cols + c, square < 1 ? most / (slope * Math.sqrt(slope)) : 0);
+    }
+  }
+}
+const NO_BOX = [0, 0, 0, 0] as const;
+
+/** Adds such a light to what is packed already: where it is the brightest there, the cell is its own. */
+export function shedOver(
+  out: Uint8Array,
+  grid: Pick<LightGrid, 'cols' | 'rows'>,
+  at: readonly [number, number, number, number],
+  rise: number,
+  strength: number,
+  g: number,
+  clocks?: (cell: number, token: number) => void,
+) {
+  shed(grid, at, rise, (cell, lux) => {
+    const i = cell * 4;
+    const [was, more] = [LUX[out[i]!]!, lux * strength];
+    if (more > 0) out[i] = Math.max(out[i]!, texelOf(was + more));
+    // Under a head it still shines, but the cell keeps the head's light.
+    if (out[i + 2] || (more > 0 ? more <= was : out[i + 3])) return;
+    out[i + 1] = g;
+    out[i + 3] = 255;
+    clocks?.(cell, ORDINARY_CLOCK);
+  });
 }
 
 const candleBatches = new WeakMap<
@@ -279,10 +361,23 @@ export function packLights(
     }
     batch.cells.length = 0;
   };
+  // Lamps add up, however many shine on a cell, and the strongest of them has it.
+  const sum = cleanSums(out);
+  let shines = false;
+  /** Puts what is added up so far into the texels, for a floodlit wall and a candle to be seen beside it. */
+  const settle = () => {
+    if (!shines) return;
+    shines = false;
+    for (let cell = 0; cell < sum.all.length; cell++) {
+      const lux = sum.all[cell]!;
+      if (lux) out[cell * 4] = Math.max(out[cell * 4]!, texelOf(lux));
+    }
+  };
   for (const lamp of lamps) {
     if (lamp.state === LampState.dead) continue;
     const candle = lamp.headless && lamp.state === LampState.candle;
-    if (!candle) flush();
+    if (candle) settle();
+    else flush();
     let cx: number, cy: number, rx: number, ry: number;
     if (candle && lamp.worldPool && grid.world) {
       const [sx, sy, ox, oy] = grid.world;
@@ -298,13 +393,34 @@ export function packLights(
       ry = Math.max(1, Math.hypot(nx - cx, ny - cy));
     }
     // At least a cell, so the pool still shows when zoomed out.
-    if (cx + rx + 2 < 0 || cy + ry + 2 < 0 || cx - rx - 2 >= cols || cy - ry - 2 >= rows) continue;
-    const strength =
-      lamp.state === LampState.flood
-        ? FLOOD.strength
-        : lamp.state === LampState.shop
-          ? SHOP.strength
-          : (lamp.level ?? 1);
+    const wide = lamp.box ? 1 + (lamp.box[2] + lamp.box[3]) / POOLS.shop.reach : 1;
+    if (cx + wide * rx + 2 < 0 || cy + wide * ry + 2 < 0 || cx - wide * rx - 2 >= cols || cy - wide * ry - 2 >= rows) continue; // prettier-ignore
+    const g = lightByte(lamp.state, lamp.seed);
+    const soft = candle || lamp.state === LampState.flood || lamp.state === LampState.candle;
+    if (!soft) {
+      const shop = lamp.state === LampState.shop;
+      const { rise, reach } = POOLS[shop ? 'shop' : lamp.low ? 'lantern' : lamp.lone ? 'lone' : 'streetlight']; // prettier-ignore
+      const level = lamp.level ?? 1;
+      shines = true;
+      shed(
+        grid,
+        [cx, cy, rx, ry],
+        rise,
+        (cell, lux) => {
+          const at = cell * 4;
+          const own = lux * level;
+          sum.all[cell]! += own;
+          if (out[at + 2] || (own > 0 ? own <= sum.most[cell]! : out[at + 3])) return;
+          sum.most[cell] = own;
+          out[at + 1] = g;
+          out[at + 3] = 255;
+        },
+        lamp.box,
+        reach,
+      );
+      continue;
+    }
+    const strength = lamp.state === LampState.flood ? FLOOD.strength : (lamp.level ?? 1);
     if (candle) {
       if (!batch) {
         batch = candleBatches.get(out);
@@ -314,21 +430,13 @@ export function packLights(
           candleBatches.set(out, batch);
         }
       }
-      pool(
-        batch.texels,
-        grid,
-        cx,
-        cy,
-        rx,
-        ry,
-        strength,
-        lightByte(lamp.state, lamp.seed),
-        undefined,
-        ORDINARY_CLOCK,
-        batch.touch,
-      );
-    } else pool(out, grid, cx, cy, rx, ry, strength, lightByte(lamp.state, lamp.seed));
+      pool(batch.texels, grid, cx, cy, rx, ry, strength, g, undefined, ORDINARY_CLOCK, batch.touch);
+    } else {
+      settle();
+      pool(out, grid, cx, cy, rx, ry, strength, g);
+    }
   }
+  settle();
   flush();
   return drawn;
 }
@@ -658,7 +766,7 @@ function packCone(
 /**
  * The candles people carry (config.ts `CANDLE`), each a small flickering pool, over the light
  * texels: a crowd of them runs together into a river of light. Vendors' carts carry a bulb
- * (config.ts `BULB`), and a boat that fishes at night a lamp (config.ts `LANTERN`), whose light is
+ * (light-sources.ts `cart`), and a boat that fishes at night a lamp (`boat`), whose light is
  * white, lies on the water and holds still, as a floodlight's does. `cellsPerMeter` sizes them (the
  * view's scale at its center). Returns how many were lit.
  */
@@ -672,7 +780,7 @@ export function packCandles(
   // At least a cell and a half, so a crowd's candles still read zoomed out.
   const radius = Math.max(1.5, CANDLE.radius * cellsPerMeter);
   let lit = 0;
-  const bulb = Math.max(1, BULB.radius * cellsPerMeter);
+  const bulb = Math.max(1, POOLS.cart.reach * cellsPerMeter);
   agents.forEach((agent, i) => {
     if (agent.lantern) {
       if (packLantern(out, grid, agent, agent.lantern, clocks)) lit++;
@@ -698,17 +806,8 @@ export function packCandles(
         agent.effectClock ?? ORDINARY_CLOCK,
       );
     } else {
-      pool(
-        out,
-        grid,
-        cx,
-        cy,
-        r,
-        r,
-        BULB.strength * (peddler || 1),
-        lightByte(LampState.bulb, i),
-        clocks,
-      );
+      const g = lightByte(LampState.bulb, i);
+      shedOver(out, grid, [cx, cy, r, r], POOLS.cart.rise, peddler || 1, g, clocks);
     }
     lit++;
   });
@@ -726,11 +825,13 @@ function packLantern(
   if (glow <= 0) return false;
   const at: [number, number] = [lng + (ahead[0] - lng) * far, lat + (ahead[1] - lat) * far];
   const [cx, cy] = grid.toCell(...at);
-  const [ex, ny] = grid.toCell(...localMetricProjection(at).from([LANTERN.radius, LANTERN.radius]));
+  const [ex, ny] = grid.toCell(
+    ...localMetricProjection(at).from([POOLS.boat.reach, POOLS.boat.reach]),
+  );
   const [rx, ry] = [Math.max(1.5, Math.abs(ex - cx)), Math.max(1.5, Math.abs(ny - cy))];
   if (cx < -rx || cy < -ry || cx > grid.cols + rx || cy > grid.rows + ry) return false;
   const g = lightByte(LampState.flood, drawSeed);
-  pool(out, grid, cx, cy, rx, ry, LANTERN.strength * glow, g, clocks);
+  shedOver(out, grid, [cx, cy, rx, ry], POOLS.boat.rise, glow, g, clocks);
   return true;
 }
 
@@ -742,9 +843,6 @@ export const TORCH_LIGHT = { seed: 2, color: [0.85, 0.95, 1] } as const;
 
 /** The lit wand of a traffic enforcer: so far before them as they halt a street, m, and a small pool. */
 export const WAND = { ahead: 1.5, radius: 3, strength: 0.6 } as const;
-
-/** The floodlight on its stand at a checkpoint (life/checkpoint.ts): how far it lights the street, m. */
-const STANDS = { radius: 11, strength: 0.95, light: lightByte(LampState.flood, 0) } as const;
 
 /**
  * What the lit wands of enforcers (life/enforcers.ts) throw on the street: the amber of the crew's
@@ -762,8 +860,9 @@ export function packWands(
   const r = Math.max(1.5, WAND.radius * cellsPerMeter);
   for (const { wand, work, lng, lat, ahead, works } of agents) {
     if (works?.kind === 'floodlight') {
-      const wide = Math.max(2, STANDS.radius * cellsPerMeter);
-      pool(out, grid, ...grid.toCell(lng, lat), wide, wide, STANDS.strength, STANDS.light, clocks);
+      const wide = Math.max(2, POOLS.stand.reach * cellsPerMeter);
+      const g = lightByte(LampState.flood, 0);
+      shedOver(out, grid, [...grid.toCell(lng, lat), wide, wide], POOLS.stand.rise, 1, g, clocks);
     }
     if (!wand) continue;
     let [x, y] = grid.toCell(lng, lat);

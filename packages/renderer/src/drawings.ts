@@ -26,11 +26,10 @@ import { drawDrips } from './drawings/drips';
 import { linkShore, linkShoreTrees } from './drawings/shore';
 import { drawGlow, linkGlow } from './drawings/glow';
 import { drawGold } from './drawings/gold';
-import { drawHeadlightShadows, HEADLIGHT_SHADOWS_AHEAD } from './drawings/headlight-shadows';
 import { drawHeadlights, linkBeams, linkLit } from './drawings/headlights';
 import { drawLampShadows, LAMP_SHADOWS_AHEAD } from './drawings/lamp-shadows';
 import { drawLeafShadows, LEAF_SHADOWS_AHEAD } from './drawings/leaf-shadows';
-import { nextField } from './drawings/light-field';
+import { lightField, moonLight, nextField } from './drawings/light-field';
 import {
   drawRoofs,
   linkRoofs,
@@ -168,7 +167,11 @@ export const drawGround: Drawing = (gl, programs, targets, shown) => {
   drawTrees(gl, programs, targets, frame);
   gl.disable(gl.STENCIL_TEST);
   // From right above, steel and its wires go over the trees; where the map leans those mind it by themselves.
-  if (!frame.shown) frame.steel?.(gl, programs, targets, frame);
+  if (!frame.shown) {
+    frame.steel?.(gl, programs, targets, frame);
+    frame.billboards?.(gl, programs, targets, frame);
+    frame.screenSteel?.(gl, programs, targets, frame);
+  }
   frame.hills?.(gl, programs, targets, frame);
   if (!frame.focused && frame.streams) under(frame.streams.far)(gl, programs, targets, frame);
   drawGold(gl, programs, targets, frame);
@@ -194,6 +197,11 @@ export const shadeGround: typeof shadeCharacters = (gl, programs, targets, given
   const frame = leaning(programs, given);
   layMoving(gl, programs, targets, frame);
   castPosts(frame);
+  // Where a lamp shines the moon's shadows are the fainter for it.
+  if (!programs.lite && moonLight(frame) > 0) {
+    lightField(gl, programs, targets, frame);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, frame.framebuffer);
+  }
   return shadeCharacters(gl, programs, targets, frame, ...rest);
 };
 
@@ -205,12 +213,11 @@ export const drawWet: Drawing = (gl, programs, targets, frame) => {
   if (frame.weather.front) drawSplashLine(gl, programs, targets, leaning(programs, frame));
 };
 
-/** Lightning on what is wet, whoever moves, and then their headlights, on all that is there by now, and who shades those. */
+/** Lightning on what is wet, whoever moves, and then their headlights, on all that is there by now. */
 export const drawMoving: Drawing = (gl, programs, targets, frame) => {
   drawSheen(gl, programs, targets, frame);
   drawMovers(gl, programs, targets, frame);
   drawHeadlights(gl, programs, targets, frame);
-  drawHeadlightShadows(gl, programs, targets, frame);
   nextField(programs);
 };
 
@@ -264,7 +271,6 @@ export const AHEAD: readonly AheadLink[] = [
   linkLit,
   ...LEAF_SHADOWS_AHEAD,
   ...LAMP_SHADOWS_AHEAD,
-  ...HEADLIGHT_SHADOWS_AHEAD,
 ];
 
 /**

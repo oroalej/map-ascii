@@ -475,7 +475,7 @@ export function overlayPass(
   { streetText }: Programs,
   focus: readonly number[] = [],
   commitMemory = true,
-  names: Pick<PlaceStability, 'selected' | 'clear'> = {},
+  names: Pick<PlaceStability, 'selected' | 'clear' | 'signs'> = {},
 ): LabelCandidate[] {
   const { labelDev } = view;
   const buffers = overlayBuffers(targets);
@@ -1276,9 +1276,6 @@ export function glyphPass(
     u_attr: targets.attrTex,
     u_fixtures: targets.fixtureTex,
     u_fixturePaints: themeRes.uniforms.fixtures,
-    u_signalGlow: (fixturesOf.get(targets)?.packed.signals.length ?? 0) > 0,
-    u_signalLight: targets.signalLightTex,
-    u_dpr: view.dpr,
     u_dither: view.cellDev.w / view.dpr < FINE_CELL_WIDTH ? Math.max(1, Math.floor(view.dpr)) : 0,
     u_covered: cover?.strength ?? 0,
     u_moon: moon,

@@ -281,6 +281,19 @@ export function labelTouchesArea(
 
 const ALONG: readonly LabelSlot[] = [-1];
 
+/** Whether a name that lies along its street goes over one of these. */
+export function labelOverSigns(
+  label: LabelCandidate,
+  signs: readonly LabelArea[],
+  aspect: number,
+): boolean {
+  if (label.mode !== 'rotated' || !signs.length) return false;
+  const angle = uprightStreetAngle(label.angle ?? 0);
+  return somePiece(label, wrapOnce(label.text).length, angle, aspect, (piece) =>
+    signs.some((sign) => labelIntersectsArea(piece, sign)),
+  );
+}
+
 /** Reserve layouts first; labels.ts writes glyphs using the accepted layout. */
 export function layoutLabels(
   overlay: Overlay,
@@ -297,8 +310,9 @@ export function layoutLabels(
   const names = new Map<string, { col: number; row: number }[]>();
   const retained = retentionArea(area);
   const screen = stability.screen ?? area;
-  const clear = stability.clear ?? [];
+  const { clear = [], signs = [] } = stability;
   const onClear = (text: Box) => clear.some((ground) => labelIntersectsArea(text, ground));
+  const onSigns = (text: Box) => signs.some((sign) => labelIntersectsArea(text, sign));
   for (let label of orderLabels(candidates, stability)) {
     if (label.selectedVis !== undefined && label.id === stability.selected)
       label = { ...label, vis: label.selectedVis };
@@ -322,12 +336,17 @@ export function layoutLabels(
       label.mode === 'rotated' && !stability.focus?.includes(label.id)
         ? ALONG
         : labelSlots(label.mode, previous?.slot);
-    // First the places off the ground to keep clear, then any place. A kept name stays where it is.
-    const tries = clear.length ? 2 * slots.length : slots.length;
+    if (slots === ALONG && signs.length && labelOverSigns(label, signs, aspect)) continue;
+    // First the places off the ground to keep clear and off the signs, then any place. A kept name stays
+    // where it is, but not on a sign.
+    const tries = clear.length || signs.length ? 2 * slots.length : slots.length;
     for (let i = 0; i < tries; i++) {
       const slot = slots[i % slots.length]!;
       if (!measureSlot(label, slot, aspect, box, textBounds) || !inside(box, allowed)) continue;
-      if (i < tries - slots.length && slot !== previous?.slot && onClear(textBounds)) continue;
+      if (i < tries - slots.length) {
+        if (onSigns(textBounds)) continue;
+        if (slot !== previous?.slot && onClear(textBounds)) continue;
+      }
       copyBox(collision, box);
       if (slot !== -1) {
         collision.left--;

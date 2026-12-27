@@ -614,7 +614,7 @@ describe('a line that a storm brings down', () => {
     // One steady light, as there may be lightning too.
     for (const ms of [0, 150, 240]) {
       power.tick(start + ms, false);
-      expect(flash()).toMatchObject([{ lng: at(6)[0], own: true, headless: true }]);
+      expect(flash()).toMatchObject([{ lng: at(6)[0], own: true, headless: true, by: 'flare' }]);
       expect(burns(0)).toBe(2);
     }
     // The dark is a new picture the moment it begins.
@@ -625,6 +625,13 @@ describe('a line that a storm brings down', () => {
     expect([flash().length, burns(0), burns(80)]).toEqual([0, 0, 0]);
     power.tick(start + 10_000, false);
     expect(watch(0, start + 10_000, start + 60_000, 100).pictures).toBe(0);
+  });
+
+  it('has the lamp of whoever mends it for a light of its own', () => {
+    cut();
+    power.outage!.fault!.tended = true;
+    power.tick(start + 5000, false);
+    expect(flash()).toMatchObject([{ lng: at(6)[0], own: true, by: 'work' }]);
   });
 
   it('has no arc left as it was once nobody watches', () => {
@@ -764,6 +771,8 @@ describe('a line that a storm brings down', () => {
     expect(flash()).toMatchObject(
       places.map(([lng]) => ({ lng, own: true, state: LampState.beam, seed: ARC_LIGHT.seed })),
     );
+    // One leaps up at the pole, the other from the ground (life/light-sources.ts).
+    expect(flash().map(({ by }) => by)).toEqual(['arc', 'spark']);
     expect(ARC_LIGHT.reach).toBeGreaterThanOrEqual(12);
     expect(ARC_LIGHT.reach).toBeLessThanOrEqual(18);
     power.tick(now + 300, false);

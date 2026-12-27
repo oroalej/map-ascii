@@ -5,7 +5,7 @@ import { LampState } from '../life/lights';
 import { FALL } from '../sunlight';
 import type { DrawingFrame } from './frame';
 import { castPosts, posts } from './pole-shadows';
-import { POLE } from './poles';
+import { POLE } from '../life/pole-heights';
 import { casters } from './shade';
 
 const pole = (lng: number) => ({ kind: 'utility-pole', pole: { at: [lng, 0], normal: [0, 1] } });
@@ -86,4 +86,6 @@ it('casts only the posts of an empty frame, up to its top', () => {
   const frame = { at: [0, 0], along: [1, 0], half: 7, posts: 5, foot: 2, low: 6, top: 17, empty: true }; // prettier-ignore
   const shadows = cast({ fixtures: [], boards: [frame] });
   expect(shadows).toHaveLength(2);
+  // A flat map has those too, though its poles have none.
+  expect(cast({ shown: undefined, boards: [frame] })).toHaveLength(2);
 });

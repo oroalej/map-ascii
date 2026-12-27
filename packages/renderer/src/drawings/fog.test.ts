@@ -2,6 +2,7 @@ import { beforeEach, expect, it, vi } from 'vitest';
 import type * as GpuModule from '../gpu';
 import { setChangedUniforms, type CellTargets, type GL } from '../gpu';
 import type { Programs } from '../gpu-context';
+import { groundLight, reachOf, SEEN, seenOf, SOURCES } from '../life/light-sources';
 import { fogFrom, mistInk } from '../life/mist';
 import { fogOver } from '../life/street-fog';
 import { optionalProgram } from '../optional-programs';
@@ -121,9 +122,16 @@ it('lies in town as the drivers and the legend have it, over a copy of what is t
 
 it('draws a ring round a lamp where its light falls to, larger the thicker the fog', () => {
   // The way back from the light to how far out it is, which the ring goes by, undoes how it is packed.
-  const [, power] = /1\.0 - pow\(.*, ([\d.]+)\);/.exec(fogFragment)!;
-  for (const away of [0.1, 0.4, 0.8])
-    expect(1 - ((1 - away) ** 1.5) ** Number(power)).toBeCloseTo(away, 2);
+  const [, base, power, most] = /sqrt\(max\(pow\(([\d.]+), ([\d.]+) \* .*, 0\.0\) \/ ([\d.]+)\);/.exec(fogFragment)!; // prettier-ignore
+  const outAt = (seen: number) =>
+    Math.sqrt((Number(base) ** (Number(power) * (1 - seen)) - 1) / Number(most));
+  for (const { high, candela } of [SOURCES.streetlight, SOURCES.lantern]) {
+    // One as bright as this right under it: its light is seen as far as there are 2 lux of it.
+    const one = { high, candela: (candela * SEEN.full) / groundLight({ high, candela }, 0) };
+    const reach = reachOf(one, SEEN.from);
+    for (const away of [0.1, 0.4, 0.8])
+      expect(outAt(seenOf(groundLight(one, away * reach)))).toBeCloseTo(away, 2);
+  }
   expect(fogFragment).toMatch(/float size = mix\(0\.2, 0\.5, full\);/);
 });
 

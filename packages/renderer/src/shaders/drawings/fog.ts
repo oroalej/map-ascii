@@ -5,6 +5,7 @@
  * a street, but not its kerbs and its paint; and never lies on a roof or the water, which has its
  * mist. The streetlights that are still on light it up.
  */
+import { SEEN } from '../../life/light-sources';
 import { LampState } from '../../life/lights';
 import { FOG_BANKS, LOW, LOW_RING, mistGlsl } from '../../life/mist';
 import { skyNoiseGlsl } from '../../life/sky';
@@ -97,10 +98,11 @@ float haloAt(vec2 at) {
   float pool = textureLod(u_light, cells / vec2(textureSize(u_light, 0)), 0.0).r;
   return min(1.0, ${float(HALO.gain)} * pool * switchedOn(lamp) * u_lampShow);
 }
-// How far out from the nearest lamp's head it is here: 0 there, 1 at the rim of its light. The light
-// falls off so (life/lights.ts, a pool).
+// How far out from the nearest lamp's head it is here: 0 there, 1 at the rim of its light, by how much
+// of that there still is (life/light-sources.ts \`groundLight\`, \`seenOf\`).
 float outAt(vec2 cells) {
-  return 1.0 - pow(textureLod(u_light, cells / vec2(textureSize(u_light, 0)), 0.0).r, 0.667);
+  float seen = textureLod(u_light, cells / vec2(textureSize(u_light, 0)), 0.0).r;
+  return sqrt(max(pow(${float(SEEN.full / SEEN.from)}, 0.6667 * (1.0 - seen)) - 1.0, 0.0) / ${float((SEEN.full / SEEN.from) ** (2 / 3) - 1)});
 }
 // The ring round a lamp in fog so thick, where it goes through this character, or -1; and its ink.
 vec3 ringInk;

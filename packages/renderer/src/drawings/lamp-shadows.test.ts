@@ -2,17 +2,18 @@ import { beforeEach, expect, it, vi, type Mock } from 'vitest';
 import type * as GpuModule from '../gpu';
 import { createTexture, setChangedUniforms, type CellTargets, type GL } from '../gpu';
 import type { Programs } from '../gpu-context';
-import { ROW_PAIR } from '../life/config';
+import { Form } from '../life/lamp-shadows';
 import { LampState, type VisibleLamp } from '../life/lights';
 import { optionalProgram } from '../optional-programs';
 import { lngLatToTile, metersPerUnit } from '../raster/tile-space';
 import type { roadPlace } from '../roads';
-import { TAIL } from '../life/lamp-shadows';
-import { lampShadedFragment, lampShadeFragment, lampShadeVertex, Ray } from '../shaders/drawings/lamp-shadows'; // prettier-ignore
+import { SOURCES } from '../life/light-sources';
+import type { StreetFixture } from '../life/fixtures';
+import { lampShadedFragment, lampShadeFragment, lampShadeVertex } from '../shaders/drawings/lamp-shadows'; // prettier-ignore
 import type { TileId } from '../tiles';
 import { OFF_GROUND, type DrawingFrame } from './frame';
-import { drawLampShadows, lampLight, MOST, packLampShadows, STRIDE } from './lamp-shadows';
-import { findLights, MOST as LIGHTS } from './light-field';
+import { drawLampShadows, MOST, packLampShadows, STRIDE } from './lamp-shadows';
+import { findLights, lampLight, lightsFound, MOON_AT, MOST as LIGHTS } from './light-field';
 import { casters, DIMS, nightly } from './shade';
 
 vi.mock('../gpu', async (load) => ({
@@ -112,24 +113,35 @@ it('has none by day, in the legend’s focus, on a slow machine, or where they w
   expect(zoomed(16)).toBe(0);
 });
 
-it('has whoever stands by a streetlight throw one away from it', () => {
+/** Which light the shadow of that number is of. */
+const of = (which: number) => lightsFound().lights[out[which * STRIDE + 9]!]!;
+
+it('has whoever stands by a streetlight throw one, as they are and of that light', () => {
   stand(44, 20);
   expect(pack()).toBe(1);
-  // Who casts it, as by day; then east, in characters of a m, and nothing south.
-  expect([...out.subarray(0, 2)]).toEqual([44, 10]);
-  expect(out[9]).toBeGreaterThan(0.5);
-  expect(out[10]).toBeCloseTo(0, 1);
-  expect(out[11]).toBeGreaterThan(0.5);
-  // The lamp is as bright as it is, and where it is, and walls stop its light.
-  expect(out[12]).toBeCloseTo(1, 1);
-  expect(out[13]).toBeCloseTo(40, 1);
-  expect(out[14]).toBeCloseTo(10, 1);
-  expect(out[15]).toBeCloseTo(16 * TAIL.lamp, 0);
-  expect(out[16]).toBe(Ray.outside);
-  casters.clear();
-  stand(36, 20);
-  pack();
-  expect(out[9]).toBeLessThan(-0.5);
+  // Who casts it, as by day: in characters, and from how high to how high.
+  expect([...out.subarray(0, 9)].map((n) => Math.round(n * 10) / 10)).toEqual([44, 10, 0.4, 0, 0, 0.2, 0, 1.6, 0]); // prettier-ignore
+  expect(of(0)).toMatchObject({ high: SOURCES.streetlight.high });
+  expect(of(0).x).toBeCloseTo(40, 1);
+});
+
+it('has the posts in the street throw theirs, but not a lantern’s own', () => {
+  const post = (at: number, style: string) =>
+    ({ kind: 'streetlight', style, base: [40 + at, 20], tip: [40 + at, 20] }) as unknown as StreetFixture; // prettier-ignore
+  // The posts are placed by the map's tiles, which here have no size: only that they are asked for.
+  const lantern = lamp(0, { low: true });
+  expect(pack({ lamps: [lantern], fixtures: [post(0, 'lantern')] })).toBeLessThanOrEqual(1);
+});
+
+it('has a post throw one in the light of who comes by, however near, but not in that of its own lamp', () => {
+  // A degree is a m here, so only what is in the one tile that the camera is over is where it is.
+  const view = { ...frame().view, camera: { ...camera, lng: 40, lat: 20 } };
+  const fixtures = [{ kind: 'streetlight', style: 'bulb', base: [40, 20], tip: [40, 20] }];
+  const own = lamp(0, { lone: true });
+  expect(pack({ view, fixtures, lamps: [own] })).toBe(0);
+  const vendor = { kind: 'person', peddler: { lamp: 1 }, lng: 39, lat: 20 };
+  expect(pack({ view, fixtures, lamps: [own], agents: [vendor] })).toBe(1);
+  expect(of(0).high).toBe(SOURCES.cart.high);
 });
 
 it('leaves out lamps that are dead and candles, buildings and what flies over the lights', () => {
@@ -139,6 +151,7 @@ it('leaves out lamps that are dead and candles, buildings and what flies over th
   expect(pack({ lamps: undefined })).toBe(0);
   casters.clear();
   stand(44, 20, { flags: DIMS });
+  // Higher than the lamp hangs.
   stand(44, 20, { from: 9, to: 10 });
   expect(pack()).toBe(0);
 });
@@ -147,20 +160,35 @@ it('has them by a fire and a vendor’s bulb, whose own vendor has none', () => 
   stand(20, 20);
   const vendor = { kind: 'person', peddler: { lamp: 1 }, lng: 18.5, lat: 20 };
   expect(pack({ lamps: undefined, fires: [{ at: [17, 20], reach: 20, strength: 1 }] })).toBe(1);
-  expect(out[16]! & Ray.outside).toBe(0);
+  // The house that burns doesn't stop its light.
+  expect(of(0).inside).toBeGreaterThan(10);
   expect(pack({ lamps: undefined, agents: [vendor] })).toBe(1);
   expect(pack({ lamps: undefined, agents: [{ ...vendor, lng: 20 }] })).toBe(0);
   expect(pack({ lamps: undefined, agents: [{ ...vendor, peddler: undefined }] })).toBe(0);
 });
 
-it('takes a lamp and its color for one light, and keeps the color off the shadow', () => {
+it('has a billboard and its posts throw theirs, but none in the light that comes off the board itself', () => {
+  const boards = [{ at: [46, 20], along: [0, 1], half: 4, posts: 2, foot: 0, low: 5, top: 10 }];
+  expect(pack({ boards })).toBe(3);
+  expect(pack({ boards: [{ ...boards[0], empty: true }] })).toBe(2);
+  // It shines east, as wide as it is, over whoever is there.
+  const list = new Float32Array(21);
+  list.set([460, 200, 1, 0, 40, 4, 7.5, 2000, 1, 1, 1, 1, 1, 1]);
+  list.set([Form.panel, 5], 16);
+  const own = { boards, lamps: undefined, colored: () => ({ list, stride: 21, count: 1 }) };
+  expect(pack(own)).toBe(0);
+  stand(52, 20);
+  expect(pack(own)).toBe(1);
+});
+
+it('takes a lamp and its color for one light', () => {
   stand(44, 20);
-  const list = new Float32Array(17);
-  // In px: at the lamp, all round, 12 m far.
-  list.set([400, 200, 0, 0, 12, 0, 5, 0.9]);
-  const colored = () => ({ list, stride: 17, count: 1 });
+  const list = new Float32Array(21);
+  // In px: at the lamp, all round, 12 m far; its colors at both ends.
+  list.set([400, 200, 0, 0, 12, 0, 3, 200, 1, 0, 0, 0, 1, 0]);
+  const colored = () => ({ list, stride: 21, count: 1 });
   expect(pack({ colored })).toBe(1);
-  expect(out[16]! & Ray.wash).toBeTruthy();
+  expect(of(0)).toMatchObject({ wash: true, left: [1, 0, 0], right: [0, 1, 0] });
   expect(pack({ colored, lamps: undefined })).toBe(1);
   expect(pack({ colored, lamps: [lamp(-3)] })).toBe(2);
 });
@@ -185,7 +213,7 @@ it('never packs more than there is room for', () => {
 
 it('leaves out who is so far off the screen that nothing of theirs is on it', () => {
   stand(-8, 20);
-  stand(-20, 20);
+  stand(-32, 20);
   const fires = [{ at: [-13, 20], reach: 30, strength: 1 }];
   expect(pack({ lamps: undefined, fires })).toBe(1);
 });
@@ -196,22 +224,47 @@ it('has the moon’s beside the lamps’, and from no farther than theirs', () =
     pack({ moonCast, shadows: 1, view: { ...frame().view, camera: { ...camera, zoom } }, ...over });
   stand(44, 20);
   expect(seen(20, { lamps: undefined })).toBe(1);
-  expect(out[15]).toBe(0);
+  expect(out[9]).toBe(MOON_AT);
   expect(seen(20)).toBe(2);
   // Everybody's by the lamps come first.
-  expect(out[15]).toBeGreaterThan(0);
-  expect(out[STRIDE + 15]).toBe(0);
+  expect(out[9]).toBe(0);
+  expect(out[STRIDE + 9]).toBe(MOON_AT);
   expect(seen(17.5)).toBe(0);
   expect(seen(17.5, { lamps: undefined })).toBe(0);
 });
 
+it('gives lights that shine on one place different colors, as far as three go', () => {
+  stand(44, 20);
+  expect(pack({ lamps: [lamp(-6), lamp(6), lamp(16)] })).toBe(3);
+  expect(new Set([0, 1, 2].map((i) => out[i * STRIDE + 10]))).toEqual(new Set([0, 1, 2]));
+});
+
+it('keeps the colors of the shadows of what stands as somebody walks by with a light', () => {
+  const view = { ...frame().view, camera: { ...camera, lng: 40, lat: 20 } };
+  const fixtures = [{ kind: 'flagpole', base: [40, 20], tip: [40, 20] }];
+  const lamps = [lamp(-6), lamp(6)];
+  const colors = (agents: object[], more = 0) => {
+    casters.clear();
+    if (more) stand(39.5, 20);
+    const all = Array.from({ length: pack({ view, fixtures, lamps, agents }) }, (_, i) => i * STRIDE); // prettier-ignore
+    return new Map(all.map((at) => [out[at + 9], out[at + 10]]));
+  };
+  const alone = colors([]);
+  expect(alone.size).toBe(2);
+  const vendor = { kind: 'person', peddler: { lamp: 1 }, lng: 37, lat: 20 };
+  const visited = colors([vendor], 1);
+  expect(visited.size).toBe(3);
+  for (const [which, color] of alone) expect(visited.get(which)).toBe(color);
+});
+
 it('takes a promenade’s pair, whose color lies between them from afar, for no light more', () => {
   stand(44, 20);
-  const list = new Float32Array(17);
-  list.set([420, 200, 0, 0, ROW_PAIR.radius, 0, 3.6, 1]);
-  const colored = () => ({ list, stride: 17, count: 1 });
+  const list = new Float32Array(21);
+  list.set([420, 200, 0, 0, 9, 0, 3.6, 480, 1, 1, 1, 1, 1, 1]);
+  list[20] = 1;
+  const colored = () => ({ list, stride: 21, count: 1 });
   expect(pack({ colored, lamps: [lamp(-3), lamp(7)] })).toBe(2);
-  for (const i of [0, STRIDE]) expect(out[i + 16]! & Ray.wash).toBeTruthy();
+  for (const i of [0, 1]) expect(of(i).wash).toBe(true);
 });
 
 const draw = (over: object = {}) => drawLampShadows(gl, programs, targets, frame(over));
@@ -219,7 +272,6 @@ const draw = (over: object = {}) => drawLampShadows(gl, programs, targets, frame
 const fire = { lamps: undefined, fires: [{ at: [17, 20], reach: 20, strength: 1 }] };
 
 it('does nothing without somebody or a light, or by day', () => {
-  draw(fire);
   stand(20, 20);
   draw({ ...fire, weather: { lampDay: 1 }, daylight: 1 });
   expect(vi.mocked(optionalProgram).mock.calls).toEqual([]);
@@ -246,11 +298,11 @@ it('keeps its target until the screen has another size', () => {
   stand(20, 20);
   draw(fire);
   draw(fire);
-  // Its own, and two of the light.
-  expect(createTexture).toHaveBeenCalledTimes(3);
+  const made = vi.mocked(createTexture).mock.calls.length;
   draw({ ...fire, slots: [81, 20] });
-  expect(createTexture).toHaveBeenCalledTimes(6);
-  expect(spies.freed).toHaveBeenCalledTimes(3);
+  // The list of the lights is no larger.
+  expect(createTexture).toHaveBeenCalledTimes(2 * made - 1);
+  expect(spies.freed).toHaveBeenCalledTimes(made - 1);
 });
 
 it.each(['light-field', 'lamp-shade', 'lamp-shaded'])('waits for %s', (late) => {

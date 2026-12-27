@@ -53,10 +53,14 @@ bool shown(ivec2 at, int bits) {
   return (u_bits[cls] & bits) != 0 || ((bits & ${CellBit.person}) != 0 &&
     (u_bits[cls] & ${CellBit.grounds}) != 0 && texelFetch(u_subAttr, at, 0).r == 0.0);
 }
-// Whether nobody sees somebody whose middle is there, or either side of it where that is between two
-// characters: birds are over everything.
-bool covered(vec2 at, int flags) {
+// Whether somebody whose middle is there, or either side of it where that is between two characters, is
+// under a crown, a roof or a bridge: birds are over everything.
+bool indoors(vec2 at, int flags) {
   vec2 e = vec2(0.4 * u_box.x, 0.0);
-  return (flags & ${CellBit.bird}) == 0 && (hidden(at, flags) || ((flags & ${CellBit.boat}) != 0 && underDeck(at)) || shaded(at - e) || shaded(at + e) || ((flags & ${HIGH}) == 0 && !shown(${subAt('at')}, flags & ${bits})));
+  return (flags & ${CellBit.bird}) == 0 && (((flags & ${CellBit.boat}) != 0 && underDeck(at)) || shaded(at - e) || shaded(at + e) || ((flags & ${HIGH}) == 0 && !shown(${subAt('at')}, flags & ${bits})));
+}
+// Whether nobody sees them.
+bool covered(vec2 at, int flags) {
+  return (flags & ${CellBit.bird}) == 0 && (hidden(at, flags) || indoors(at, flags));
 }
 `;

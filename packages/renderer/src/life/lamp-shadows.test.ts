@@ -1,123 +1,185 @@
-import { expect, it } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import {
+  DARK,
   darkOf,
-  fallOf,
+  Form,
   LAMP_SHADE,
   rayTo,
-  RULE,
   shadesOf,
+  thrown,
+  VISIBLE,
   type Light,
   type Ray,
 } from './lamp-shadows';
+import {
+  AROUND,
+  ENDS,
+  groundLight,
+  luxOf,
+  POOLS,
+  reachOf,
+  SEEN,
+  seenOf,
+  SOURCES,
+  stageLux,
+  type SourceName,
+} from './light-sources';
 
-const lamp = (over: Partial<Light> = {}): Light => ({
-  ...{
-    x: 0,
-    y: 0,
-    wayX: 0,
-    wayY: 0,
-    half: 0,
-    reach: 16,
-    high: LAMP_SHADE.high.lamp,
-    up: 8,
-    bright: 1,
-  },
-  ...{ widens: 0, both: false, wash: false, inside: false, carried: false, soft: false },
-  ...over,
-});
+const lamp = (by: SourceName, over: Partial<Light> = {}): Light => {
+  const { high, candela, size } = SOURCES[by];
+  const light = { ...DARK, high, candela, size, ...over };
+  return { ...light, reach: over.reach ?? reachOf(light, ENDS) };
+};
 const ray = (light: Light, x: number, y: number) =>
   rayTo(light, x, y, { light: 0, fromX: 0, fromY: 0, far: 0 } satisfies Ray);
-const TALL = 1.6;
-type Shade = { east: number; south: number; there: number; light: number; of: Light | undefined };
-function shades(x: number, y: number, lights: Light[], moon?: Parameters<typeof shadesOf>[5]) {
-  const all: Shade[] = [];
-  shadesOf(x, y, TALL, lights, lights.length, moon, (east, south, there, of, { light }) =>
-    all.push({ east, south, there, light, of }),
-  );
+/** Which lights somebody has a shadow of, the darkest first. */
+function shades(x: number, y: number, lights: Light[], low = 0) {
+  const all: Light[] = [];
+  shadesOf(x, y, low, lights, lights.length, (which) => all.push(lights[which]!));
   return all;
 }
 
-it('falls away from the lamp, and turns and stretches as somebody walks past it', () => {
-  const walk = [-6, -3, -1, 1, 3, 6].map((x) => shades(x, 2, [lamp()])[0]!);
-  const long = walk.map(({ east, south }) => Math.hypot(east, south));
-  walk.forEach(({ east, south }, i) => {
-    expect(Math.sign(east)).toBe(i < 3 ? -1 : 1);
-    expect(south).toBeGreaterThan(0);
+describe('the light on the ground', () => {
+  it('is what the worked examples come to', () => {
+    // A streetlight, 2,700 candela 8 m up: 42 lux under it, 15 at 8 m, and 2 at 20 m.
+    const street = (far: number) => groundLight(SOURCES.streetlight, far);
+    expect(street(0)).toBeCloseTo(42, 0);
+    expect(street(8)).toBeCloseTo(15, 0);
+    expect(street(20)).toBeCloseTo(2, 0);
+    // At 8 m a lantern gives about a twentieth of what a streetlight gives at its foot.
+    expect(groundLight(SOURCES.lantern, 8) / street(0)).toBeCloseTo(0.06, 2);
   });
-  expect(long[0]).toBeGreaterThan(long[1]!);
-  expect(long[1]).toBeGreaterThan(long[2]!);
-  expect(long[5]).toBeCloseTo(long[0]!);
+
+  it('is a quarter at twice the distance, right under a lamp', () => {
+    expect(groundLight({ high: 4, candela: 100 }, 0)).toBeCloseTo(
+      4 * groundLight({ high: 8, candela: 100 }, 0),
+    );
+  });
+
+  it('is seen as far as there are 2 lux, each doubling one step brighter', () => {
+    expect(groundLight(SOURCES.streetlight, POOLS.streetlight.reach)).toBeCloseTo(SEEN.from);
+    expect(reachOf({ high: 1, candela: 1 }, SEEN.from)).toBe(0);
+    expect([seenOf(1), seenOf(SEEN.from), seenOf(SEEN.full), seenOf(500)]).toEqual([0, 0, 1, 1]);
+    expect(seenOf(16) - seenOf(8)).toBeCloseTo(seenOf(8) - seenOf(4));
+    for (const seen of [0.2, 0.7, 1]) expect(seenOf(luxOf(seen))).toBeCloseTo(seen);
+    expect([stageLux(0), stageLux(1)].map(Math.round)).toEqual([0, 40]);
+  });
 });
 
-it('is never longer than it may be', () => {
-  expect(fallOf(100, 4, TALL)).toBe(LAMP_SHADE.ratio);
-  expect(fallOf(100, 4, 5) * 5).toBeCloseTo(LAMP_SHADE.longest);
-  expect(fallOf(0, 4, TALL)).toBe(0);
+describe('how far a shadow falls', () => {
+  it('is what the worked examples come to', () => {
+    // Somebody of 1.6 m, 8 m from under a streetlight; the same 4 m from a lantern's.
+    expect(thrown(8, 8, 1.6)).toBeCloseTo(2);
+    expect(thrown(4, 3.6, 1.6)).toBeCloseTo(3.2);
+    // A cat 5 m before a car's lamps, which hang at 0.7 m.
+    expect(thrown(5, 0.7, 0.35)).toBeCloseTo(5);
+  });
+
+  it('has no end where the lamp hangs no higher', () => {
+    expect(thrown(5, 0.7, 1.6)).toBe(Infinity);
+    expect(thrown(0, 8, 1.6)).toBe(0);
+  });
 });
 
-it('is as dark as the share of the light that it keeps off', () => {
-  expect(darkOf(1, 1)).toBe(1);
-  // Between two equal lamps, beside a brighter one, and beside many.
-  expect(darkOf(0.8, 1.6)).toBeGreaterThan(0.2);
-  expect(darkOf(0.8, 1.6)).toBeLessThan(0.85);
-  expect(darkOf(0.2, 1.2)).toBeLessThan(0.2);
-  expect(darkOf(0.05, 1)).toBe(0);
-  // Where hardly any of its own light comes there is none to keep off.
-  expect(darkOf(RULE.from[0], RULE.from[0])).toBe(0);
+describe('how dark a shadow is', () => {
+  it('is the share of all the light that it keeps off', () => {
+    // 15 lux from one lamp and 11 from another: 57% and 43% dark, give or take the sky's glow.
+    expect(darkOf(15, 26)).toBeCloseTo(0.575, 2);
+    expect(darkOf(11, 26)).toBeCloseTo(0.42, 2);
+    expect(darkOf(15, 15)).toBeCloseTo(15 / (15 + AROUND));
+    expect(darkOf(10, 200)).toBeLessThan(VISIBLE);
+    expect(darkOf(0.04, 0.04)).toBe(0);
+  });
 });
 
-it('is gone where the light ends', () => {
-  const light = [3, 9, 14].map((x) => shades(x, 0, [lamp()])[0]?.light ?? 0);
-  expect(light[0]).toBeGreaterThan(0.6);
-  expect(light[1]).toBeLessThan(light[0]!);
-  expect(light[2]).toBeLessThan(light[1]!);
-  expect(shades(17, 0, [lamp()])).toEqual([]);
+describe('a light', () => {
+  it('shines no farther than it is followed, less and less', () => {
+    const one = lamp('streetlight');
+    const lux = [0, 4, 10, 20, one.reach - 0.1].map((x) => ray(one, x, 0).light);
+    expect(lux).toEqual([...lux].sort((a, b) => b - a));
+    expect(lux.at(-1)).toBeLessThan(0.05);
+    expect(ray(one, one.reach + 0.1, 0).light).toBe(0);
+    expect(lux[2]).toBeCloseTo(groundLight(SOURCES.streetlight, 10));
+  });
+
+  it('comes from the nearest part of a wide one, and only before a screen', () => {
+    const screen = lamp('streetlight', { form: Form.panel, wayY: 1, half: 5 });
+    expect(ray(screen, 0, -3).light).toBe(0);
+    expect(ray(screen, 4, 3)).toMatchObject({ fromX: 4, fromY: 0, far: 3 });
+    // The more from the side one looks at it, the less.
+    expect(ray(screen, 0, 6).light).toBeGreaterThan(ray(screen, 9, 4.5).light);
+  });
+
+  it('comes out of all the walls of a house', () => {
+    const house = lamp('shop', { form: Form.house, wayY: 1, half: 4, deep: 3 });
+    expect(ray(house, 2, 5)).toMatchObject({ fromX: 2, fromY: 3, far: 2 });
+    expect(ray(house, 7, 0).far).toBeCloseTo(3);
+    expect(ray(house, 7, 0).light).toBeCloseTo(groundLight(SOURCES.shop, 3));
+  });
+
+  it('is mostly in the beam of a headlight, and a little beside it', () => {
+    const { near } = SOURCES.headlight;
+    const beam = lamp('headlight', { form: Form.beam, wayX: 1, half: 0.6, widens: 0.2, near });
+    const [ahead, beside, behind] = [ray(beam, 15, 0), ray(beam, 15, 8), ray(beam, -5, 0)];
+    expect(beside.light).toBeGreaterThan(0);
+    expect(beside.light).toBeLessThan(0.1 * ahead.light);
+    expect(behind.light).toBe(0);
+    // It is aimed out over the ground that is close by.
+    const bare = groundLight(SOURCES.headlight, 2);
+    expect(ray(beam, 2, 0).light).toBeLessThan(0.3 * bare);
+  });
+
+  it('on a stage is as much as it looks', () => {
+    const one = lamp('cart', { form: Form.stage, candela: 0.8, reach: 8 });
+    expect(ray(one, 0, 0.001).light).toBeCloseTo(stageLux(0.8), 1);
+    expect(ray(one, 4, 0).light).toBeCloseTo(stageLux(0.2), 1);
+  });
 });
 
-it('gives one for each lamp near, and for the brightest at most', () => {
-  const [left, right] = [lamp({ x: -4 }), lamp({ x: 4 })];
-  const two = shades(0, 0, [left, right]);
-  expect(two.map(({ of }) => of)).toEqual([left, right]);
-  expect(two[0]!.east).toBeCloseTo(-two[1]!.east);
-  const many = [0.3, 0.9, 0.5, 1, 0.7].map((bright, i) => lamp({ x: 3, y: i - 2, bright }));
-  const kept = shades(0, 0, many).map(({ of }) => of!.bright);
-  expect(kept).toEqual([1, 0.9, 0.7].slice(0, LAMP_SHADE.each));
-});
+describe('whose shadows there are', () => {
+  it('has one for every lamp that gives enough of the light, the darkest first', () => {
+    const [near, far] = [lamp('streetlight', { x: -6 }), lamp('streetlight', { x: 14 })];
+    expect(shades(0, 0, [far, near])).toEqual([near, far]);
+    // A vendor's bulb across the street is nothing against it.
+    expect(shades(0, 0, [near, lamp('cart', { x: 7 })])).toEqual([near]);
+    expect(shades(0, 0, [lamp('cart', { x: 5 })])).toHaveLength(1);
+    const ring = Array.from({ length: 12 }, (_, i) => lamp('lone', { x: 4 + i / 50 }));
+    expect(shades(0, 0, ring).length).toBeLessThanOrEqual(LAMP_SHADE.each);
+  });
 
-it('fades the last one as the next light gets as bright, so that none jumps from one to the other', () => {
-  const four = (bright: number) =>
-    shades(0, 0, [0.95, 0.9, 0.7, bright].map((bright, i) => lamp({ x: 3, y: i - 2, bright }))); // prettier-ignore
-  expect(four(0.2)[2]!.there).toBe(1);
-  expect(four(0.6)[2]!.there).toBeLessThan(1);
-  expect(four(0.69)).toHaveLength(2);
-});
+  it('has one of a lit shop front even right before it, but none under a lamp', () => {
+    const shop = lamp('shop', { form: Form.house, wayY: 1, half: 4, deep: 3, widens: 1 });
+    expect(shades(4.01, 0, [shop])).toEqual([shop]);
+    // The house it is taken for may go on a little where the real one doesn't.
+    expect(shades(3.8, 0, [shop])).toEqual([shop]);
+    expect(shades(0, 0, [lamp('lantern')])).toEqual([]);
+  });
 
-it('is not of a bulb whoever carries it, nor of the light that is everywhere, or where others outshine it', () => {
-  const bulb = lamp({ carried: true });
-  expect(shades(0.5, 0, [bulb])).toEqual([]);
-  expect(shades(3, 0, [bulb])).toHaveLength(1);
-  const flood = lamp({ y: 5, soft: true });
-  expect(shades(3, 0, [lamp(), flood]).map(({ of }) => of)).toEqual([lamp()]);
-  expect(shades(3, 0, [lamp({ x: -6, bright: 0.2 }), { ...flood, y: 1, bright: 2 }])).toEqual([]);
-});
+  it('has one of a beam that shines on no more than a part of somebody, but not of what is behind it', () => {
+    const beam = lamp('headlight', { form: Form.beam, wayX: 1, half: 0.6, widens: 0.36, lamps: true }); // prettier-ignore
+    const at = (x: number, y: number, wide: number) => {
+      let found = 0;
+      shadesOf(x, y, 0, [beam], 1, () => found++, wide);
+      return found;
+    };
+    expect(at(6, 9, 0)).toBe(0);
+    expect(at(6, 9, 2.3)).toBe(1);
+    expect(at(-2.2, 0, 2.3)).toBe(0);
+  });
 
-it('knows which way a light shines, and how wide it is', () => {
-  const screen = lamp({ wayY: 1, half: 5, wash: true });
-  expect(ray(screen, 0, -3).light).toBe(0);
-  // From the part of it that is right behind them.
-  expect(ray(screen, 4, 3)).toMatchObject({ fromX: 4, fromY: 0, far: 3 });
-  expect(shades(4, 3, [screen])[0]).toMatchObject({ east: 0, of: screen });
-  const beam = lamp({ wayX: 1, widens: 0.2, reach: 30 });
-  expect(ray(beam, 10, 0).light).toBeGreaterThan(0);
-  expect(ray(beam, 10, 5).light).toBe(0);
-  expect(ray(beam, -10, 0).light).toBe(0);
-  expect(ray({ ...beam, both: true }, -10, 0).light).toBeGreaterThan(0);
-});
-
-it('has the moon’s too, which each place then loses to the lamps there', () => {
-  const moon = { east: 1, south: 0.5, dark: 0.7 };
-  expect(shades(0, 0, [], moon)).toMatchObject([
-    { east: 1, south: 0.5, there: 0.7, of: undefined },
-  ]);
-  expect(shades(2, 0, [lamp()], moon).map(({ of }) => !!of)).toEqual([true, false]);
+  it('has none of a light that is everywhere, that somebody carries, or that hangs lower', () => {
+    const flood = lamp('stand', { form: Form.soft, candela: 1, reach: 30, x: 3 });
+    expect(shades(0, 0, [flood])).toEqual([]);
+    const bulb = lamp('cart', { own: 0.9 });
+    expect(shades(0.5, 0, [bulb])).toEqual([]);
+    expect(shades(3, 0, [bulb])).toHaveLength(1);
+    // Leaves 5 m up, over a lantern of 3.6 m.
+    const lantern = lamp('lantern');
+    expect(shades(4, 0, [lantern], 5)).toEqual([]);
+    expect(shades(4, 0, [lantern], 1)).toHaveLength(1);
+    // What floodlit walls give makes the others' fainter all the same.
+    const weak = lamp('window', { x: 2.5 });
+    expect(shades(0, 0, [weak])).toHaveLength(1);
+    expect(shades(0, 0, [weak, { ...flood, candela: 20 }])).toEqual([]);
+  });
 });
