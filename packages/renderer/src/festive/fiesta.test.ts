@@ -120,6 +120,37 @@ it('races a ride on that is clicked, and lets the balloons of a booth go', () =>
   expect(ink(5)).toBe(turned);
 });
 
+it('stands still and empty when it is shut, and still answers a click', () => {
+  const shut = { installations: [{ id: 'perya', rides, hours: [840, 0] }] };
+  const at = (minutes: number, time: number) =>
+    carnival({ minutes, time, season: seasonOf('perya', shut) });
+  const part = fiesta();
+  const ink = (frame: ReturnType<typeof at>) => drawn(part, frame).stage.marks.join();
+  // Past midnight no ride turns; the lamps round them still run.
+  const alone = (minutes: number, time: number) =>
+    ink({ ...at(minutes, time), fixtures: perya.slice(2) });
+  const still = alone(180, 4);
+  expect(alone(180, 5) === still).toBe(true);
+  // Nor does anybody sit in one.
+  const [shutRides, openRides] = [180, 1200].map((minutes) => {
+    const frame = { ...at(minutes, 4), fixtures: perya.slice(2) };
+    return drawn(fiesta(), frame).stage.marks.join();
+  });
+  expect(openRides === shutRides).toBe(false);
+  expect(part.sounds!(at(180, 1))).toEqual([]);
+  expect(part.bubbles!(at(180, 1))).toEqual([]);
+  expect(part.tap!({ at: place(75, 60) }, at(180, 5))).toBe('ride');
+  expect(alone(180, 6) === still).toBe(false);
+  part.clear!();
+  // It opens again, full of people.
+  expect(part.sounds!(at(1200, 1))).toHaveLength(3);
+  const crowds = [180, 1200].map((minutes) => {
+    const { marks } = drawn(part, at(minutes, 5)).stage;
+    return marks.filter(Boolean).length;
+  });
+  expect(crowds[1]).toBeGreaterThan(crowds[0]!);
+});
+
 const flags = Array.from({ length: 20 }, (_, k) => ({
   ...{ kind: 'season-bunting', id: `street/${k}`, style: 'red-yellow-rectangles', seed: 0 },
   ...{ from: place(5 + k * 5, 46), to: place(5 + k * 5, 54) },

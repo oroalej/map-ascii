@@ -73,14 +73,11 @@ it('joins in the middle of a ringing', () => {
   expect(of(NEAR, listen(new Bells(towers), scene(12 * 60), 40, 4000))).toHaveLength(2);
 });
 
-it('greets softly between services, by day, and not again at once', () => {
+it('is silent between its times, however close the visitor comes', () => {
   const bells = new Bells(towers);
-  const greeting = listen(bells, scene(10 * 60));
-  expect(greeting).toHaveLength(3);
-  expect(new Set(greeting.map(({ who }) => who))).toEqual(new Set([NEAR]));
-  expect(listen(bells, scene(10 * 60), 40, 40_000)).toHaveLength(0);
-  expect(greeting[0]!.gain).toBeLessThan(listen(new Bells(towers), scene(12 * 60))[0]!.gain);
-  expect(listen(new Bells(towers), scene(23 * 60))).toHaveLength(0);
+  expect(listen(bells, scene(10 * 60))).toHaveLength(0);
+  expect(listen(bells, scene(10 * 60, { bounds: bounds(50, 52) }), 1, 40_000)).toHaveLength(0);
+  expect(listen(bells, scene(10 * 60), 40, 400_000)).toHaveLength(0);
 });
 
 it('follows the view: panned to the church, silent once it is far off', () => {

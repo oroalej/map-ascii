@@ -20,7 +20,7 @@ import { chain, climbers } from './street/voyadores';
 import { imagesOf, shoved, wayOf, type OnWay } from './street/way';
 import type { FestiveFrame, FestiveSound, Festivity, LngLat } from './types';
 
-export type StreetSound = 'street-hymn' | 'street-peal' | 'street-kerchiefs';
+export type StreetSound = 'street-hymn' | 'street-peal' | 'street-altar' | 'street-kerchiefs';
 /** The image was hailed; a wave went through the crowd; candles were lit; petals were thrown. */
 export type StreetTap = 'street-viva' | 'street-wave' | 'street-candles' | 'street-petals';
 export type StreetSeen =
@@ -51,6 +51,8 @@ const PLAYERS: Dressed = {
  * many m as it would have walked since; and in what share of a Mass at first.
  */
 const BELLS = { from: 340, all: 160, rings: 60, opens: 0.03 } as const;
+/** The altar bells are still rung for whoever comes this share of the Mass late. */
+const RINGS = 0.01;
 /** From how dark on candles are lit. */
 const DUSK = 0.22;
 /**
@@ -96,6 +98,8 @@ export function street(): Festivity {
   let sets: Set[] = [];
   let throws: Throw[] = [];
   let own = 0;
+  /** How often the altar bells have rung in this Mass, and since when the last time, s. */
+  let altar = { rung: 0, from: 0 };
   /** What was in the last picture. */
   let seen: (StreetSeen | WeatherSeen)[] = [];
 
@@ -287,6 +291,10 @@ export function street(): Festivity {
         const [lng, lat] = altarOf(route).at;
         const id = Math.floor(time / FAREWELL);
         if (progress < BELLS.opens) return [{ of: 'street-peal', lng, lat }];
+        const rung = MASS.bells.filter((from) => progress >= from).length;
+        if (rung !== altar.rung) altar = { rung, from: time };
+        if (MASS.bells.some((from) => during(progress, [from, from + RINGS])))
+          return [{ of: 'street-altar', lng, lat, id: rung, age: time - altar.from }];
         return allWave(progress)
           ? [{ of: 'street-kerchiefs', lng, lat, id, age: time - id * FAREWELL, level: waved }]
           : [];

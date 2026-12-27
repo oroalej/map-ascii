@@ -635,12 +635,12 @@ export const DISMISSAL = {
  * the scene, so a pack without `life.dismissal` or a quiet hour costs nothing further.
  */
 export function dismissalNow(
-  clock: Pick<LifeClock, 'minutes' | 'weekday'>,
+  clock: LifeClock,
   life: Pick<CityLifeConfig, 'schedules' | 'dismissal'> | undefined,
 ): number | null {
   if (!life?.dismissal) return null;
   const school = life.schedules?.school ?? DEFAULT_SCHOOL;
-  if (!school.weekdays.includes(clock.weekday)) return null;
+  if (!hasClasses(clock, school)) return null;
   const after = clock.minutes - minutesOf(school.out);
   return after >= -DISMISSAL.tricycleLead && after < DISMISSAL.release + DISMISSAL.lastWalk
     ? after
@@ -661,7 +661,18 @@ function inWindow(minutes: number, center: number, before: number, after: number
 }
 
 /** The city's local time, as the life layer needs it. */
-export type LifeClock = { minutes: number; weekday: number };
+export type LifeClock = {
+  minutes: number;
+  weekday: number;
+  /** Whether schools have classes that day, where the school calendar is known (school-year.ts). */
+  classes?: boolean | undefined;
+};
+
+/** Whether there are classes on a day: by the school calendar, or else by the weekday alone. */
+export const hasClasses = (
+  { weekday, classes }: Pick<LifeClock, 'weekday' | 'classes'>,
+  { weekdays }: Pick<SchoolSchedule, 'weekdays'> = DEFAULT_SCHOOL,
+): boolean => classes ?? weekdays.includes(weekday);
 
 /**
  * The share (0–1) of a place's people out at `clock`: at places of worship, a crowd around each
@@ -689,7 +700,7 @@ export function placeShare(
     }
     case 'school': {
       const school = life?.schedules?.school ?? DEFAULT_SCHOOL;
-      if (!school.weekdays.includes(weekday)) return 0.02;
+      if (!hasClasses(clock, school)) return 0.02;
       const start = minutesOf(school.in);
       const end = minutesOf(school.out);
       const gates = Math.max(

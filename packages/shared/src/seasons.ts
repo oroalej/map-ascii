@@ -33,8 +33,11 @@ export type SeasonGrounds = {
 export const FIREWORK_VARIANTS = ['peony', 'chrysanthemum', 'ring', 'willow'] as const;
 export type FireworkVariant = (typeof FIREWORK_VARIANTS)[number];
 export type FireworksConfig = { label: string; variants: FireworkVariant[] };
-/** Illustrative candles on a seeded `share` of the city's mapped burial markers. */
-export type SeasonCandles = { label: string; share: number };
+/**
+ * Illustrative candles on a seeded `share` of the city's mapped burial markers. `bells`: when the
+ * cemeteries' chapels toll for the dead, in minutes past midnight.
+ */
+export type SeasonCandles = { label: string; share: number; bells?: number[] };
 /** Simulated families standing at a seeded `share` of graves, shown by `hours`. */
 export type SeasonVisitors = {
   label: string;
@@ -88,8 +91,17 @@ export type SeasonChristmas = {
   carolers?: { hours: [from: number, to: number] };
   /** When they dance the pastoras round a plaza's large tree: shepherds under arches of flowers. */
   pastoras?: { hours: [from: number, to: number] };
-  /** The Masses before dawn, at the pack's landmark churches: the days, and when one begins and ends. */
-  dawn?: { from: MonthDay; to: MonthDay; mass: [from: number, to: number]; landmarks: string[] };
+  /**
+   * The Masses before dawn, at the pack's landmark churches: the days, when one begins and ends, and
+   * when the bells ring for it.
+   */
+  dawn?: {
+    from: MonthDay;
+    to: MonthDay;
+    mass: [from: number, to: number];
+    bells?: number[];
+    landmarks: string[];
+  };
   /** The families' feast, from this evening into the night. */
   feast?: { eve: MonthDay; hours: [from: number, to: number] };
 };
@@ -138,7 +150,12 @@ export type SeasonInstallation = {
   sources: Source[];
   grounds?: string;
 } & (
-  | { kind: 'christmas-tree'; radius_m: number }
+  | {
+      kind: 'christmas-tree';
+      radius_m: number;
+      /** When its music box plays, in minutes past midnight, also over it; without it, always. */
+      hours?: [from: number, to: number];
+    }
   | {
       kind: 'light-string';
       layout: 'paths' | 'perimeter' | 'building-perimeter' | 'canopy';
@@ -156,7 +173,14 @@ export type SeasonInstallation = {
       points: SeasonalPoint[];
       width_m: number;
     }
-  | { kind: 'carnival'; grounds: string; components: CarnivalComponent[]; rides?: CarnivalRide[] }
+  | {
+      kind: 'carnival';
+      grounds: string;
+      components: CarnivalComponent[];
+      rides?: CarnivalRide[];
+      /** When it is open, as above: otherwise its rides stand still, and nobody is there. */
+      hours?: [from: number, to: number];
+    }
 );
 
 /** The browser needs calendar and admission fields; the pipeline owns source geometry. */
@@ -168,6 +192,7 @@ export type RuntimeSeasonInstallation = Pick<
   mount?: 'canopy';
   style?: Extract<SeasonInstallation, { kind: 'access-path' }>['style'];
   rides?: CarnivalRide[];
+  hours?: [from: number, to: number];
 };
 export type RuntimeSeasonConfig = Omit<
   SeasonConfig,
@@ -241,6 +266,7 @@ export function runtimeSeason(season: SeasonConfig): RuntimeSeasonConfig {
         ...(i.kind === 'light-string' && { layout: i.layout, ...(i.mount && { mount: i.mount }) }),
         ...(i.kind === 'access-path' && { style: i.style }),
         ...(i.kind === 'carnival' && i.rides && { rides: i.rides }),
+        ...('hours' in i && i.hours && { hours: i.hours }),
       })),
     }),
   };

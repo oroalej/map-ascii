@@ -37,7 +37,7 @@ const EVERY: Record<Turn[0], number> = {
 /** Whoever comes this late into it, s, waits for the next one: shorter than any take. */
 const DOORS = 8;
 
-type Part = { until: number; turns: readonly Turn[]; bells?: true };
+type Part = { until: number; turns: readonly Turn[] };
 /** What each part of the Mass goes through, over and over, until the minute it ends. */
 const PARTS: readonly Part[] = [
   // Everyone stands and sings as the priest walks in.
@@ -60,7 +60,7 @@ const PARTS: readonly Part[] = [
   // "Holy, holy, holy".
   { until: 38, turns: [['chant', CHANTS.sanctus], ['response'], ['organ']] },
   // The consecration: all kneel, and it is still but for one voice and the small bells.
-  { until: 41, turns: [['reading'], ['hush']], bells: true },
+  { until: 41, turns: [['reading'], ['hush']] },
   // The Our Father, and the priest's prayer after it.
   { until: 43, turns: [['chant', CHANTS.paterNoster], ['response'], ['reading']] },
   // Everyone turns to their neighbors.
@@ -90,9 +90,13 @@ export function sinceService(
   }
 }
 
+/**
+ * When the altar servers ring their small bells, min into it: shortly before the consecration, and as
+ * the host and then the chalice is raised.
+ */
+export const ALTAR_BELLS = [38.3, 39.3, 40.3] as const;
+
 const partAt = (since: number) => PARTS.find(({ until }) => since < until);
-/** Whether the altar servers ring their bells now and then, `since` minutes into a service. */
-export const bellsAt = (since: number) => partAt(since)?.bells ?? false;
 
 /** What is sung, played or said now. */
 export type Rite = {

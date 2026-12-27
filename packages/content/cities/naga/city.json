@@ -3698,6 +3698,7 @@
             "from": { "month": 12, "day": 16 },
             "to": { "month": 12, "day": 24 },
             "mass": [240, 300],
+            "bells": [210, 240],
             "landmarks": [
               "landmark/naga-metropolitan-cathedral",
               "landmark/penafrancia-basilica",
@@ -3723,6 +3724,11 @@
             "title": "Wikipedia: Simbang Gabi",
             "url": "https://en.wikipedia.org/wiki/Simbang_Gabi",
             "note": "Daily from December 16 to 24, usually at 4:00 a.m.; star lanterns lit the way of those who walked to it; bibingka and puto bumbong are eaten after it. The stalls outside the churches and their places are illustrative."
+          },
+          {
+            "title": "Catholics & Cultures: Simbang Gabi, pre-dawn Masses, prepare for Christmas in Philippines",
+            "url": "https://www.catholicsandcultures.org/philippines/christmas-epiphany/simbang-gabi",
+            "note": "Read as a search excerpt on 2026-12-27. In Bustos, Bulacan, the church bells begin to ring at 3:30 a.m. for a dawn Mass at 4:30. That Naga's ring at 3:30, half an hour before its own at 4:00, and again as it begins is illustrative."
           },
           {
             "title": "Wikipedia: Christmas in the Philippines",
@@ -3808,6 +3814,11 @@
             "note": "Reference for temporary Philippine perya rides, game booths and refreshments in an open lot, not this site."
           },
           {
+            "title": "Rappler: Where to go for Christmas light and sound shows (2017)",
+            "url": "https://www.rappler.com/life-and-style/192175-christmas-2017-light-sound-shows-new-year-manila/",
+            "note": "Read as a search summary on 2026-12-27. Metro Manila's plaza shows run nightly from 18:00, most until 22:00. That the music boxes of Naga's plaza trees play in those hours, and that the carnival is open from 14:00 to midnight, is illustrative."
+          },
+          {
             "title": "Project owner: Magsaysay Christmas displays; access additions removed (2026-10-03)",
             "note": "The owner's October 3 forecourt annotation guides these schematic placements; the retained handoff does not establish its base image. The owner requested additional Christmas lights and a small tree in the forecourt, then removed the walking-path and parking additions. Only schematic seasonal decorations remain; no paved surfaces, parking bays or permanent access routes are asserted."
           },
@@ -3826,6 +3837,7 @@
             "anchor": "osm:way/201276956",
             "label": "Christmas trees and lights",
             "kind": "christmas-tree",
+            "hours": [1080, 1320],
             "sources": [
               {
                 "title": "Naga Christmas plaza photographs (December 2024; credited to Naga City Tourism)",
@@ -3868,6 +3880,7 @@
             "anchor": "osm:way/201276958",
             "label": "Christmas trees and lights",
             "kind": "christmas-tree",
+            "hours": [1080, 1320],
             "sources": [
               {
                 "title": "City of Naga: October-December 2018 newsletter",
@@ -3882,6 +3895,7 @@
             "anchor": "osm:way/201276958",
             "label": "Christmas trees and lights",
             "kind": "christmas-tree",
+            "hours": [1080, 1320],
             "sources": [
               {
                 "title": "City of Naga: October-December 2018 newsletter",
@@ -3896,6 +3910,7 @@
             "anchor": "osm:way/201276958",
             "label": "Christmas trees and lights",
             "kind": "christmas-tree",
+            "hours": [1080, 1320],
             "sources": [
               {
                 "title": "City of Naga: October-December 2018 newsletter",
@@ -4007,6 +4022,7 @@
             ],
             "grounds": "sabang-carnival-lot",
             "kind": "carnival",
+            "hours": [840, 0],
             "components": [
               {
                 "id": "midway",
@@ -4143,6 +4159,7 @@
             "anchor": "osm:way/23664053",
             "grounds": "magsaysay-access-forecourt",
             "kind": "christmas-tree",
+            "hours": [1080, 1320],
             "radius_m": 1,
             "label": "Christmas trees and lights",
             "sources": [
@@ -4157,6 +4174,7 @@
             "anchor": "osm:way/23664053",
             "grounds": "magsaysay-red-tree",
             "kind": "christmas-tree",
+            "hours": [1080, 1320],
             "radius_m": 1.8,
             "label": "Christmas trees and lights",
             "sources": [
@@ -4964,7 +4982,8 @@
         "moment": { "day": -1, "at": 1140 },
         "candles": {
           "label": "Candles on graves",
-          "share": 0.75
+          "share": 0.75,
+          "bells": [1200]
         },
         "stalls": {
           "label": "Candle and flower stalls",
@@ -5023,6 +5042,11 @@
             "title": "'Undas' amid Covid-19: A different way of honoring the dead",
             "url": "https://www.pna.gov.ph/articles/1117601",
             "note": "General Philippine context for pre-pandemic October 31 vigils, family visits, candles, flowers, vendors and hearing Mass. Its 2020 restrictions are historical context. Does not verify Naga placement, crowd counts or church schedules."
+          },
+          {
+            "title": "Manila Bulletin: Memorial wall for departed loved ones in Bulacan (October 18, 2020)",
+            "url": "https://mb.com.ph/2020/10/18/memorial-wall-for-departed-loved-ones-in-bulacan/",
+            "note": "Read as a search excerpt on 2026-12-27. The Diocese of Malolos: at 8 p.m. church bells may be rung, traditionally called 'animas', to pray for the dead. That the chapels of Naga's cemeteries toll then on these days is illustrative."
           },
           {
             "title": "Naga cops brace for All Saints’ Day",

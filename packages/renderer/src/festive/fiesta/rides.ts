@@ -25,6 +25,8 @@ export type Going = {
   rush: number;
   /** How dark it is, 0-1. */
   night: number;
+  /** Nobody sits in it: the carnival is shut. */
+  empty: boolean;
 };
 type Draws = (
   stage: Stage,
@@ -148,7 +150,7 @@ export const wheel: Draws = (stage, place, [half, long], going) => {
 
 /** A small canopy on a mast turns, and the seats fly out from it on their chains. */
 export const swings: Draws = (stage, place, [radius], going) => {
-  const { time, night, rush } = going;
+  const { time, night, rush, empty } = going;
   const turn = time * 0.8;
   shine(stage, place, radius * 1.8, 0x7fa8ff, going);
   const canopy = radius * 0.36;
@@ -161,7 +163,7 @@ export const swings: Draws = (stage, place, [radius], going) => {
     lineOf(stage, place, at(canopy), at(out - 0.5, 0.05), 0x707f96);
     const ink = [red, gold, teal, pink][i % 4]!;
     if (stage.wide < 1.2) put(stage, place, ...at(out, 1 / out), ['#', ink]);
-    put(stage, place, ...at(out), ['@', mix(ink, 0xffffff, 0.25), lit(night)]);
+    put(stage, place, ...at(out), [empty ? '-' : '@', mix(ink, 0xffffff, 0.25), lit(night)]); // prettier-ignore
   }
   const stripes = parts(stage, canopy, 8);
   fill(stage, place, [canopy, canopy], (u, v) => {
@@ -175,7 +177,7 @@ export const swings: Draws = (stage, place, [radius], going) => {
 
 /** Thick arms turn about a hub, go up and down, and at the end of each a round car spins. */
 export const octopus: Draws = (stage, place, [radius], going) => {
-  const { time, night } = going;
+  const { time, night, empty } = going;
   const turn = -time * 0.5;
   shine(stage, place, radius * 1.8, 0xd070ff, going);
   const arms = 6;
@@ -192,7 +194,7 @@ export const octopus: Draws = (stage, place, [radius], going) => {
     disc(stage, place, u, v, radius * 0.19, ['0', car, lit(night)]);
     // Those in it sit on one side, so one sees it spin.
     const spin = time * 3 + i;
-    put(stage, place, u + cos(spin) * 0.7, v + sin(spin) * 0.7, ['@', mix(car, 0xffffff, 0.75), lit(night)]); // prettier-ignore
+    if (!empty) put(stage, place, u + cos(spin) * 0.7, v + sin(spin) * 0.7, ['@', mix(car, 0xffffff, 0.75), lit(night)]); // prettier-ignore
   }
   disc(stage, place, 0, 0, radius * 0.2, ['#', violet, lit(night)]);
   put(stage, place, 0, 0, ['@', cream, lit(night)]);
@@ -203,7 +205,7 @@ const HULL: Ink = 0xe08a3c,
   SHIRTS: readonly Ink[] = [0xffd9b0, 0xffffff, 0xffc0d8, 0xbfe0ff];
 /** A boat hung from its middle swings to one end and back, and is shortest where it is highest. */
 export const ship: Draws = (stage, place, [long, half], going) => {
-  const { time, night, rush } = going;
+  const { time, night, rush, empty } = going;
   shine(stage, place, long * 1.4, 0xffa050, going);
   const on = lit(night);
   const swing = (0.75 + 0.3 * rush) * sin(time * 1.25);
@@ -231,7 +233,9 @@ export const ship: Draws = (stage, place, [long, half], going) => {
     // Their benches, across it.
     const bench = floor((u + reach) / line);
     const seat = floor((u + reach - bench * line) / stage.wide);
-    return seat ? ['|', dimmed(HULL, 0.4)] : ['o', SHIRTS[(bench * 5 + (v > 0 ? 2 : 0)) & 3]!, on];
+    return seat || empty
+      ? ['|', dimmed(HULL, 0.4)]
+      : ['o', SHIRTS[(bench * 5 + (v > 0 ? 2 : 0)) & 3]!, on];
   });
 };
 
@@ -268,7 +272,7 @@ const between = (way: number) => 1 - Math.abs((((way % 2) + 2) % 2) - 1);
 const CARS: readonly Ink[] = [red, gold, blue, green, pink, teal, cream];
 /** A floor with a rail round it, and cars that go straight on until they hit something. */
 export const bumpers: Draws = (stage, place, [half, long], going, seed) => {
-  const { time, night, rush } = going;
+  const { time, night, rush, empty } = going;
   shine(stage, place, hypot(half, long) * 1.2, 0x60d8ff, going);
   const each = 2.6;
   fill(stage, place, [half, long], (u, v) => {
@@ -293,7 +297,7 @@ export const bumpers: Draws = (stage, place, [half, long], going, seed) => {
   all.forEach(({ u, v }, i) => {
     const ink = CARS[i % CARS.length]!;
     disc(stage, place, u, v, 1.15, ['#', ink, lit(night)]);
-    put(stage, place, u, v, ['@', mix(ink, 0xffffff, 0.6), lit(night)]);
+    if (!empty) put(stage, place, u, v, ['@', mix(ink, 0xffffff, 0.6), lit(night)]);
   });
   // Where two of them meet it sparks.
   for (let i = 0; i < count; i++)

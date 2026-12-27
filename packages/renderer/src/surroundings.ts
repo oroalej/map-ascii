@@ -47,6 +47,8 @@ export type Surroundings = {
   /** The local time the map shows, in minutes past midnight, and its weekday (0 = Sunday). */
   minutes: number;
   weekday: number;
+  /** Whether schools have classes that day, once the city's school calendar is here. */
+  classes?: boolean | undefined;
   /** The city's month now, 1-12. */
   month: number;
   /** Degrees above the horizon. */
@@ -388,13 +390,19 @@ function placeOf(act: HistoryScene['acts'][number]): HistoryPosition | undefined
 }
 
 let placedFor: readonly StreetFixture[] | undefined;
-let placed: SoundingPlace[] = [];
+let placed: ReadonlyMap<string, SoundingPlace> = new Map();
 /**
  * The Christmas trees among the fixtures and one place per carnival, at its carousel where it has
- * one; found again only when the fixtures change.
+ * one; found again only when the fixtures change. `isOn` leaves out what is shut at this hour.
  */
-export function fixturePlaces(fixtures: readonly StreetFixture[]): SoundingPlace[] {
-  if (fixtures === placedFor) return placed;
+export function fixturePlaces(
+  fixtures: readonly StreetFixture[],
+  isOn: (installation: string) => boolean,
+): SoundingPlace[] {
+  if (fixtures !== placedFor) findPlaces(fixtures);
+  return [...placed].flatMap(([installation, place]) => (isOn(installation) ? [place] : []));
+}
+function findPlaces(fixtures: readonly StreetFixture[]) {
   placedFor = fixtures;
   const found = new Map<string, SoundingPlace>();
   for (const fixture of fixtures) {
@@ -407,8 +415,7 @@ export function fixturePlaces(fixtures: readonly StreetFixture[]): SoundingPlace
     const [lng, lat] = record.at;
     found.set(record.installation, { kind: record.kind, lng, lat });
   }
-  placed = [...found.values()];
-  return placed;
+  placed = found;
 }
 
 /** The shells on screen that have broken (fireworks-layout.ts `fireworkShells`). */

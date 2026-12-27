@@ -3,6 +3,7 @@ import type { Surroundings } from '@atlas/renderer';
 import {
   DEFAULT_SCHOOL,
   DEFAULT_SHOPS,
+  hasClasses,
   minutesOf,
   placeShare,
   type LifeSchedules,
@@ -15,7 +16,7 @@ import {
 import type { Air } from './air';
 import type { LoopName, ShotName } from './synth';
 import { carryOf } from './carry';
-import { bellsAt, Mass, sinceService, type Rite } from './mass';
+import { Mass, sinceService, type Rite } from './mass';
 import { around, clamp, closeness, fade, hearFrom, inHours, ramp, share, spread } from './view';
 
 /** A place from the city pack, found on the map. */
@@ -41,8 +42,6 @@ const SHOPS = ['building_daytime', 'building_market', 'building_station'] as con
 const BAR = { level: 0.75, carries: 70, muffled: 0.45 } as const;
 /** Seconds of singing, then of rest, at a videoke. */
 const SONGS = [58, 240] as const;
-/** At the consecration. */
-const ALTAR_BELLS_A_MINUTE = 6;
 /** A church full of people is never quite still. */
 const COUGHS_A_MINUTE = 1.5;
 /** From this many shops per square kilometer on, a view is a commercial center. */
@@ -72,10 +71,11 @@ export function homely(s: Surroundings) {
 
 /** How full a school's yard and its classrooms are, 0-1: before and after classes, and at breaks. */
 export function schoolDay(
-  { minutes, weekday }: Pick<Surroundings, 'minutes' | 'weekday'>,
+  clock: Pick<Surroundings, 'minutes' | 'weekday' | 'classes'>,
   school: SchoolSchedule = DEFAULT_SCHOOL,
 ) {
-  if (!school.weekdays.includes(weekday)) return { yard: 0, lesson: 0 };
+  if (!hasClasses(clock, school)) return { yard: 0, lesson: 0 };
+  const { minutes } = clock;
   const from = minutesOf(school.in);
   const to = minutesOf(school.out);
   // An impression of a school day: a short break in the morning, and an hour at midday.
@@ -91,10 +91,14 @@ export function schoolDay(
 }
 
 /** The nearest listed church, and for how long a service has been on there: never in a replay. */
-function atChurch(s: Surroundings, { churches, schedules }: LocalGrounds) {
+export function atChurch(s: Surroundings, { churches, schedules }: LocalGrounds) {
   const church = nearest(s, carryOf('hymn'), churches);
   return { church, since: church.level && !s.replay ? sinceService(s, schedules) : undefined };
 }
+
+/** The nearest listed market, by how far its murmur carries. */
+export const marketNear = (s: Surroundings, { markets }: Pick<LocalGrounds, 'markets'>) =>
+  nearest(s, carryOf('market'), markets?.sites);
 
 const open = ({ from, to }: { from: number; to: number }, hour: number) =>
   from < to ? around(hour, from, to, 0.5) : inHours({ from, to }, hour) ? 1 : 0;
@@ -133,7 +137,7 @@ export function groundLoops(
   const { mass = new Mass() } = local;
   if (since === undefined) mass.leave();
   const rite = since === undefined ? undefined : mass.step(since, s.month, seconds);
-  const market = nearest(s, carryOf('market'), local.markets?.sites);
+  const market = marketNear(s, local);
   const { opens, full } = marketDay(local.markets, s.minutes);
   const mall = spread(s, ['building_market']);
   const service: ReturnType<typeof groundLoops> = rite
@@ -176,18 +180,15 @@ export function groundCalls(
   const awake = 1 - air.late;
   const meals = Math.max(around(hour, 5.5, 7), around(hour, 11, 12.5), around(hour, 17.5, 19.5));
   // Children are out after school, and all day when there is none.
-  const { weekdays, out } = schedules?.school ?? DEFAULT_SCHOOL;
-  const free = weekdays.includes(s.weekday) ? minutesOf(out) / 60 : 8;
+  const school = schedules?.school ?? DEFAULT_SCHOOL;
+  const free = hasClasses(s, school) ? minutesOf(school.out) / 60 : 8;
   const play = around(hour, free + 0.5, 18, 0.5) * dry;
   const market = nearest(s, carryOf('vendorCall'), local.markets?.sites);
   const { opens, full } = marketDay(local.markets, s.minutes);
   const pitch = spread(s, ['pitch']);
   const clock = { minutes: s.minutes, weekday: s.weekday };
-  const shops = shopsOpen(hour, schedules?.shops);
-  // Nobody cooks in a brownout, and no loudspeaker chimes.
+  // Nobody cooks in a brownout.
   const power = s.dark ? 0 : 1;
-  const station = spread(s, ['building_station']);
-  const mall = spread(s, ['building_market']);
   const { church, since } = atChurch(s, local);
   const trees = Math.sqrt(clamp(3 * spread(s, ['trees', 'tree', 'tree_crown']).share));
   const home: ReturnType<typeof groundCalls> = [
@@ -251,28 +252,10 @@ export function groundCalls(
       pan: pitch.pan,
     },
     {
-      name: 'handbells',
-      perMinute: since !== undefined && bellsAt(since) ? ALTAR_BELLS_A_MINUTE : 0,
-      level: close * fade(church.level),
-      pan: church.pan,
-    },
-    {
       name: 'cough',
       perMinute: since === undefined ? 0 : COUGHS_A_MINUTE,
       level: close * fade(church.level),
       pan: church.pan,
-    },
-    {
-      name: 'chime',
-      perMinute: 1.2 * power * awake * Math.sqrt(clamp(20 * station.share)),
-      level: close,
-      pan: station.pan,
-    },
-    {
-      name: 'chime',
-      perMinute: 0.6 * power * shops * Math.sqrt(clamp(4 * mall.share)) * (1 - market.level),
-      level: 0.6 * close,
-      pan: mall.pan,
     },
   ];
 }

@@ -3,6 +3,7 @@
 import { type CameraState, eventOccurrence } from '@atlas/shared';
 import { viewportFor } from '../camera';
 import { characterWidth } from '../characters';
+import { openAt } from '../festive/open';
 import { normalizeFocus } from '../focus';
 import { deleteCellTargets } from '../gpu';
 import { deletePrograms } from '../gpu-context';
@@ -16,6 +17,7 @@ import { placeNames } from './cells';
 import { clearTaps } from './clicks';
 import { fogLies, nightCame, updateSeason } from './day';
 import { clearFolklore, endOtherReplay, eventNow, reportProcession } from './events';
+import { classesNow } from './gatherings';
 import { dropHold } from './holds';
 import { isDark, powerOut, reportOutage, stepWish, streetsAround } from './mains';
 import { agentsShown, cancelHostTurn } from './people';
@@ -196,6 +198,7 @@ export const publicApi = (atlas: AtlasState): Atlas => {
       watched: atlas.watch.watched() && !atlas.lost,
       minutes: day.cityMinutes,
       weekday: day.cityWeekday,
+      classes: classesNow(atlas),
       month: day.cityMonth,
       sunAltitude: day.emojiSunAltitude ?? 90,
       ...rainIn(atlas),
@@ -255,7 +258,7 @@ export const publicApi = (atlas: AtlasState): Atlas => {
           : [],
       festive: events.festive?.sounds ?? [],
       places: [
-        ...fixturePlaces(shownFixtures(atlas)),
+        ...fixturePlaces(shownFixtures(atlas), (installation) => openAt(atlas.day.season, installation, day.cityMinutes) > 0), // prettier-ignore
         ...events.folklorePacket.sprites
           .filter((sprite) => sprite.kind === 'ghost' && sprite.alpha > 0.2)
           .map(({ lng, lat }) => ({ kind: 'ghost' as const, lng, lat })),

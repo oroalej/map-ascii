@@ -2891,6 +2891,12 @@ const SeasonId = z
 const DayMinutes = z
   .tuple([z.int().min(0).max(1439), z.int().min(0).max(1439)])
   .refine(([from, to]) => from !== to, 'hours must describe a nonempty window');
+/** When a bell rings, in minutes past midnight. */
+const BellMinutes = z
+  .array(z.int().min(0).max(1439))
+  .min(1)
+  .max(8)
+  .refine((v) => new Set(v).size === v.length, 'duplicate bell times');
 const ChristmasSchema = z.strictObject({
   carolers: z.strictObject({ hours: DayMinutes }).optional(),
   pastoras: z.strictObject({ hours: DayMinutes }).optional(),
@@ -2899,12 +2905,18 @@ const ChristmasSchema = z.strictObject({
       from: MonthDaySchema,
       to: MonthDaySchema,
       mass: DayMinutes.refine(([from, to]) => from < to, 'a Mass ends after it begins'),
+      bells: BellMinutes.optional(),
       landmarks: z
         .array(z.string().regex(/^landmark\/[a-z0-9-]+$/, 'expected landmark/<slug>'))
         .min(1)
         .max(16)
         .refine((v) => new Set(v).size === v.length, 'duplicate landmarks'),
     })
+    // The map follows a dawn Mass from the first who set out (festive/christmas/hours.ts).
+    .refine(
+      ({ mass: [from, to], bells = [] }) => bells.every((at) => at >= from - 45 && at < to),
+      'the bells ring from 45 minutes before a dawn Mass until its end',
+    )
     .optional(),
   feast: z.strictObject({ eve: MonthDaySchema, hours: DayMinutes }).optional(),
 }) satisfies z.ZodType<SeasonChristmas>;
@@ -2979,11 +2991,13 @@ export const Season = z
               .max(16)
               .refine((v) => new Set(v.map((c) => c.id)).size === v.length, 'duplicate rides')
               .optional(),
+            hours: DayMinutes.optional(),
           }),
           z.strictObject({
             ...SeasonInstallationBase,
             kind: z.literal('christmas-tree'),
             radius_m: z.number().min(1).max(12),
+            hours: DayMinutes.optional(),
           }),
           z.strictObject({
             ...SeasonInstallationBase,
@@ -3041,7 +3055,11 @@ export const Season = z
       })
       .optional(),
     candles: z
-      .strictObject({ label: z.string().trim().min(1), share: z.number().gt(0).max(1) })
+      .strictObject({
+        label: z.string().trim().min(1),
+        share: z.number().gt(0).max(1),
+        bells: BellMinutes.optional(),
+      })
       .optional(),
     visitors: z
       .strictObject({
