@@ -505,7 +505,7 @@ const ROLES: Readonly<Record<string, Role>> = {
 const swaps = (pairs: string): Readonly<Record<string, string>> =>
   Object.fromEntries([...pairs].map((glyph, i) => [glyph, pairs[i ^ 1]!]));
 /** What a character turns into when it is seen from the other side. */
-const LEFT_RIGHT = swaps('/\\()<>[]{}');
+const LEFT_RIGHT = swaps('/\\()<>[]{}db');
 const UP_DOWN: typeof LEFT_RIGHT = { ...swaps(`/\\',_"^vnuAVi!`), '.': "'" };
 
 /** A drawing, and beside it what its characters are (`ROLES`). */

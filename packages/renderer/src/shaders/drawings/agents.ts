@@ -70,6 +70,7 @@ layout(location = 0) in vec2 a_place;  // its top left, in characters
 layout(location = 1) in vec4 a_stamp;  // where its drawing is in u_stamps, less how dim it is (movers/crowd.ts), with its headlights (life/headlight-looks.ts), and how large
 layout(location = 2) in vec4 a_look;   // its paint, its second color, its third, and Flag
 layout(location = 3) in vec3 a_apart;  // its place on the sheet, and where what hides it starts, or -1
+layout(location = 4) in vec2 a_whose;  // how far it is to the middle of whose hand or foot it is, in characters
 uniform sampler2D u_subClass;
 uniform sampler2D u_stamps;
 uniform bool u_apart;
@@ -119,7 +120,7 @@ void main() {
     ivec2 beside = ivec2(a_stamp.xy) + ivec2(a_stamp.z, 0);
     middle = vec2(texelFetch(u_stamps, beside, 0).g, texelFetch(u_stamps, beside + ivec2(1, 0), 0).g) * 127.5;
   }
-  vec2 stands = (a_place + middle) * u_box - u_offset;
+  vec2 stands = (a_place + middle + a_whose) * u_box - u_offset;
   if (up) stands -= vec2(riseAt(stands, texelFetch(u_stamps, ivec2(a_stamp.xy) + ivec2(a_stamp.z + 2.0, 0), 0).g * ${float(255 / STEPS_UP)})) * u_box;
   v_rain = u_rain;
   if (u_rain > 0.0) v_rain = max(u_rain, showerAt(stands));

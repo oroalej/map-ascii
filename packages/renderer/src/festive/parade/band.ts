@@ -79,11 +79,11 @@ export function band(
       const file = Math.floor(k / each);
       let dot: readonly [string, Ink] | undefined;
       if (r === lead) dot = middle ? instrumentOf(plays, file, k / count, step, stage.beat(9), note, cover) : undefined; // prettier-ignore
-      else if (r === lead + 1) dot = middle ? ['@', cap] : ['#', coat];
+      else if (r === lead + 1) dot = middle ? ['@', cap] : ['8', coat];
       else if (r === lead + 2)
         dot = upright
           ? [(k + step) & 1 ? '/' : '\\', dimmed(coat, 0.2)]
-          : middle ? ['#', coat] : undefined; // prettier-ignore
+          : middle ? ['8', coat] : undefined; // prettier-ignore
       else if (r < lead && plays === 'slide' && middle && !upright && (step + file) & 1) dot = ['-', GOLD]; // prettier-ignore
       // From far up a rank is its players' caps between their instruments.
       if (rows === 1 && k & 1) dot = ['@', cap];

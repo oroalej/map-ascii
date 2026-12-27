@@ -60,9 +60,9 @@ const FIGURES: readonly ((k: number, m: number, time: number, way: number) => Sp
 
 /** A skirt in turn, up close and from farther off, a step for each quarter of a turn. */
 const CLOSE = [
-    [' .-. ', '(#@#)', " '-' "],
-    [' ,-. ', '/#@#)', " '-/ "],
-    [' /-, ', '(#@#/', " `-' "],
+    [' .-. ', '(8@8)', " '-' "],
+    [' ,-. ', '/8@8)', " '-/ "],
+    [' /-, ', '(8@8/', " `-' "],
   ],
   FAR = ['(@)', '/@/', '-@-', '\\@\\'];
 
@@ -85,7 +85,7 @@ function dancer(stage: Stage, x: number, y: number, own: number, ink: Ink, open:
   if (wide < 0.9)
     return CLOSE[step % 3]!.forEach((glyphs, down) =>
       [...glyphs].forEach((glyph, over) => {
-        if (glyph !== ' ') stage.set(col + over - 2, row + down - 1, glyph, glyph === '@' ? CROWN : glyph === '#' ? ink : pale, On.lit); // prettier-ignore
+        if (glyph !== ' ') stage.set(col + over - 2, row + down - 1, glyph, glyph === '@' ? CROWN : glyph === '8' ? ink : pale, On.lit); // prettier-ignore
       }),
     );
   if (wide < 1.4)

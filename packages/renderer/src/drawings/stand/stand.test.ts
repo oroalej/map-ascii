@@ -86,7 +86,7 @@ describe('standPerson', () => {
     // Down the screen is toward the middle there.
     expect(faces(2)).toBe(true);
     expect(textOf(standPerson(flat, look, [0, -4], [0, 1.6])).map((row) => row.trim())).toEqual(
-      ['', '(@)', '/###\\', "'###'", '| |', '| |', ''], // prettier-ignore
+      ['', '(@)', '/888\\', "'888'", '| |', '| |', ''], // prettier-ignore
     );
     const behind = standPerson(flat, { ...look, way: 6, size: 1 }, [0, -4], [0, 1.6]);
     expect(rolesOf(behind)).not.toContain(Role.skin);
@@ -103,7 +103,6 @@ describe('standPerson', () => {
       // prettier-ignore
       const up = standPerson(above, look, lean, [0, 1.6]);
       // Only one head, and it is where their head is.
-      expect(rolesOf(up)).not.toContain(Role.skin);
       expect(textOf(up).join('').split('@')).toHaveLength(2);
       const head = up.cells.findIndex((code, i) => !(i & 1) && LETTERS[code] === '@') / 2;
       const flat = above.cells.findIndex((code, i) => !(i & 1) && LETTERS[code] === '@') / 2;

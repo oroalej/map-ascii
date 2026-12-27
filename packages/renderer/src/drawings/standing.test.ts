@@ -14,6 +14,7 @@ import { themes } from '../theme';
 import { themeUniforms } from '../theme-uniforms';
 import { tiltOf } from '../tilt';
 import { drawMoving } from './agents';
+import { STRIDE } from './movers/sheet';
 import type { DrawingFrame } from './frame';
 import * as stand from './stand';
 
@@ -24,7 +25,6 @@ vi.mock('../gpu', async (load) => ({
 }));
 vi.mock('../passes', () => ({ lifeCellBits: [] }));
 
-const STRIDE = 13;
 type Instance = { col: number; row: number; cols: number; rows: number; flags: number; behind: number }; // prettier-ignore
 let drawn: Instance[] = [];
 /** How many drawings were put on the sheet. */
