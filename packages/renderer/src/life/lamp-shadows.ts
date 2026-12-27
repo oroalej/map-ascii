@@ -21,7 +21,7 @@ export const LAMP_SHADE = {
   /** The light there is everywhere: a lamp much fainter than this gives no shadow. */
   around: 0.09,
   /** Between two lamps each takes less than half of the light, but both shadows are seen. */
-  share: 0.5,
+  share: 0.32,
   /** By how much the last of them has to outshine the next, or it fades: else one would jump to where the other is. */
   ahead: 0.3,
   /** From how much light on there is one, to where it is all there. */
