@@ -23,6 +23,8 @@ export const STANDS = {
   /** Whoever leaves needs so much of the street ahead, m, and joins it so far on. */
   ahead: 27,
   joins: 9,
+  /** Nobody else stops for passengers so near to a line: beside it, and before and behind it, m. */
+  others: { off: 4, room: 4 },
   /**
    * People wait for a ride so far behind the line, m from the carriageway, and so far apart; and so
    * far behind the door at the back of a jeepney.
@@ -80,6 +82,19 @@ export const placeIn = (
     head - back,
     side * (link.width / 2 + STANDS.curb - inset + VEHICLES[craft].width / 2),
   );
+/** Whether whoever stops at this curb would stand against the line, or in the way of the first one. */
+export function alongside(stand: Stand, { x, y }: Point): boolean {
+  const { craft, joins, slots } = stand,
+    first = placeIn(stand, 0),
+    [dx, dy] = [x - first.x, y - first.y],
+    along = dx * first.hx + dy * first.hy,
+    { off, room } = STANDS.others;
+  return (
+    Math.abs(dy * first.hx - dx * first.hy) < off &&
+    along > -slots * spacing(craft) - room &&
+    along < joins + room
+  );
+}
 /** How far behind the middle of a vehicle one gets in, m. */
 export const doorOf = (craft: Craft) =>
   craft === 'jeepney' ? VEHICLES[craft].length / 2 + STANDS.queue.door : 0;
