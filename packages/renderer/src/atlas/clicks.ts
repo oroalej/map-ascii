@@ -33,6 +33,7 @@ import { blowCloud, clearFog, splashFalls } from './slopes';
 import { type AtlasState, lifeActive } from './state';
 import { answerDrain, waterInReach } from './storm';
 import { inPast } from './timeline';
+import { useTool } from './tools';
 import { startRide } from './travel';
 import { drawingReach, groundAt, groundFrame, lifeCell, onScreen } from './view';
 import { currentRain, storming, worldWind } from './weather';
@@ -196,7 +197,8 @@ const tapGround = (
       answers.touches!.add([modules.touch!.pressed(light.signal)], at);
       atlas.drawDirty = true;
       // One without power has nothing to change, but that.
-      if (atlas.mains.power?.pressLight(light.signal, at, false)) reportOutage(atlas, false);
+      if (atlas.mains.power?.pressLight(light.signal, at, false))
+        reportOutage(atlas, false, atlas.mains.power.revived!);
       else clicks.taps.add({ ...tap, signal: { seed, midBlock } }, { at: base });
       return;
     }
@@ -287,6 +289,7 @@ const tapGround = (
 /** A click or a tap: on whoever is there, or else on what is. */
 export const tapAt = (atlas: AtlasState, point: [number, number], pointerType: string) => {
   const { travel, picture, people, clicks, cells, street, wild, day } = atlas;
+  if (atlas.tools.on) return useTool(atlas, point, pointerType);
   const eligible =
     lifeActive(atlas) &&
     !travel.flight &&

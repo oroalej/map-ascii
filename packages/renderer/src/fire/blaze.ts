@@ -3,7 +3,7 @@ import type { Meters } from '../life/sky';
 
 export type LngLat = readonly [number, number];
 
-/** A house that could burn: one of the map's, with no name. */
+/** A house that could burn: one of the map's, or a part of a large one. */
 export type House = {
   /** The map's id of it. */
   id: string;
@@ -13,6 +13,8 @@ export type House = {
   /** How much ground it covers, m², and how high it is, m. */
   area: number;
   high: number;
+  /** Which sides of the outline, by where they begin on it, are no walls: the building goes on there. */
+  inner?: ReadonlySet<number>;
 };
 
 /** Where water comes down on it, m east and south of its middle, and where from. */

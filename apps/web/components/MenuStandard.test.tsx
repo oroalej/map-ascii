@@ -37,8 +37,6 @@ beforeEach(() => {
       on: () => () => {},
       getStats: () => ({ quality: { choice: 'auto', tier: 0, name: 'high' } }),
       getRain: () => undefined,
-      isBurning: () => false,
-      isBrownout: () => false,
       isDark: () => true,
       getMountainRain: () => null,
       canRainOnMountain: () => true,

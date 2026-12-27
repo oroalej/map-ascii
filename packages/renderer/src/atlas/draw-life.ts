@@ -92,7 +92,7 @@ export const drawLife = (atlas: AtlasState, at: number, wind: WindNow) => {
     const stepDelta = people.lifePause.delta;
     const flood = flooding(atlas);
     const repair = atlas.storm.cuts?.call;
-    const fire = atlas.fire.fires?.call;
+    const fires = atlas.fire.fires?.calls;
     const unlit = mains.power?.unlit(street.fixtures);
     const prevailing = prevailingWind(atlas.life.wind, options.climate, day.weatherMonth);
     const { year, dayOfYear } = day.cropCalendar;
@@ -192,7 +192,7 @@ export const drawLife = (atlas: AtlasState, at: number, wind: WindNow) => {
             answers.showers.length > 0 ||
             light ||
             repair ||
-            fire ||
+            fires?.length ||
             unlit?.length ||
             people.heard.length > 0 ||
             people.noises.length > 0) && {
@@ -201,7 +201,7 @@ export const drawLife = (atlas: AtlasState, at: number, wind: WindNow) => {
               ...(answers.showers.length > 0 && { showers: answers.showers }),
               ...(light && { light }),
               ...(repair && { repair }),
-              ...(fire && { fire }),
+              ...(fires?.length && { fires }),
               ...(unlit?.length && { unlit }),
               ...(people.heard.length > 0 && {
                 heard: people.heard.map(({ kind, lng, lat }) => ({ kind, lng, lat })),
@@ -377,7 +377,7 @@ export const drawLife = (atlas: AtlasState, at: number, wind: WindNow) => {
     // the next one, or once one of them comes or goes.
     const answered = agents;
     let joined = eased;
-    if (mains.outageCrowd || currentOutage(atlas)) joined = inOutage(atlas, joined, at);
+    if (mains.crowds.length || currentOutage(atlas)) joined = inOutage(atlas, joined, at);
     if (homeward.length) joined = [...joined, ...homeward];
     if (people.drawnLife)
       joined = withNightlife(atlas, withRaised(atlas, withWildlife(atlas, joined, pointer, wind)));

@@ -184,6 +184,8 @@ const NIGHTLIFE: Record<Extract<Interaction, { kind: 'nightlife' }>['of'], reado
 
 /** What breaks in a house on fire: a beam, or the glass of a window. */
 const BLAZE: Record<Extract<Interaction, { kind: 'fire' }>['did'], Answer> = {
+  // It takes hold: a gust of flame, and the first window goes.
+  catches: { name: 'ignite' },
   cracks: { name: 'timber' },
   bursts: { name: 'glass' },
 };

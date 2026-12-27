@@ -10,6 +10,7 @@ import { dropGlyphs } from './picture';
 import { clearLifePointer } from './pointer';
 import { type AtlasState, lifeRunning } from './state';
 import { endRide } from './travel';
+import { TOOL_CURSOR } from './tools';
 
 // A lost context (GPU reset, too many contexts, a backgrounded mobile tab) takes every GPU
 // handle with it. Ask for it back, then rebuild everything; the tiles are fetched again.
@@ -39,7 +40,7 @@ export const onContextLost = (atlas: AtlasState, event: Event) => {
   people.lifePause.tick(performance.now(), false);
   bubbles.speech.clear();
   bubbles.emoji.clear();
-  atlas.canvas.style.cursor = pointer.hoverCursor = '';
+  atlas.canvas.style.cursor = pointer.hoverCursor = atlas.tools.on ? TOOL_CURSOR : '';
   pointer.hoverIndex = 0;
   atlas.emit('hover', { featureId: null, feature: null, point: null });
   cancelAnimationFrame(atlas.raf);
