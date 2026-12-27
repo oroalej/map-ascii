@@ -176,6 +176,7 @@ const drawnNow = (
       screens: atlas.screens.all?.lit,
       lamps: atlas.lights.lampsShown ? atlas.lights.lit.all : undefined,
       colored: atlas.screens.all?.lights,
+      festal: atlas.events.festive?.light,
       unpowered: atlas.mains.isDark,
       slapping: atlas.tilt ? storm.sights?.slapping : undefined,
       theme: picture.themeRes,
