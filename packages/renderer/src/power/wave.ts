@@ -139,6 +139,8 @@ type Street = {
   /** Where each of the heads is that it was made of (`keyOf`), and whose head that is. */
   keys: readonly number[];
   heads: readonly Lamp[];
+  /** Each of them is its own: no other street came first where two meet. */
+  owns: boolean;
   /** From its first lamp to its last, m. */
   length: number;
   on: boolean;
@@ -290,7 +292,11 @@ export class LampWave {
     for (const [id, { lamps: all, keys }] of streets) {
       const had = last.get(id);
       // Most tiles that come bring no other lamps to most streets.
-      if (had?.keys.length === keys.length && had.keys.every((key, i) => key === keys[i])) {
+      if (
+        had?.owns &&
+        had.keys.length === keys.length &&
+        keys.every((key, i) => key === had.keys[i] && !this.lamps.has(key))
+      ) {
         keys.forEach((key, i) => this.lamps.set(key, had.heads[i]!));
         this.streets.set(id, had);
         continue;
@@ -306,6 +312,7 @@ export class LampWave {
         lamps: [],
         keys: [],
         heads: [],
+        owns: false,
         length,
         on: slot < (this.target ?? 0),
         at: -Infinity,
@@ -315,6 +322,7 @@ export class LampWave {
       };
       const roll = sample(id, 0, DRAWS.kind);
       street.length = length;
+      street.owns = !keys.some((key) => this.lamps.has(key));
       street.lamps = all.flatMap((lamp, i) => {
         const key = keys[i]!;
         // The heads of one post share it.

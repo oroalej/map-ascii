@@ -37,14 +37,14 @@ const NO_LEAVES = [0, 0, 0, 0] as const;
 /** From how close a storm has enough leaves of its own (storm/litter.ts `zooms`), zoom. */
 const STORM_LEAVES = 18.2;
 /** How many shapes a frame paints. */
-const PAINTED = 2;
+const PAINTED = { forms: 6, ms: 6 } as const;
 
 /** What the trees are drawn from, and how many of its forms are painted. */
 type Foliage = { texture: WebGLTexture; painted: number };
 const foliage = new WeakMap<Programs, Foliage>();
 
 /** The shapes, some of them a frame, until they are all there. */
-function paint(gl: GL, programs: Programs, most = PAINTED): boolean {
+function paint(gl: GL, programs: Programs, most: number = PAINTED.forms): boolean {
   const { width, height, forms } = SHEET;
   let held = foliage.get(programs);
   if (held?.painted === forms) return true;
@@ -56,7 +56,11 @@ function paint(gl: GL, programs: Programs, most = PAINTED): boolean {
     foliage.set(programs, held);
     put(stampPart());
   }
-  for (let i = 0; i < most && held.painted < forms; i++) put(formPart(held.painted++));
+  const until = performance.now() + PAINTED.ms;
+  for (let i = 0; i < most && held.painted < forms; i++) {
+    if (i && performance.now() > until) break;
+    put(formPart(held.painted++));
+  }
   return held.painted === forms;
 }
 

@@ -361,6 +361,10 @@ export const stepShaders = (atlas: AtlasState, now: number): BootStage | undefin
     picture.programs.waiting = false;
     atlas.drawDirty = true;
   } else if (linkLater(picture.programs)) atlas.drawDirty = true;
-  else if (!atlas.travel.flight && now - atlas.lastInput >= AHEAD_REST_MS) linkAhead(atlas);
+  else if (
+    !atlas.travel.flight &&
+    now - Math.max(atlas.lastInput, atlas.readyAt ?? now) >= AHEAD_REST_MS
+  )
+    linkAhead(atlas);
   return bootStage;
 };
