@@ -145,9 +145,9 @@ const shots: Shot[] = [
       await s.hold(0.7);
       const from = await s.center();
       await s.hold(2.5);
-      // Whoever it was may have stood still.
+      // Whoever it was may have stood still, or hardly moved.
       const to = await s.center();
-      return Math.hypot(to.lat - from.lat, to.lng - from.lng) * METERS_PER_DEGREE > 5;
+      return Math.hypot(to.lat - from.lat, to.lng - from.lng) * METERS_PER_DEGREE > 12;
     },
   },
   {
@@ -163,6 +163,26 @@ const shots: Shot[] = [
         await s.click(s.choice('Season', season.title.en), 0.3);
         await s.hold(2);
       }
+    },
+  },
+  {
+    caption: 'Tilt the buildings, make it rain',
+    hour: 15,
+    start: framed(square, 19.4, 0, 260),
+    play: async (s) => {
+      const menu = s.app.getByRole('button', { name: 'Menu', exact: true });
+      await s.click(menu, 0.4);
+      await s.click(s.app.getByRole('tab', { name: 'Map', exact: true }), 0.3);
+      await s.click(s.choice('Tilt', 'On'), 0.3);
+      await s.hold(0.5);
+      await s.click(s.app.getByRole('tab', { name: 'Time & sky', exact: true }), 0.3);
+      await s.click(s.choice('Rain', 'Downpour'), 0.3);
+      await s.hold(0.3);
+      await s.click(menu, 0.3);
+      // They lean away from the middle of the window, so moving the map shows it best.
+      await s.pointTo({ x: VIEW.width * 0.6, y: VIEW.height * 0.2 }, 0.4);
+      await s.drag({ x: VIEW.width * 0.55, y: VIEW.height * 0.85 }, 2.6);
+      await s.hold(0.8);
     },
   },
   ...(event
@@ -184,7 +204,7 @@ const shots: Shot[] = [
           },
           play: async (s: Stage) => {
             await s.hold(1);
-            await s.zoomTo(19.6, 1.8);
+            await s.zoomTo(19, 1.4);
             await s.hold(2);
           },
         },
@@ -319,7 +339,8 @@ class Stage {
 
   /** Before the shot: stop the clock, and let traffic and pedestrians spread out unseen. */
   async fillStreets() {
-    await this.page.clock.pauseAt((await this.page.evaluate(() => Date.now())) + 1000);
+    // Time flows until the pause arrives: seconds, where a slow machine draws a busy map.
+    await this.page.clock.pauseAt((await this.page.evaluate(() => Date.now())) + 10_000);
     for (let f = 0; f < WARM_UP * FPS; f++) await this.tick();
   }
 
@@ -475,6 +496,13 @@ class Stage {
   async click(target: Locator, seconds: number) {
     await this.pointTo(target, seconds);
     await this.press();
+  }
+
+  /** Take hold of the map where the pointer is, and move it. */
+  async drag(to: Point, seconds: number) {
+    await this.page.mouse.down();
+    await this.pointTo(to, seconds);
+    await this.page.mouse.up();
   }
 
   /** Close the card of a landmark's facts, if it is open. */
