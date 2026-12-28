@@ -203,10 +203,11 @@ describe('a school or a church that is let out', () => {
     expect(freed().every(near(t, PLACES.school))).toBe(true);
     expect(tell().kind).toBe('school');
     expect(dist(tell().gate!, spot(t, PLACES.school))).toBeLessThan(60);
-    const tricycles = t.sees().filter(({ fieldLabel }) => fieldLabel === TRICYCLE_LABEL);
-    expect(tricycles.length).toBeGreaterThan(1);
+    // Each comes once the way is free.
+    const tricycles = () => t.sees().filter(({ fieldLabel }) => fieldLabel === TRICYCLE_LABEL);
+    expect(t.until(() => tricycles().length > 1, 30, 0.1)).toBeLessThan(15);
     t.until(() => !t.crowds().freed.length, 120, 0.1);
-    expect(t.sees().some(({ fieldLabel }) => fieldLabel === TRICYCLE_LABEL)).toBe(false);
+    expect(tricycles()).toEqual([]);
   });
   it('has families leave a church', () => {
     const t = crowdTown(NOON, 0);
