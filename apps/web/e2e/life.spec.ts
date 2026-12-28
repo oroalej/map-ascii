@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { cities, mapReady, openMenu } from './helpers';
+import { agents, cities, mapReady, openMenu } from './helpers';
 
 // In a file of its own, ahead of smoke.spec.ts, so that CI's first shard takes some of the slow
 // tests: a shard is a run of tests in the order of their files.
@@ -39,20 +39,19 @@ for (const city of cities) {
       await expect(life).toHaveAttribute('aria-pressed', 'true');
       await expect(page.locator('pre')).toContainText(/gpu\s+(?:n\/a|\d+\.\d+) ms/);
       // Keyboard activation keeps this motion check independent of profile toolbar layout.
-      const agents = async () =>
-        Number((await page.locator('pre').textContent())?.match(/agents\s+(\d+)/)?.[1] ?? NaN);
-      await expect.poll(agents, { timeout: 20_000 }).toBeGreaterThan(0);
+      const moving = () => agents(page);
+      await expect.poll(moving, { timeout: 20_000 }).toBeGreaterThan(0);
       await life.press('Enter');
-      await expect.poll(agents).toBe(0);
+      await expect.poll(moving).toBe(0);
       await life.press('Enter');
-      await expect.poll(agents, { timeout: 20_000 }).toBeGreaterThan(0);
+      await expect.poll(moving, { timeout: 20_000 }).toBeGreaterThan(0);
       const saved = await page.evaluate(() => localStorage.getItem('atlas.life'));
       await page.emulateMedia({ reducedMotion: 'reduce' });
       await expect(life).toBeDisabled();
-      await expect.poll(agents).toBe(0);
+      await expect.poll(moving).toBe(0);
       await page.emulateMedia({ reducedMotion: 'no-preference' });
       await expect(life).toHaveAttribute('aria-pressed', 'true');
-      await expect.poll(agents, { timeout: 20_000 }).toBeGreaterThan(0);
+      await expect.poll(moving, { timeout: 20_000 }).toBeGreaterThan(0);
       // The preference pauses Life without changing the viewer's saved settings.
       expect(await page.evaluate(() => localStorage.getItem('atlas.life'))).toBe(saved);
       expect(errors).toEqual([]);

@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
 import type { AtlasProfile } from '@atlas/renderer';
-import { cities, drawnShare, mapShot, mapReady, MIN_DRAWN, openMenu } from './helpers';
+import { cities, drawnShare, mapCalm, mapShot, mapReady, MIN_DRAWN, openMenu } from './helpers';
 
 test.beforeEach(async ({ page }) => {
   await page.addInitScript(() => localStorage.setItem('atlas.quality', JSON.stringify('high')));
@@ -20,6 +20,8 @@ const coordinatesReadout = (page: Page) =>
 
 test('/ opens the only city, keeping the view parameters', async ({ page }) => {
   test.skip(cities.length !== 1, 'with several cities, / is a city picker');
+  // Without its map, whose shaders would go on compiling in the next test's time.
+  await page.route(`**/${cities[0]!.slug}?*`, (route) => route.fulfill({ body: 'the city' }));
   await page.goto('/?z=15');
   await page.waitForURL(`**/${cities[0]!.slug}?z=15*`);
 });
@@ -163,6 +165,8 @@ for (const city of cities) {
         const { seasonChoice, before } = await openSeasons(page),
           first = city.seasons[0]!;
         await seasonChoice(first.title.en).check();
+        // Its first night takes nine more shader programs, which are slow without a graphics card.
+        await mapCalm(page);
         if (first.lanterns)
           await expect(page.getByText(first.lanterns.label, { exact: true })).toBeVisible();
         if (first.fireworks)
@@ -174,6 +178,7 @@ for (const city of cities) {
         if (decorated > 0) {
           const season = city.seasons[decorated]!;
           await seasonChoice(season.title.en).check();
+          await mapCalm(page);
           await expect(page.getByText(season.lanterns!.label, { exact: true })).toBeVisible();
         }
         // Back at today everything is as it was; the URL follows a moment later.

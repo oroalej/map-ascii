@@ -1,8 +1,23 @@
 import { readdirSync, readFileSync } from 'node:fs';
-import { expect, test } from '@playwright/test';
+import { expect, test as base } from '@playwright/test';
 import { KITS } from '../../../packages/renderer/src/drawings/roofs';
 import { fullscreenVertex } from '../../../packages/renderer/src/shaders/fullscreen';
 import { glyphFragmentFor } from '../../../packages/renderer/src/shaders/glyph';
+
+/**
+ * A page in a browser of its own. The graphics process works on for up to 10 s after it has said
+ * that the programs link, and in the shared browser the next test's map had to wait for it.
+ */
+const test = base.extend({
+  page: async ({ playwright }, provide) => {
+    const browser = await playwright.chromium.launch();
+    try {
+      await provide(await browser.newPage());
+    } finally {
+      await browser.close();
+    }
+  },
+});
 
 const MAIN = 'void main()';
 /** What the shaders that are written for a number of drawings are written for here. */

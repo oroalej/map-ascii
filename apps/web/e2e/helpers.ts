@@ -203,6 +203,36 @@ export async function mapReady(page: Page | Frame) {
   await expect(page.locator('canvas[data-detail]').first()).toBeAttached({ timeout: 20_000 });
 }
 
+/**
+ * Wait until the map has drawn for two seconds without standing still. Without a graphics card the
+ * shaders go on compiling for some 15 s after `mapReady`, and the page stands still for seconds at a
+ * time. A test of what the map does next would time that instead, and fail on a slow machine.
+ */
+export async function mapCalm(page: Page) {
+  await page.waitForFunction(
+    async () => {
+      const frame = () => new Promise<number>((done) => requestAnimationFrame(done));
+      const start = await frame();
+      for (let last = start; last - start < 2000;) {
+        const next = await frame();
+        if (next - last > 1000) return false;
+        last = next;
+      }
+      return true;
+    },
+    undefined,
+    { timeout: 45_000 },
+  );
+}
+
+/** How many move about on the map, as the debug panel (`?debug=1`) says. */
+export const agents = async (page: Page) =>
+  Number((await page.locator('pre').textContent())?.match(/agents\s+(\d+)/)?.[1] ?? NaN);
+
+/** Wait until the first of them are there. */
+export const agentsWalk = (page: Page) =>
+  expect.poll(() => agents(page), { timeout: 45_000 }).toBeGreaterThan(0);
+
 type MenuTab = 'Time & sky' | 'Life & sound' | 'Explore' | 'Map';
 
 /** Open the map menu, which starts closed in a window under 1024 px wide, at one of its parts. */
