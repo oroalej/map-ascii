@@ -184,6 +184,8 @@ describe('trees', () => {
   });
 
   it('is ready once all has linked and its shapes are painted, but not from afar', () => {
+    // A frame stops painting when its time is up, so a slow machine would need more of them.
+    const clock = vi.spyOn(performance, 'now').mockReturnValue(0);
     const out = { optional: new Map() } as unknown as Programs;
     expect(linkTrees(context, out, camera(15))).toBe(true);
     expect(treesReady(context, out, camera(15))).toBe(false);
@@ -202,6 +204,7 @@ describe('trees', () => {
     expect(treesReady(context, { optional: new Map() } as unknown as Programs, camera(20))).toBe(
       false,
     );
+    clock.mockRestore();
   });
 
   it('knows by itself whether the legend holds the trees', () => {
