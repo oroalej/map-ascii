@@ -3062,7 +3062,7 @@ describe('live motion preference', () => {
       hold();
       expect(heard.mock.lastCall![0]).toMatchObject({ kind: 'raincloud' });
       heard.mock.calls.pop();
-      run(39_000, 100);
+      run(39_000, 500);
       expect(heard).toHaveBeenCalledOnce();
       run(1000);
       expect(heard.mock.lastCall![0]).toMatchObject({ kind: 'outage', on: false });
@@ -3086,14 +3086,14 @@ describe('live motion preference', () => {
       const now = () => new Date(Date.UTC(2026, 11, 24, 14) + (at ?? 0));
       const heard = await night({ now, life: { time: 1320, wind: 'storm' } });
       const outages = () => heard.mock.calls.map(([what]) => what as Interaction).filter(({ kind }) => kind === 'outage'); // prettier-ignore
-      run(20_000, 100);
+      run(20_000, 500);
       expect([outages(), lit()]).toEqual([[], 1]);
-      run(30_000, 100);
+      run(30_000, 500);
       expect(outages()).toMatchObject([{ on: true, cause: 'storm' }]);
       expect([lit(), atlas.getSurroundings().dark]).toEqual([0, true]);
       // A click brings nothing back.
       tap();
-      run(15_000, 100);
+      run(15_000, 500);
       expect(lit()).toBe(0);
       const call = calls.at(-1)!;
       atlas.project([...call.at]).forEach((px, i) => expect(px).toBeCloseTo(lamp[i]!, 1));
@@ -3281,13 +3281,13 @@ describe('live motion preference', () => {
         expect(vi.mocked(lightPass).mock.lastCall?.[7]).toBeUndefined();
         // From far out there are none on the map, and yet they stay as they are.
         atlas.setCamera({ zoom: 14 });
-        run(50_000, 200);
+        run(50_000, 500);
         atlas.setCamera({ zoom: 20 });
         run(400);
         expect(out()).toBe(true);
-        run(50_000, 200);
+        run(50_000, 500);
         expect(outages(heard)).toEqual([true]);
-        run(20_000, 200);
+        run(20_000, 500);
         expect(outages(heard)).toEqual([true, false]);
         expect(out()).toBe(false);
       });
@@ -3323,7 +3323,7 @@ describe('live motion preference', () => {
         // It has only just gone.
         tap(light);
         expect(outages(heard)).toEqual([true]);
-        run(60_000, 200);
+        run(60_000, 500);
         expect(out()).toBe(true);
         tap(light);
         expect(outages(heard)).toEqual([true, false]);
