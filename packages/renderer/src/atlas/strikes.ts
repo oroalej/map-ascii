@@ -170,7 +170,7 @@ function blackOut(atlas: AtlasState, at: LngLat, now: number) {
 }
 
 /** Has the one that waits come down as soon as it may, and what it does follow. */
-export function stepStrikes(atlas: AtlasState, now: number, say: (said: 'full') => void) {
+export function stepStrikes(atlas: AtlasState, now: number, say: (said: 'full' | 'dims') => void) {
   const { strikes, mains, storm, weather } = atlas;
   if (strikes.later.length) {
     const due = strikes.later.filter(({ from }) => from <= now);
@@ -182,13 +182,17 @@ export function stepStrikes(atlas: AtlasState, now: number, say: (said: 'full') 
   if ((strikes.now(now)?.since ?? Infinity) < LIGHTNING.over) atlas.drawDirty = true;
   const { waits } = strikes;
   if (!waits) return;
+  // It would light up what is dark on purpose, and that lasts for as long as somebody likes.
+  if (isFocused(atlas.focus)) {
+    strikes.waits = undefined;
+    return say('dims');
+  }
   const calm = Math.max(storm.cuts?.calm ?? 0, storm.cuts?.arcs ?? 0, mains.power?.calm ?? 0);
   const busy =
     !strikes.rested(now) ||
     now < calm ||
     mains.power?.starts(now) ||
     !!weather.front ||
-    isFocused(atlas.focus) ||
     !!mains.wave?.striking ||
     (stormStrike(atlas, 1000 * STRIKES.apart)?.since ?? Infinity) < 2 * STRIKES.apart;
   if (busy) {

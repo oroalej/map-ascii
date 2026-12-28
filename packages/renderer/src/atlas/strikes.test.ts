@@ -109,3 +109,17 @@ it('does what is to come later once that is due, also while the next one waits',
   step(800);
   expect(does).toHaveBeenCalledExactlyOnceWith(710);
 });
+
+it('says at once that the map is dimmed for one thing of the legend, and comes down after that', () => {
+  const { atlas, land, say, click, step } = map();
+  atlas.focus = normalizeFocus({ classes: ['tree'], life: [] });
+  click(1000);
+  step(1000);
+  expect(say).toHaveBeenCalledExactlyOnceWith('dims');
+  atlas.focus = normalizeFocus(null);
+  step(1100);
+  expect(land).not.toHaveBeenCalled();
+  click(1200);
+  step(1200);
+  expect(land).toHaveBeenCalledOnce();
+});

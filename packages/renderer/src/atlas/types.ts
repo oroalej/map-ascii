@@ -285,7 +285,8 @@ export type Tool = 'brownout' | 'fire' | 'rain' | 'lightning' | 'farm' | OrderKi
  * what was called for in the streets `comes`, later on if it is `slow`, or there are as many as there may be, or none can,
  * and one that was on its way is `here`, or got `lost`; or the map went `nearer` first, or it makes a `jump` in
  * time to where that can be, or still `looks` for a place. A farm turned, but nobody comes in this `storm`, or its
- * straw is too `wet` to burn. What it takes couldn't be `loaded`.
+ * straw is too `wet` to burn. What it takes couldn't be `loaded`. Or all but one thing on the map
+ * is dark for now, which `dims` that too.
  */
 export type ToolSaid =
   | 'dark'
@@ -298,6 +299,7 @@ export type ToolSaid =
   | 'here'
   | 'lost'
   | 'full'
+  | 'dims'
   | 'none'
   | 'nearer'
   | 'jump'
