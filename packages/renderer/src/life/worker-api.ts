@@ -49,7 +49,7 @@ import type { FolklorePacket } from './folklore';
 import type { LotConfig } from './lots/types';
 import type { LifeTap, TapReceipt } from './tap';
 import type { TapPointer } from './feed';
-import { restoreAreas } from './areas';
+import { simulated } from './areas';
 import { LifeStages } from './stages';
 
 type Step = Parameters<LifeWorld['step']>;
@@ -312,7 +312,7 @@ export function createLifeWorkerApi(
     },
     sync(tiles: readonly SyncTile[], focus?: readonly [number, number], view?: LifeViewContext) {
       const resolved = tiles.map(({ key, tile, life }) => {
-        const geometry = life ? restoreAreas(life) : geometries.get(key);
+        const geometry = life ? simulated(life) : geometries.get(key);
         if (!geometry) throw new Error(`Missing Life geometry for ${key}`);
         geometries.set(key, geometry);
         return { key, tile, life: geometry };

@@ -12,13 +12,18 @@ const zero = {
   police: { ...emergencyConfig.police!, max: 0 },
   fire: { ...emergencyConfig.fire!, max: 0 },
 };
+/** The keys of every object by name, so that only what an object holds counts, not when it got it. */
+const inOrder = (_: string, value: unknown) =>
+  value && typeof value === 'object' && !Array.isArray(value)
+    ? Object.fromEntries(Object.entries(value).sort(([a], [b]) => (a < b ? -1 : 1)))
+    : value;
 function legacy(world: LifeWorld) {
   for (const life of [
     ...worldTiles(world).values(),
     ...[...retiredTiles(world).values()].map((r) => r.life),
   ])
     for (const m of [...life.residentMovers(), ...life.pending.map((p) => p.mover)])
-      expect(Object.hasOwn(m, 'emergency')).toBe(false);
+      expect(m.emergency).toBeUndefined();
   for (const a of world.visible(18, 1, [0, 0])) expect(Object.hasOwn(a, 'beacon')).toBe(false);
 }
 it('pins ordinary state and preserves absent/all-zero complete property sets through retire and revive', () => {
@@ -31,9 +36,9 @@ it('pins ordinary state and preserves absent/all-zero complete property sets thr
   // Then the lanes vehicles start with (most keep right).
   expect(
     createHash('sha256')
-      .update(JSON.stringify(completeScenarioState(a.world)))
+      .update(JSON.stringify(completeScenarioState(a.world), inOrder))
       .digest('hex'),
-  ).toBe('c647dbac950d28dd00bc9fa992a83135191fa9bb4838d604f741a017120bd693');
+  ).toBe('d9645efbc340b140215ac5c3cec9dcac299b998fa3537096bcbe742fddf06cb2');
   b.world.configureEmergency(zero, emergencyFixture().data);
   for (let i = 0; i < 20; i++) {
     if (i === 5 || i === 10) {

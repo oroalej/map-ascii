@@ -1698,10 +1698,10 @@ it('keeps vehicle-only recovery fields absent on ordinary walking steps', () => 
   const { life } = fixture(LifeLine.path, 4);
   const m = mover('person', 70, 1);
   life.movers.push(m);
-  expect(Object.hasOwn(m, 'roadSteering')).toBe(false);
+  expect(m.roadSteering).toBeUndefined();
   life.step(0.1, undefined, undefined, undefined, undefined, () => true);
   expect(m.x).toBeGreaterThan(1000 + 70 * pm);
-  expect(Object.hasOwn(m, 'roadSteering')).toBe(false);
+  expect(m.roadSteering).toBeUndefined();
 });
 
 it('executes a selected recovery retreat in bounded steps before reversing', () => {
@@ -1968,7 +1968,7 @@ it('rolls back rejected vehicle recoveries, retains routing identity, and admits
   ).toBe(true);
   expect(m.hx).toBe(-1);
   expect(m.routing).toEqual({ seed: 12, turns: 3 });
-  expect(Object.hasOwn(m, 'next')).toBe(false);
+  expect(m.next).toBeUndefined();
   expect(m.waiting).toBe(0);
   expect(m.v).toBe(0);
   expect(

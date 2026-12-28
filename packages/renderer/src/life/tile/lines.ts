@@ -22,6 +22,7 @@ import { ownSpeed } from '../walker-kinds';
 import { between, consist, type Mover, newTrain, type Train, trainLength } from './actors';
 import { newRouting } from './exits';
 import { placeInDistrict, spawnGroup } from './spawn';
+import { newMover } from './new-mover';
 import type { TileLife } from './tile-life';
 import { moveTrain } from './trains';
 import { trapped } from './way-round';
@@ -124,7 +125,7 @@ export function* spawnOn(
         if (rule.kind === 'vehicle') lane = bornLane(vehicle, rng());
       }
       if (rule.kind === 'dog') paint = DOG_PAINTS[Math.floor(rng() * DOG_PAINTS.length)]!;
-      const mover: Mover = {
+      const mover = newMover({
         kind: rule.kind,
         line,
         from: dir === 1 ? life.first(line) : lastVertex(life, line),
@@ -141,7 +142,7 @@ export function* spawnOn(
         hx: 1,
         hy: 0,
         train,
-      };
+      });
       if (mover.kind === 'vehicle' && hasTurnSignals(vehicle))
         mover.routing = newRouting(life, life.movers.length);
       if (rule.kind === 'person') {

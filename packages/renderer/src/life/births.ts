@@ -11,6 +11,7 @@ import type { LngLatBounds } from './procession';
 import type { Mover, TileLife } from './simulate';
 
 export { spawnMargin } from './config';
+import { ACTOR_REACH_M } from './tile/actors';
 import { trapped } from './tile/way-round';
 export type LifeViewContext = { bounds: LngLatBounds; spawnMarginM: number };
 export type PendingSeed = {
@@ -67,6 +68,20 @@ export function outsideView(
       p.every((v) => v.y > r.y1)
     );
   });
+}
+
+/**
+ * `outsideView` for a vehicle that would stand there. Wherever it is on the street it lies within
+ * `ACTOR_REACH_M` of its place on the line, so only near the edge of the view does it matter where
+ * its lane runs: that takes long to work out, and an ambulance asks it of every street there is.
+ */
+export function standsOutside(life: TileLife, m: Mover, view: LifeViewContext, margin: number) {
+  const r = viewRect(life, view, margin),
+    x = m.x / life.perMeter,
+    y = m.y / life.perMeter;
+  const past = Math.max(r.x0 - x, x - r.x1, r.y0 - y, y - r.y1);
+  if (Math.abs(past) > ACTOR_REACH_M) return past > 0;
+  return outsideView(life, life.birthBodies(m), view, margin);
 }
 
 type Entrance = { line: number; distance: number; endpoint?: boolean };

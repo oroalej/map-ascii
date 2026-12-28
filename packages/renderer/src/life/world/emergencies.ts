@@ -1,7 +1,7 @@
 /** Ambulances and patrols: whose they are, and where they set out. */
 import { type EmergencyData, isEmergencyData } from '@atlas/shared';
 import { lngLatToTile, tileToLngLat } from '../../raster/tile-space';
-import { BIRTHS, entryDistances, outsideView } from '../births';
+import { BIRTHS, entryDistances, standsOutside } from '../births';
 import { MAX_TILE_AGENTS, spawnRules } from '../config';
 import { EMERGENCY, emergencyCraft } from '../emergency';
 import {
@@ -13,24 +13,25 @@ import { EmergencyRouter } from '../emergency-network';
 import { inTile, type LifeLine } from '../geometry';
 import type { LngLatBounds } from '../procession';
 import { hashString } from '../random';
-import { type Mover, viewIn } from '../tile/actors';
+import { type Mover, NO_MOVERS, viewIn } from '../tile/actors';
 import type { TileLife } from '../tile/tile-life';
 import { VEHICLES } from '../vehicles';
 import { comingIn } from './arrivals';
 import type { LifeWorld } from './life-world';
 
 export function emergencyOwners(world: LifeWorld): EmergencyOwner[] {
-  const owners: EmergencyOwner[] = [],
-    seen = new Set<Mover>();
-  for (const life of new Set([
-    ...world.tiles.values(),
-    ...[...world.retired.values()].map((r) => r.life),
-  ]))
-    for (const mover of [...life.residentMovers(), ...life.pending.map((p) => p.mover)])
-      if (mover.emergency && !seen.has(mover)) {
-        seen.add(mover);
-        owners.push({ life, mover });
-      }
+  const owners: EmergencyOwner[] = [];
+  // Asked in every step, of everybody there is: few of them are any.
+  const add = (life: TileLife, mover: Mover) => {
+    if (mover.emergency && !owners.some((o) => o.mover === mover)) owners.push({ life, mover });
+  };
+  const look = (life: TileLife) => {
+    for (const m of life.movers) add(life, m);
+    for (const m of life.suppressedGround?.movers.hidden ?? NO_MOVERS) add(life, m);
+    for (const { mover } of life.pending) add(life, mover);
+  };
+  for (const life of world.tiles.values()) look(life);
+  for (const { life } of world.retired.values()) look(life);
   return owners;
 }
 
@@ -46,8 +47,17 @@ export function activityNear(
   if (!world.emergencyDispatch || !world.emergencyRegions?.length) return ordinary;
   const centers = world.emergencyRegions.map((p) => lngLatToTile(life.tile, ...p)),
     radius = 120 * life.perMeter - inset;
-  return (x: number, y: number) =>
-    ordinary(x, y) || centers.some((p) => Math.hypot(x - p.x, y - p.y) <= radius);
+  if (radius < 0) return ordinary;
+  // Asked of everybody many times in a step, so without a function for each place.
+  return (x: number, y: number) => {
+    if (ordinary(x, y)) return true;
+    for (let i = 0; i < centers.length; i++) {
+      const dx = x - centers[i]!.x,
+        dy = y - centers[i]!.y;
+      if (dx * dx + dy * dy <= radius * radius) return true;
+    }
+    return false;
+  };
 }
 
 export function releaseEmergency(world: LifeWorld, { life, mover }: EmergencyOwner) {
@@ -214,12 +224,7 @@ export function spawnEmergency(
             !candidate ||
             !inTile(candidate) ||
             !world.owns(life, candidate) ||
-            !outsideView(
-              life,
-              life.birthBodies(candidate),
-              view,
-              Math.max(BIRTHS.margin, view.spawnMarginM),
-            )
+            !standsOutside(life, candidate, view, Math.max(BIRTHS.margin, view.spawnMarginM))
           )
             continue;
           const point = tileToLngLat(life.tile, candidate),

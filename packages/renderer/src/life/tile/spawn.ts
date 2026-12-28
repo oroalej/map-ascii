@@ -40,6 +40,7 @@ import type { Bird } from './flock-shape';
 import { pickRoost } from './flocks';
 import { nextSpot } from './gatherers';
 import { lastVertex, segment } from './lines';
+import { newMover } from './new-mover';
 import type { TileLife } from './tile-life';
 
 /** Marks someone starting among enough shops as belonging to a centre. */
@@ -67,7 +68,7 @@ export function* spawnCats(life: TileLife): Generator<void, void, void> {
     for (let i = 0; i < cats && count < CAT.maxPerTile && life.population < MAX_TILE_AGENTS; i++) {
       yield;
       const dir = rng() < 0.5 ? 1 : -1;
-      const m: Mover = {
+      const m = newMover({
         kind: 'cat',
         line,
         from: dir === 1 ? life.first(line) : lastVertex(life, line),
@@ -83,7 +84,7 @@ export function* spawnCats(life: TileLife): Generator<void, void, void> {
         hx: 1,
         hy: 0,
         walked: 0,
-      };
+      });
       const position = life.populationPiece(line, end, rng() * length, dir);
       m.line = position.line;
       m.from = dir === 1 ? life.first(position.line) : lastVertex(life, position.line);
@@ -111,7 +112,7 @@ export function seedOfPlace(life: TileLife, m: Mover, distance: number): Mover |
   const length = segment(life, v, v + 1);
   if (!length) return;
   const point = life.pointAt(line, d);
-  const candidate: Mover = {
+  const candidate = newMover({
     ...m,
     ...point,
     hx: point.hx * m.dir,
@@ -122,7 +123,7 @@ export function seedOfPlace(life: TileLife, m: Mover, distance: number): Mover |
     next: undefined,
     came: undefined,
     junctionRoute: undefined,
-  };
+  });
   if (m.routing) candidate.routing = { seed: m.routing.seed, turns: m.routing.turns };
   if (m.train) {
     const length = trainLength(m.train.cars) * life.perMeter;

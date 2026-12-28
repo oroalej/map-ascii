@@ -77,7 +77,7 @@ describe('transferred polygon indexes', () => {
     expect(frozen.hits([{ x: 0, y: 0, hx: 1, hy: 0, length: 12, width: 12 }])).toBe(false);
   });
 
-  it('retains polygon holes and float64 bin keys above int32', () => {
+  it('retains polygon holes and whole bin keys', () => {
     const index = new PolygonIndex();
     const square = (lo: number, hi: number) => [
       { x: lo, y: lo },
@@ -88,7 +88,7 @@ describe('transferred polygon indexes', () => {
     ];
     index.add([square(0, 48), square(12, 36)]);
     const flat = index.toFlat();
-    expect(flat.keys.some((key) => key > 2 ** 31)).toBe(true);
+    expect([...flat.keys]).toEqual([...flat.keys].sort((a, b) => a - b));
     const frozen = new FrozenPolygonIndex(flat);
     for (const [x, expected] of [
       [6, true],

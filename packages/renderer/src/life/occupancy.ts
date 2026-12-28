@@ -51,8 +51,9 @@ export function segmentBody(a: Point, b: Point, padding = 0): Body {
   };
 }
 
+type Bounds = [x0: number, y0: number, x1: number, y1: number];
 /** The bounds of `points`: [minX, minY, maxX, maxY]. A loop, so long rings can't overflow a spread. */
-export function boundsOf(points: readonly Point[]): [number, number, number, number] {
+export function boundsOf(points: readonly Point[]): Bounds {
   let x0 = Infinity,
     y0 = Infinity,
     x1 = -Infinity,
@@ -74,9 +75,15 @@ const cut = <Of>(list: Of[], length: number): Of[] => {
 
 /** Spatial-hash bin size, m. */
 const BIN_M = 12;
+/**
+ * One number for a bin, below 2^30: a browser keeps such a one without the heap, and looks it up at
+ * once. That is room for 196 km either way.
+ */
+const BINS = 16384;
+const binKey = (x: number, y: number) => (((x + BINS) * 2 * BINS) | 0) + ((y + BINS) | 0);
 /** Covers segmentCrossing's 1e-6 parametric tolerance on long edges, plus float rounding. */
 const BOUNDS_PAD_M = 0.01;
-/** The bins `points` span, padded by `pad` m, row by row. Keys are numeric (bins within ±32768). */
+/** The bins `points` span, padded by `pad` m, row by row. Keys are numbers (`binKey`). */
 export function binKeys(points: readonly Point[], pad = 0, out: number[] = []): number[] {
   let x0 = Infinity,
     y0 = Infinity,
@@ -91,7 +98,7 @@ export function binKeys(points: readonly Point[], pad = 0, out: number[] = []): 
   let count = 0;
   for (let y = Math.floor((y0 - pad) / BIN_M); y <= Math.floor((y1 + pad) / BIN_M); y++)
     for (let x = Math.floor((x0 - pad) / BIN_M); x <= Math.floor((x1 + pad) / BIN_M); x++)
-      out[count++] = (x + 32768) * 65536 + (y + 32768);
+      out[count++] = binKey(x, y);
   return cut(out, count);
 }
 
@@ -280,8 +287,11 @@ function segmentsCross(a: Point, b: Point, c: Point, d: Point): boolean {
   return !(t < -1e-6 || t > 1 + 1e-6 || s < -1e-6 || s > 1 + 1e-6);
 }
 
-function crossesBoundary(corners: readonly Point[], polygon: Polygon): boolean {
-  const [x0, y0, x1, y1] = boundsOf(corners);
+function crossesBoundary(
+  corners: readonly Point[],
+  polygon: Polygon,
+  [x0, y0, x1, y1]: Bounds,
+): boolean {
   const count = corners.length;
   for (const ring of polygon)
     for (let j = 1; j < ring.length; j++) {
@@ -302,8 +312,11 @@ function crossesBoundary(corners: readonly Point[], polygon: Polygon): boolean {
 }
 
 /** Whether a vertex of the ring is inside the footprint. */
-function hasVertexInside(ring: readonly Point[], corners: readonly Point[]): boolean {
-  const [x0, y0, x1, y1] = boundsOf(corners);
+function hasVertexInside(
+  ring: readonly Point[],
+  corners: readonly Point[],
+  [x0, y0, x1, y1]: Bounds,
+): boolean {
   for (const p of ring)
     if (
       p.x >= x0 - BOUNDS_PAD_M &&
@@ -344,19 +357,20 @@ function isBeside(b: Body, polygon: Polygon): boolean {
 
 /** Checks corners AND edges/holes: a center inside a lot does not mean a car fits. */
 export function bodyInside(b: Body, polygon: Polygon, corners = bodyCorners(b)): boolean {
+  if (!corners.every((p) => pointInside(p, polygon))) return false;
+  const bounds = boundsOf(corners);
   return (
-    corners.every((p) => pointInside(p, polygon)) &&
-    !crossesBoundary(corners, polygon) &&
-    !polygon.some((ring, i) => i > 0 && hasVertexInside(ring, corners))
+    !crossesBoundary(corners, polygon, bounds) &&
+    !polygon.some((ring, i) => i > 0 && hasVertexInside(ring, corners, bounds))
   );
 }
 
 export function bodyHitsPolygon(b: Body, polygon: Polygon, corners = bodyCorners(b)): boolean {
-  return (
-    corners.some((p) => pointInside(p, polygon)) ||
-    crossesBoundary(corners, polygon) ||
-    polygon.some((ring) => hasVertexInside(ring, corners))
-  );
+  for (const p of corners) if (pointInside(p, polygon)) return true;
+  const bounds = boundsOf(corners);
+  if (crossesBoundary(corners, polygon, bounds)) return true;
+  for (const ring of polygon) if (hasVertexInside(ring, corners, bounds)) return true;
+  return false;
 }
 
 /** A spatial hash avoids comparing every person against every car each frame. */
@@ -395,8 +409,7 @@ export class Occupancy {
       y1 = Math.floor((Math.max(ya, yb, yc, yd) + 0.2) / BIN_M);
     const keys = this.scratchKeys;
     let count = 0;
-    for (let y = y0; y <= y1; y++)
-      for (let x = x0; x <= x1; x++) keys[count++] = (x + 32768) * 65536 + (y + 32768);
+    for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) keys[count++] = binKey(x, y);
     return cut(keys, count);
   }
   set(owner: object, bodies: readonly Body[]) {
@@ -485,8 +498,8 @@ export class Occupancy {
     owners.clear();
     try {
       for (const key of this.keys(corridor)) {
-        const bx = Math.floor(key / 65536) - 32768,
-          by = (key % 65536) - 32768;
+        const bx = (key >> 15) - BINS,
+          by = (key & (2 * BINS - 1)) - BINS;
         const dx = (bx + 0.5) * BIN_M - x,
           dy = (by + 0.5) * BIN_M - y,
           forward = dx * hx + dy * hy;
@@ -684,7 +697,7 @@ export class PolygonIndex {
     this.entries.push(entry);
     for (let y = Math.floor(y0 / BIN_M); y <= Math.floor(y1 / BIN_M); y++)
       for (let x = Math.floor(x0 / BIN_M); x <= Math.floor(x1 / BIN_M); x++) {
-        const key = (x + 32768) * 65536 + (y + 32768);
+        const key = binKey(x, y);
         const bin = this.bins.get(key);
         if (bin) bin.push(entry);
         else this.bins.set(key, [entry]);
@@ -702,7 +715,7 @@ export class PolygonIndex {
       bounds.set([x0, y0, x1, y1], id * 4);
       if ((id & 255) === 0) yield;
     }
-    const keys = new Float64Array([...this.bins.keys()].sort((a, b) => a - b));
+    const keys = new Int32Array([...this.bins.keys()].sort((a, b) => a - b));
     const starts = new Uint32Array(keys.length + 1);
     const items: number[] = [];
     for (const [i, key] of keys.entries()) {
@@ -767,7 +780,7 @@ export class PolygonIndex {
     let hull: Point[] | undefined;
     for (let y = Math.floor(y0 / BIN_M); y <= Math.floor(y1 / BIN_M); y++)
       for (let x = Math.floor(x0 / BIN_M); x <= Math.floor(x1 / BIN_M); x++) {
-        const bin = this.bins.get((x + 32768) * 65536 + (y + 32768));
+        const bin = this.bins.get(binKey(x, y));
         if (!bin || outsideStrip(x * BIN_M, y * BIN_M, (x + 1) * BIN_M, (y + 1) * BIN_M)) continue;
         for (const entry of bin) {
           if (entry.seen === query) continue;
@@ -840,7 +853,7 @@ export class PolygonIndex {
       let corners: Point[] | undefined;
       for (let y = Math.floor(y0 / BIN_M); y <= bottom; y++)
         for (let x = left; x <= right; x++) {
-          const bin = this.bins.get((x + 32768) * 65536 + (y + 32768));
+          const bin = this.bins.get(binKey(x, y));
           if (!bin) continue;
           for (const entry of bin) {
             if (entry.seen === query) continue;
@@ -883,7 +896,7 @@ function bodyTranslationHull(body: Body, target: Point): Point[] {
 export type FlatPolygonIndex = {
   polygons: FlatPolygons;
   bounds: Float64Array;
-  keys: Float64Array;
+  keys: Int32Array;
   starts: Uint32Array;
   items: Uint32Array;
 };
