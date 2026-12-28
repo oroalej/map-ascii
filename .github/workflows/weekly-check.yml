@@ -18,10 +18,16 @@ permissions:
   checks: read
 
 jobs:
-  compare:
+  # Drawing takes four minutes for every timed spot, so four machines share the spots and one does
+  # the rest. Each builds both versions and compares only what it measured itself. Not part of CI,
+  # so nobody waits for it.
+  measure:
     runs-on: ubuntu-latest
-    # Two builds and their measurements, one after the other. Not part of CI, so nobody waits for it.
     timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        share: [1, 2, 3, 4, 5]
     env:
       GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
       GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -41,20 +47,55 @@ jobs:
       - run: pnpm install --frozen-lockfile
 
       - run: pnpm --filter @atlas/web exec playwright install --with-deps chromium
+        if: matrix.share > 1
 
       # Last week's report has last week's flaky tests. There is none the first time, or after 90 days.
       - name: Download the last report
+        if: matrix.share == 1
         continue-on-error: true
         run: |
           run=$(gh run list --workflow weekly-check.yml --event schedule --status success --limit 1 --json databaseId --jq '.[0].databaseId')
           gh run download "$run" --name weekly-check --dir test-results/previous
 
-      - run: pnpm check:weekly --previous test-results/previous/weekly-check.json
+      - run: >-
+          pnpm check:weekly --share ${{ matrix.share }}/${{ strategy.job-total }}
+          --previous test-results/previous/weekly-check.json
+          --output test-results/share-${{ matrix.share }}.json
 
       - uses: actions/upload-artifact@v7
-        if: always()
+        with:
+          name: share-${{ matrix.share }}
+          path: test-results/share-${{ matrix.share }}.json
+          retention-days: 7
+
+  report:
+    needs: measure
+    # Also when a machine failed: the report says what is missing.
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - uses: pnpm/action-setup@v6
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+
+      - run: pnpm install --frozen-lockfile
+
+      - run: gh run download ${{ github.run_id }} --pattern 'share-*' --dir test-results/shares
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - run: pnpm check:weekly --join test-results/shares
+
+      - uses: actions/upload-artifact@v7
         with:
           name: weekly-check
           path: test-results/weekly-check.json
-          if-no-files-found: ignore
           retention-days: 90

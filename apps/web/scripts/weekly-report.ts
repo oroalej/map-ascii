@@ -100,3 +100,39 @@ export function weeklyReport(input: WeeklyInput) {
 
 /** How far back to compare: a month in the first week of one, so that slow growth shows too. */
 export const daysBack = (today: Date) => (today.getUTCDate() <= 7 ? 28 : 7);
+
+/** `2/5` of the check: share 1 (index 0) has everything but the drawing, the others split that. */
+export function parseShare(value: string | undefined) {
+  if (value === undefined) return undefined;
+  const [, index, of] = /^(\d+)\/(\d+)$/.exec(value) ?? [];
+  const [at, count] = [Number(index), Number(of)];
+  if (!(count >= 2 && at >= 1 && at <= count))
+    throw new Error(`--share takes 1/2 or more shares, not ${value}`);
+  return { index: at - 1, draws: count - 1 };
+}
+
+/** What one machine measured. */
+export type MeasuredShare = { share: string; input: WeeklyInput };
+
+/** Put the shares together, and name those that never came. */
+export function joinShares(shares: readonly MeasuredShare[]): WeeklyInput {
+  const joined: WeeklyInput = { timings: [], missing: [] };
+  for (const { input } of shares) {
+    if (input.sizes) joined.sizes = input.sizes;
+    if (input.tests) joined.tests = input.tests;
+    joined.missing.push(...input.missing);
+    for (const { what, before, after } of input.timings) {
+      // Every share opens the map, each version as often as the other.
+      const same = joined.timings.find((timing) => timing.what === what);
+      if (same) {
+        same.before.push(...before);
+        same.after.push(...after);
+      } else joined.timings.push({ what, before: [...before], after: [...after] });
+    }
+  }
+  const count = Number(shares[0]!.share.split('/')[1]);
+  for (let i = 1; i <= count; i++)
+    if (!shares.some(({ share }) => share === `${i}/${count}`))
+      joined.missing.push(`share ${i} of ${count}`);
+  return joined;
+}
