@@ -367,6 +367,22 @@ describe('a garbage truck that somebody calls for', () => {
     expect(mover!.service?.goes).toBeUndefined();
     expect(mover!.speed / life!.perMeter).toBeLessThanOrEqual(SERVICE.pace[1] + 0.01);
   });
+  it('gets there also if its time is over while it drives up to the place', () => {
+    const order: Order = { id: ++ids, kind: 'garbage', at: at([220, 300]) };
+    t.acts = { orders: [order] };
+    const { service } = t.world,
+      sent = vi.spyOn(service, 'send');
+    const left = () => {
+      const run = sent.mock.results.at(-1)?.value as ServiceRun | undefined;
+      return (run?.stop && service.wayLeft(run)) ?? Infinity;
+    };
+    t.until(() => left() < ROUND.called.nearly - 20, 120, 0.1);
+    const [round] = (t.world.orders as unknown as { trucks: { age: number }[] }).trucks;
+    round!.age = ROUND.called.patience;
+    t.until(() => receipts()[0]?.state !== 'comes', 60, 0.1);
+    expect(receipts()[0]).toMatchObject({ state: 'here' });
+    expect(sent).toHaveBeenCalledTimes(1);
+  });
   it('says so where it cannot get there', () => {
     const order: Order = { id: ++ids, kind: 'garbage', at: at([220, 300]) };
     t.acts = { orders: [order] };

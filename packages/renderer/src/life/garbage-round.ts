@@ -29,8 +29,9 @@ export const ROUND = {
   patience: 24,
   /**
    * One that somebody calls to a street (life/orders.ts) first goes to the nearest place to stop there,
-   * up to so far off, m, and makes so many stops in all. It has so long to get there, s, and drives so
-   * fast until it has so much left to go, m/s and m. Lost out of sight it is sent again after so many
+   * up to so far off, m, and makes so many stops in all. It has so long to get there, s, and so much
+   * longer if it has no more than this to go by then, m, and still comes nearer. It drives so fast
+   * until it has so much left to go, m/s and m. Lost out of sight it is sent again after so many
    * s. One that hasn't come so much nearer, m, for so long, s, stops right where it is if that is near
    * enough; and one that still has so far to go round the block, m, but comes by within so much of the
    * place, m, stops there. If it isn't near, another one comes by another way after so long, so many
@@ -41,6 +42,8 @@ export const ROUND = {
     reach: 60,
     stops: 3,
     patience: 300,
+    longer: 90,
+    nearly: 120,
     pace: 9.5,
     slows: 45,
     again: 0.5,
@@ -283,6 +286,14 @@ export class GarbageRound {
   private first?: LngLat;
   /** It has been where it was called to. */
   private arrived = false;
+  /** Its time is over, but it is driving up to the place already. */
+  private get nearly(): boolean {
+    const { patience, longer, nearly, stuck } = ROUND.called,
+      { stop, truck, age } = this;
+    return (
+      !!truck && !!stop?.told && stop.last < nearly && stop.still < stuck && age < patience + longer
+    );
+  }
   /** Its trucks that got stuck on their way there, where the last of them did, and on which streets all did; until it is known whether the next one would come by the same corner. */
   private stuck?: { ids: string[]; on: Held; avoid: Held; asks: boolean } | undefined; // prettier-ignore
   /** Where it couldn't stop there, and which way that would have been. */
@@ -301,7 +312,7 @@ export class GarbageRound {
     if (this.closed) return;
     this.open = config
       ? minutes >= config.hours.from * 60 && minutes < config.hours.to * 60
-      : !!this.arrived || this.age < ROUND.called.patience;
+      : !!this.arrived || this.age < ROUND.called.patience || this.nearly;
     const { truck } = this;
     if (called && !this.open && !truck) this.closed = true;
     else if (!truck) this.next(dt, today, called ? Infinity : zoom);
