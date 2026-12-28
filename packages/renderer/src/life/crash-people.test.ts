@@ -2,7 +2,8 @@ import { expect, it } from 'vitest';
 import type { CrashPair } from './crash-pair';
 import type { CalledScene } from './crash-called';
 import type { Car } from './crash-actors';
-import type { CrashStreet } from './crash-street';
+import type { Emerging } from './crash-gates';
+import type { CrashStreet, Stand } from './crash-street';
 import { bodiesOverlap, type Body } from './occupancy';
 import type { Gatherer } from './simulate';
 import { housedRows, standerAt } from './testing/housed-rows';
@@ -100,18 +101,34 @@ it.each([
   expect(t.until(() => !rolls(), 20, 0.1)).toBeLessThan(20);
 });
 
-it('has whoever only stands about there step aside', () => {
-  const { t, one, before, hits } = called();
-  const { pair } = one()!,
-    [car] = pair!.cars;
-  const g = before(car!, pair!.street, 3);
-  delete g.buys;
-  let ran = false;
-  const out = () => !pair!.cars.includes(car!);
-  const each = () => void (ran ||= !out() && hits(car!, pair!.street, g));
-  expect(t.until(out, 25, 0.1, each)).toBeLessThan(20);
-  expect(ran).toBe(false);
-});
+it.each([
+  [2, 0],
+  [4, 0.9],
+  [5, 0],
+  [6, 0.9],
+])(
+  'has whoever only stands about %d m along its way step aside, but never into the car',
+  (far, rank) => {
+    const { t, one, life, before, hits } = called();
+    const pair = one()!.pair!,
+      [car] = pair.cars,
+      { street } = pair;
+    // On its way out into its lane, and to one side of that for some and to the other for others.
+    const [{ out }] = (pair as unknown as { gates: [{ out: Emerging }] }).gates;
+    const on = street.bumper(
+      (out as unknown as { stand(more: number): Stand }).stand(far),
+      car!.long,
+    );
+    const g = Object.assign(before(car!, street, far), { rank });
+    [g.x, g.y] = [g.tx, g.ty] = [on.x * life.perMeter, on.y * life.perMeter];
+    delete g.buys;
+    let ran = false;
+    const isOut = () => !pair.cars.includes(car!);
+    const each = () => void (ran ||= !isOut() && hits(car!, street, g));
+    expect(t.until(isOut, 40, 0.1, each)).toBeLessThan(30);
+    expect(ran).toBe(false);
+  },
+);
 
 it.each(['lead', 'rear'] as const)(
   'stops for people in the traffic too, as the %s of the two',

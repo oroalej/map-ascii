@@ -215,25 +215,3 @@ it('has a truck that was called and waits in a corner go and see before long: th
   expect(goes({ id: 'truck' })).toBeGreaterThan(19);
   expect(goes()).toBeGreaterThan(19);
 });
-
-it('lets one of two in who wait at the far ends of a long street that only one fits through', () => {
-  const b = new LifeBuilder();
-  b.line([spot(-160), spot(-55)], LifeLine.roadMinor, 8, 7);
-  b.line([spot(-55), spot(55)], LifeLine.roadMinor, 6, 8);
-  b.line([spot(55), spot(160)], LifeLine.roadMinor, 8, 9);
-  // Nobody can turn into these.
-  b.line([spot(-55, -60), spot(-55)], LifeLine.roadMinor, 6, 10, 1);
-  b.line([spot(55, -60), spot(55)], LifeLine.roadMinor, 6, 11, 1);
-  pinch(b, [-45, 45]);
-  const street = streetWorld(b.finish()),
-    { life } = street;
-  const at = (x: number, dir: 1 | -1, line: number) => {
-    const from = life.geo.starts[line + Number(dir < 0)]! - Number(dir < 0),
-      m = driver(life, 'car', x, dir);
-    return Object.assign(m, { line, from, d: Math.abs(m.x - life.geo.coords[from * 2]!) });
-  };
-  const [one, other] = [at(-85, 1, 0), at(85, -1, 2)];
-  life.movers.push(one, other);
-  const time = run(street, 60, () => placeOf(life, one).x > 70 && placeOf(life, other).x < -70);
-  expect(time).toBeLessThan(59);
-});

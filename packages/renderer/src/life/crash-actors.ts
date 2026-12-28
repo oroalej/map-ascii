@@ -70,7 +70,7 @@ export class Car {
     if (!drive) return Infinity;
     const { speed, left, ahead } = drive;
     const bumper = (by: number) => street.bumper(drive.stand(long, by), long, ahead);
-    return this.looks.room(dt, street.place.life, people, bumper, { wide, speed, left });
+    return this.looks.room(dt, street.place.life, people, bumper, { long, wide, speed, left });
   }
   private readonly looks = new LookOut();
   step(dt: number, room: number): void {

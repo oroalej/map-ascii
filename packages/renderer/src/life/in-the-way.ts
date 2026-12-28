@@ -8,7 +8,7 @@
  * goes back in. A car that is outside the traffic for a road accident does the same (`LookOut`).
  */
 import { PEDESTRIAN } from './config';
-import { ADULT_BODY, corridorDistance } from './occupancy';
+import { ADULT_BODY, corridorDistance, type Body } from './occupancy';
 import { SERVICE } from './service-vehicles';
 import type { PedestrianSegment, PedestrianView } from './pedestrians';
 import type { Gatherer, Mover } from './tile/actors';
@@ -101,11 +101,13 @@ function honks(
   life: TileLife,
   driver: { honked?: object | undefined },
   before: <T extends Gatherer | Mover>(those: Iterable<T>) => T | undefined,
+  /** The driver's car, where nothing else keeps people out of it. */
+  around?: Body,
 ): Gatherer | Mover | undefined {
   const stands = before(life.gatherers.filter((g) => asked(life, g)));
   if (stands) {
     driver.honked = undefined;
-    life.shoo(stands, false);
+    life.shoo(stands, false, around);
     return stands;
   }
   const waits = before(life.scenes.atCurb()),
@@ -171,13 +173,13 @@ export class LookOut {
     return Math.sqrt(2 * LOOKS.brakes * room);
   }
 
-  /** How far it can go on, m, where it is so `wide`, goes so fast, m/s, and has `left` to go, m. */
+  /** How far it can go on, m, where it is so `long` and `wide`, goes so fast, m/s, and has `left` to go, m. */
   room(
     dt: number,
     life: TileLife,
     people: PedestrianView,
     bumper: Bumper,
-    { wide, speed, left }: { wide: number; speed: number; left: number },
+    { long, wide, speed, left }: { long: number; wide: number; speed: number; left: number },
   ): number {
     if (people.empty) return this.goes(dt);
     const { gap, brakes, step } = LOOKS,
@@ -206,7 +208,12 @@ export class LookOut {
     if ((this.held += dt) < IN_THE_WAY.after) return room;
     this.held = IN_THE_WAY.after - IN_THE_WAY.again;
     const corridor: Corridor = [way, Math.max(wide / 2, half)];
-    honks(life, this, (those) => nearestIn(life, those, [corridor], size, reach));
+    const { x, y, hx, hy } = way[0]!,
+      middle = { x: x - (hx * long) / 2, y: y - (hy * long) / 2 };
+    honks(life, this, (those) => nearestIn(life, those, [corridor], size, reach), {
+      ...middle,
+      ...{ hx, hy, length: long, width: wide },
+    });
     this.squeezes = IN_THE_WAY.past;
     return room;
   }
