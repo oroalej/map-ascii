@@ -495,6 +495,24 @@ export function terminalLimits(life: TileLife, speeds: Float64Array) {
     }
 }
 
+/** Walkers first, then vehicles, of each those who have waited longest: hardly anybody waits. */
+function byTurn(movers: readonly Mover[]): number[] {
+  const order: number[] = [];
+  for (const walkers of [true, false]) {
+    const from = order.length;
+    for (let i = 0; i < movers.length; i++)
+      if (isWalker(movers[i]!.kind) === walkers && (movers[i]!.waiting ?? 0) > 0) order.push(i);
+    if (order.length - from > 1) {
+      const waiting = order.splice(from);
+      waiting.sort((a, b) => movers[b]!.waiting! - movers[a]!.waiting! || a - b);
+      for (const i of waiting) order.push(i);
+    }
+    for (let i = 0; i < movers.length; i++)
+      if (isWalker(movers[i]!.kind) === walkers && !((movers[i]!.waiting ?? 0) > 0)) order.push(i);
+  }
+  return order;
+}
+
 /** Already ordered actors need neither wrapper objects nor another stable sort. */
 export function movementOrder(life: TileLife): number[] | undefined {
   const { movers } = life;
@@ -504,12 +522,7 @@ export function movementOrder(life: TileLife): number[] | undefined {
     const walker = Number(isWalker(m.kind)),
       waiting = m.waiting ?? 0;
     if (walker > previousWalker || (walker === previousWalker && waiting > previousWait)) {
-      return Array.from(movers.keys()).sort(
-        (a, b) =>
-          Number(isWalker(movers[b]!.kind)) - Number(isWalker(movers[a]!.kind)) ||
-          (movers[b]!.waiting ?? 0) - (movers[a]!.waiting ?? 0) ||
-          a - b,
-      );
+      return byTurn(movers);
     }
     previousWalker = walker;
     previousWait = waiting;

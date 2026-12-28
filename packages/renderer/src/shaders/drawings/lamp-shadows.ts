@@ -15,7 +15,7 @@
  */
 import { CellBit } from '../../life/config';
 import { Form, VISIBLE } from '../../life/lamp-shadows';
-import { HOLDS_BEAM, seenGlsl } from '../../life/light-sources';
+import { AROUND, HOLDS_BEAM, seenGlsl } from '../../life/light-sources';
 import { asVec3, drawingGlsl, letters } from '../drawings';
 import { float } from '../float';
 import { cellHashGlsl } from '../hash';
@@ -177,6 +177,31 @@ void main() {
   o_pick = vec4(group * dark, float(under) / 12.0);
   vec3 color = mix(l.left, l.right, l.across > 0.0 ? clamp(0.5 + 0.35 * side / l.across, 0.0, 1.0) : 0.5);
   o_kept = vec4(l.wash && dark > 0.0 ? color * min(own, ${float(WASH_HOLDS)}) / ${float(WASH_HOLDS)} * part : vec3(0.0), l.cool * dark);
+}
+`;
+
+/**
+ * The shadows that never move, as they were drawn, in the light of a frame in which something else shines
+ * too: each is the share that is gone of all the light there is, so it is the fainter the more there is now.
+ */
+export const lampKeptFragment = /* glsl */ `#version 300 es
+precision highp float;
+precision highp sampler2D;
+uniform sampler2D u_shade;
+uniform sampler2D u_kept;
+uniform sampler2D u_lost;
+uniform sampler2D u_stillField;        // the light of what stands alone
+layout(location = 0) out vec4 o_shade;
+layout(location = 1) out vec4 o_kept;
+layout(location = 2) out vec4 o_lost;
+${shadeGlsl}
+void main() {
+  ivec2 at = ivec2(gl_FragCoord.xy);
+  float was = luxOf(texelFetch(u_stillField, at, 0)), now = fieldAt(at).x;
+  float less = (was + ${float(AROUND)}) / (max(was, now) + ${float(AROUND)});
+  o_shade = texelFetch(u_shade, at, 0) * vec4(vec3(less), 1.0);
+  o_kept = texelFetch(u_kept, at, 0) * vec4(vec3(1.0), less);
+  o_lost = texelFetch(u_lost, at, 0);
 }
 `;
 

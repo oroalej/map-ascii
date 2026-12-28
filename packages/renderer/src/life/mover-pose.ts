@@ -9,7 +9,7 @@ export const snapshotMover = (m: Mover): Mover =>
 /** Preserve the live array/member identities used by inspection and scene ownership. */
 export function restoreMover(m: Mover, before: Mover) {
   const group = m.group;
-  for (const key of Object.keys(m)) if (!Object.hasOwn(before, key)) Reflect.deleteProperty(m, key);
+  for (const key in m) if (!(key in before)) (m as Record<string, unknown>)[key] = undefined;
   Object.assign(m, before);
   if (group && before.group) {
     before.group.forEach((w, i) => Object.assign(group[i]!, w));
@@ -25,7 +25,7 @@ export function faceGroup(m: Mover, hx: number, hy: number, previous = walkerFac
     w.lateral = -hy * x + hx * y;
     w.back = -hx * x - hy * y;
   }
-  delete m.momentFacing;
+  if (m.momentFacing) m.momentFacing = undefined;
   if (m.bend) m.bend = undefined;
   m.hx = hx;
   m.hy = hy;

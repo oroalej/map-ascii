@@ -185,7 +185,7 @@ export function stepFrame(
         dog.pause = 0;
         dog.momentFacing = undefined;
       }
-      delete dog.pointerDog;
+      dog.pointerDog = undefined;
       // Led into another tile, it stays where it was left: it can't walk back over the edge.
       if (dog.home && !inTile(dog.home)) dog.home = homeFor(life, dog);
       headHome(dog);
@@ -844,9 +844,8 @@ export function stepFrame(
       if (shift !== old) {
         m.boatShift = shift;
         if (!pass?.boatGuard?.(m, before)) {
-          if (before.boatShift === undefined) delete m.boatShift;
-          else m.boatShift = old;
-        } else if (Math.abs(shift) < 1e-9) delete m.boatShift;
+          m.boatShift = before.boatShift;
+        } else if (Math.abs(shift) < 1e-9) m.boatShift = undefined;
       }
       if (close) {
         speeds[i] = Math.min(speeds[i]!, life.perMeter);

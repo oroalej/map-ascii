@@ -198,6 +198,36 @@ it('draws what stands still again once other lamps burn', () => {
   expect(drawn()).toEqual([1, 1, 2, 1]);
 });
 
+it('keeps the light of screens and of the lamps over billboards with that of what stands', () => {
+  const list = new Float32Array(3 * 23);
+  // In px: somebody's siren, a screen, and the lamps of a board.
+  for (const [i, form] of [Form.round, Form.panel, Form.flood].entries()) {
+    list.set([170, 200, 1, 0, 9, 1, 3.6, 480, 1, 1, 1, 1, 1, 1], i * 23);
+    list[i * 23 + 18] = form;
+  }
+  const colored = (count: number) => () => ({ list, stride: 23, count });
+  const seen = (count: number) => {
+    const before = drawn().length;
+    const { made, moves } = lightField(gl, programs, targets, frame({ lamps: undefined, beams: false, colored: colored(count) }))!; // prettier-ignore
+    nextField(programs);
+    return { made, moves, drawn: drawn().slice(before) };
+  };
+  expect(seen(3)).toEqual({ made: 1, moves: true, drawn: [2, 1] });
+  const { lights, same } = lightsFound();
+  expect(lights.slice(0, 3).map(({ form }) => form)).toEqual([Form.flood, Form.panel, Form.round]);
+  // What goes by the colors has to know that those of a screen change.
+  expect(same).toBe(1);
+  list[23 + 8] = 0.5;
+  expect(seen(3)).toEqual({ made: 1, moves: true, drawn: [1] });
+  // The lamps come on: too little to tell, and then more.
+  list[46 + 7] = 481;
+  expect(seen(3).made).toBe(1);
+  list[46 + 7] = 500;
+  expect(seen(3).made).toBe(2);
+  // A light is gone.
+  expect(seen(2)).toEqual({ made: 3, moves: true, drawn: [1, 1] });
+});
+
 it('adds what a season hangs out, from where the map was when that was drawn', () => {
   const stall = { x: 12, y: 10, high: 2.4, reach: 8, strength: 0.6, size: 0.3 };
   const far = { ...stall, x: 400 };

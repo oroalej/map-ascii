@@ -378,11 +378,11 @@ describe('the traffic', () => {
     const car = t.car(0, 200);
     t.step();
     expect(t.world.service.idle).toBe(true);
-    expect(Object.hasOwn(car, 'service')).toBe(false);
+    expect(car.service).toBeUndefined();
     const run = t.world.service.send(round('a', [{ at: at([240, 304]), seconds: 3 }]));
     t.until(() => !!run.mover);
     expect(Object.hasOwn(run.mover!, 'service')).toBe(true);
-    expect(t.lives()[0]!.movers.filter((m) => Object.hasOwn(m, 'service'))).toEqual([run.mover]);
+    expect(t.lives()[0]!.movers.filter((m) => m.service)).toEqual([run.mover]);
   });
 });
 

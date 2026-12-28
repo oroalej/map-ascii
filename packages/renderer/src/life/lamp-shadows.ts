@@ -234,7 +234,8 @@ const [strongest, which] = [new Float64Array(LAMP_SHADE.each + 1), new Int32Arra
 /**
  * Tells `each` shadow of somebody at `x`, `y` whose lowest part is `low` m up, the darkest first: one of
  * every light that anybody can see one of. What hangs over a lamp has none of that one. They are `wide` m to
- * either side at most: a beam that shines on a part of them throws the shadow of that.
+ * either side at most: a beam that shines on a part of them throws the shadow of that. Returns the light
+ * there. With `first` it tells only those of the lights from there on, where the others give `known`.
  */
 export function shadesOf(
   x: number,
@@ -244,9 +245,11 @@ export function shadesOf(
   count: number,
   each: TellShade,
   wide = 0,
-) {
-  let [sum, found] = [AROUND, 0];
-  for (let i = 0; i < count; i++) {
+  first = 0,
+  known: number = AROUND,
+): number {
+  let [sum, found] = [known, 0];
+  for (let i = first; i < count; i++) {
     const light = all[i]!;
     let lux = rayTo(light, x, y, ray).light;
     if (light.own && ray.far < light.own) continue;
@@ -271,4 +274,5 @@ export function shadesOf(
     if (found < LAMP_SHADE.each) found++;
   }
   for (let i = 0; i < found; i++) if (strongest[i]! > LAMP_SHADE.share * sum) each(which[i]!, i);
+  return sum;
 }

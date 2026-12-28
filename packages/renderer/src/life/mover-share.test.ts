@@ -127,7 +127,7 @@ describe('a tile with people', () => {
     expect(far.length).toBeGreaterThan(0);
     expect(near.every((m) => m.district === 'centre')).toBe(true);
     expect(far.every((m) => m.district === undefined)).toBe(true);
-    expect(people(0).every((m) => !('district' in m))).toBe(true);
+    expect(people(0).every((m) => m.district === undefined)).toBe(true);
   });
 
   it('keeps their district when they cross into a tile with no shops', () => {

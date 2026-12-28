@@ -15,7 +15,7 @@ import {
 } from '../lane-clearance';
 import { approach } from '../motion';
 import { type CraftType, VEHICLES } from '../vehicles';
-import { LONGEST_ROAD_VEHICLE_M, type Mover, NOWHERE, VEHICLE_KINDS } from './actors';
+import { KIND_INDEX, LONGEST_ROAD_VEHICLE_M, type Mover, NOWHERE, VEHICLE_KINDS } from './actors';
 import { laneMiddle, laneOf, mergeLane } from './carriageway';
 import { enteredTurn, jointTurn, wideTurn } from './corners';
 import {
@@ -90,7 +90,7 @@ export function forgetLanes(life: TileLife, boxes: readonly Box[] | undefined) {
   }
   for (const known of [laneBends, plainBends, tights])
     for (const key of known.keys())
-      if (!laneNear[Math.floor(key / VEHICLE_KINDS.length / 2)]) known.delete(key);
+      if (!laneNear[Math.floor(key / LANE_KEYS / VEHICLE_KINDS.length / 2)]) known.delete(key);
   for (const key of sweeps.keys()) if (!laneNear[key >> 1]) sweeps.delete(key);
 }
 
@@ -129,7 +129,10 @@ function plainBend(life: TileLife, key: number, spec: LaneSpec): Float32Array | 
   return bend ?? undefined;
 }
 
-/** One number for a lane of a line, a way along it and a craft. */
+/** More than a street has lanes one way, and one for whoever keeps to the curb. */
+const LANE_KEYS = 16;
+
+/** One whole number for a lane of a line, a way along it and a craft. */
 function laneKey(
   life: TileLife,
   vehicle: CraftType,
@@ -142,9 +145,8 @@ function laneKey(
     ? lanes
     : Math.min(lanes - 1, Math.floor(preference * lanes));
   return (
-    (line * 2 + (dir === 1 ? 1 : 0)) * VEHICLE_KINDS.length +
-    VEHICLE_KINDS.indexOf(vehicle) +
-    index / (lanes + 1)
+    ((line * 2 + (dir === 1 ? 1 : 0)) * VEHICLE_KINDS.length + KIND_INDEX[vehicle]) * LANE_KEYS +
+    index
   );
 }
 
@@ -286,7 +288,7 @@ function carriedOver(
     other = ahead ? turn.outLine : turn.inLine,
     index = (l: number) => Math.min(lanes(l) - 1, Math.floor(laneOf(life, m, l) * lanes(l)));
   const key =
-    ((line * 2 + (dir === 1 ? 1 : 0)) * VEHICLE_KINDS.length + VEHICLE_KINDS.indexOf(vehicle)) * 8 +
+    ((line * 2 + (dir === 1 ? 1 : 0)) * VEHICLE_KINDS.length + KIND_INDEX[vehicle]) * 8 +
     index(line);
   let known = life.carries.get(key);
   if (!known) life.carries.set(key, (known = new Map<number, number>()));

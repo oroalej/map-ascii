@@ -252,7 +252,7 @@ export class LifeWorld {
     this.passingActors.delete(mover);
     life.release(mover);
     // Whoever comes back to the street starts in a lane.
-    if (mover.offRoad) delete mover.offRoad;
+    if (mover.offRoad) mover.offRoad = undefined;
   }
   landing(drop: NonNullable<Lifted['drop']>, place?: Place): HoldReceipt['landed'] {
     if (!place) return 'gone';

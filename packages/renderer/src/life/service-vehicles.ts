@@ -869,8 +869,8 @@ export class ServiceVehicles {
     const { mover: m, life } = job;
     if (!job.order.siren || (job.quiet && !m.siren)) return;
     if (job.quiet) {
-      delete m.siren;
-      delete m.creep;
+      m.siren = undefined;
+      m.creep = undefined;
     } else m.siren = job.standing === undefined ? 'on' : 'stands';
     m.speed = this.paceOf(job) * life.perMeter;
   }

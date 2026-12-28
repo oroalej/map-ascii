@@ -128,6 +128,8 @@ export const RUSH_KINDS: ReadonlySet<string> = new Set(DRIVE.rush.kinds);
 
 /** Craft kinds in a stable order, for lane bend keys. */
 export const VEHICLE_KINDS = Object.keys(VEHICLES) as CraftType[];
+/** The place of each among them. */
+export const KIND_INDEX = Object.fromEntries(VEHICLE_KINDS.map((kind, i) => [kind, i])) as Record<CraftType, number>; // prettier-ignore
 
 /** The longest road vehicle, m: how far any lane bend can reach past its road. */
 export const LONGEST_ROAD_VEHICLE_M = Math.max(

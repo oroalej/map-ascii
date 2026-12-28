@@ -15,7 +15,7 @@ import type { Body } from '../occupancy';
 import { type CraftType, VEHICLES } from '../vehicles';
 import { walkerFacing } from '../walking';
 import { easeOver, roomLeft, sweepOf, WIDE_TURN, type WideTurn } from '../wide-turns';
-import { LONGEST_ROAD_VEHICLE_M, type Mover, VEHICLE_KINDS } from './actors';
+import { KIND_INDEX, LONGEST_ROAD_VEHICLE_M, type Mover, VEHICLE_KINDS } from './actors';
 import { laneMiddle, laneOf, mergeLane } from './carriageway';
 import { directedVertex } from './exits';
 import { smooth } from '../../math';
@@ -228,7 +228,7 @@ function turnReach(
       Math.max(FILLET.leastKerbM, radius * need) * life.perMeter,
     );
   }
-  const kind = VEHICLE_KINDS.indexOf(vehicle);
+  const kind = KIND_INDEX[vehicle];
   let reach = turn.reaches[kind];
   if (reach === undefined) {
     const need = Math.tan(Math.abs(turn.turn) / 2);
@@ -287,7 +287,7 @@ export function wideTurn(life: TileLife, turn: RoadTurn, m: Mover): WideTurn | u
     const { count } = life.directionalLanes(line);
     return curb ? 0 : Math.min(count - 1, Math.floor(laneOf(life, m, line) * count));
   };
-  const key = (VEHICLE_KINDS.indexOf(m.vehicle!) * 8 + lane(turn.inLine)) * 8 + lane(turn.outLine);
+  const key = (KIND_INDEX[m.vehicle!] * 8 + lane(turn.inLine)) * 8 + lane(turn.outLine);
   turn.wides ??= new Map();
   let wide = turn.wides.get(key);
   if (wide === undefined) turn.wides.set(key, (wide = swingOut(life, turn, m) ?? null));
@@ -397,7 +397,7 @@ export function cornerOf(
   // Lanes are few and bends planned, so a millimetre tells them apart.
   const key =
     (Math.round(shiftIn * 1e3) * 1e5 + Math.round(shiftOut * 1e3)) * VEHICLE_KINDS.length +
-    VEHICLE_KINDS.indexOf(m.vehicle!);
+    KIND_INDEX[m.vehicle!];
   let corner = turn.corners.get(key);
   if (!corner) {
     const pm = life.perMeter,

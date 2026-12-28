@@ -73,10 +73,10 @@ export function turnRound(life: TileLife, m: Mover) {
   life.turnBack(m);
   m.curveLengthM = undefined;
   m.curveCorner = undefined;
-  delete m.next;
-  delete m.came;
-  delete m.entered;
-  delete m.junctionRoute;
+  m.next = undefined;
+  m.came = undefined;
+  m.entered = undefined;
+  m.junctionRoute = undefined;
   if (m.routing) m.routing = { seed: m.routing.seed, turns: m.routing.turns };
   life.advance(m, 0, false);
 }

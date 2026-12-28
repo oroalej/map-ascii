@@ -92,7 +92,7 @@ it.each([
     const f = fixture(width, hole, water);
     for (let i = 0; i < 20; i++) f.step();
     expect(Math.abs(f.boat.boatShift ?? 0)).toBeLessThan(2);
-    if (!water) expect(f.boat).not.toHaveProperty('boatShift');
+    if (!water) expect(f.boat.boatShift).toBeUndefined();
   },
 );
 it('preserves pointer-free boat properties and refuses a neighboring craft', () => {

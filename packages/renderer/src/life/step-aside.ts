@@ -81,7 +81,7 @@ export class StepAside {
         // They turn on their heel: there may be no room for it bit by bit.
         [g.hx, g.hy] = [own.to.hx, own.to.hy];
         [g.tx, g.ty] = [own.to.x, own.to.y];
-        delete g.momentFacing;
+        g.momentFacing = undefined;
         g.drive = (ASIDE.pace * perMeter) / g.speed;
         g.pause = 0;
       } else if (!own.returns) {

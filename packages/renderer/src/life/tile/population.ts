@@ -41,6 +41,7 @@ import {
   spawnStandby,
 } from './spawn';
 import { curbside, relocated, roadsAhead } from './steering';
+import { newMover } from './new-mover';
 import type { TileLife } from './tile-life';
 import { moveTrain, trainCars } from './trains';
 
@@ -330,7 +331,9 @@ export function* prepare(life: TileLife): Generator<void, TileLife, void> {
     life.perMeter,
     (owner, minimum, natural, cursor) =>
       life.groundBodies(
-        natural && 'crossingWait' in owner ? { ...owner, crossingWait: undefined } : owner,
+        natural && 'crossingWait' in owner && owner.crossingWait !== undefined
+          ? { ...owner, crossingWait: undefined }
+          : owner,
         minimum,
         undefined,
         owner,
@@ -422,7 +425,7 @@ export function arrive(
   // Stay inside the owning tile even when the source line includes a tile buffer. Each attempt
   // starts afresh: a failed one may have turned the train onto another line or reversed it.
   for (const [progress, dir] of places) {
-    const m: Mover = {
+    const m: Mover = newMover({
       kind: 'train',
       line,
       from: dir === 1 ? life.first(line) : lastVertex(life, line),
@@ -438,7 +441,7 @@ export function arrive(
       hx: 1,
       hy: 0,
       train: newTrain(cars),
-    };
+    });
     life.advance(m, progress * life.perMeter, false);
     moveTrain(life, m, length);
     if (

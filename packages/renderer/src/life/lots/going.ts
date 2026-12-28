@@ -182,7 +182,7 @@ export class Going extends Errand {
     this.close();
   }
   private leave(m: Mover) {
-    delete m.offRoad;
+    m.offRoad = undefined;
     const { taker } = this;
     this.close();
     this.yard.routes.leadOut(m, this.lot);

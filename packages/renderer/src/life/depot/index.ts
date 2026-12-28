@@ -360,7 +360,7 @@ export class DepotWork {
     const { life, mover } = run;
     if (!life || !mover) return;
     if (trip.hauls) mover.hauls = trip.hauls;
-    else delete mover.hauls;
+    else mover.hauls = undefined;
     const hurries = trip.errand && !trip.done && (world.service.wayLeft(run) ?? Infinity) > DEPOT.calms; // prettier-ignore
     run.pace = hurries ? DEPOT.hurries : DEPOT.pace;
     if (trip.back) return this.comesHome(trip, run as DrivingRun);

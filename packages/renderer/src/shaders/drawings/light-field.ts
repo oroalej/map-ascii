@@ -146,10 +146,11 @@ float darkOf(float own, float all) {
 `;
 /** Needs `u_field`. */
 export const shadeGlsl = /* glsl */ `uniform sampler2D u_field;             // the light there (light-field.ts)
-${darkGlsl}// All of it that comes to a character, all that would without a house in its way, and the share that is cool.
+${darkGlsl}float luxOf(vec4 field) { return field.r < 0.99 ? field.r * ${float(HOLDS.fine)} : field.g * ${float(HOLDS.coarse)}; }
+// All of it that comes to a character, all that would without a house in its way, and the share that is cool.
 vec3 fieldAt(ivec2 at) {
   vec4 field = texelFetch(u_field, at, 0);
-  float all = field.r < 0.99 ? field.r * ${float(HOLDS.fine)} : field.g * ${float(HOLDS.coarse)};
+  float all = luxOf(field);
   return vec3(all, max(all, field.b * ${float(HOLDS.bare)}), min(field.a / max(field.g, 0.004), 1.0));
 }
 `;

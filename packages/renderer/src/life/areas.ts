@@ -70,10 +70,85 @@ function unpack(packed: PackedAreas): LifeArea[] {
 export function restoreAreas(geo: LifeGeometry): LifeGeometry {
   if (geo.packedAreas && !geo.areas) {
     geo.areas = unpack(geo.packedAreas);
-    delete geo.packedAreas;
+    geo.packedAreas = undefined;
   }
   return geo;
 }
+
+/**
+ * Every part a tile can have. The engine is slow to read objects that hold different keys, and the
+ * simulation reads its tiles' streets some hundred thousand times a step (docs/ARCHITECTURE.md "One shape").
+ */
+const PARTS: Record<keyof LifeGeometry, undefined> = {
+  hospitals: undefined,
+  worshipIds: undefined,
+  fields: undefined,
+  lawns: undefined,
+  roofs: undefined,
+  seasonalPayload: undefined,
+  seasonalTrees: undefined,
+  seasonalRides: undefined,
+  commerce: undefined,
+  signals: undefined,
+  signalLayouts: undefined,
+  signalSeeds: undefined,
+  signalStops: undefined,
+  controlledCrossings: undefined,
+  lineIds: undefined,
+  drying: undefined,
+  humps: undefined,
+  joints: undefined,
+  lots: undefined,
+  roadTrees: undefined,
+  yards: undefined,
+  banks: undefined,
+  creeks: undefined,
+  peddlerStreetIds: undefined,
+  serviceStreetIds: undefined,
+  beds: undefined,
+  vendorRestrictedLineIds: undefined,
+  dirtLineIds: undefined,
+  concreteLineIds: undefined,
+  openLineIds: undefined,
+  spawnGroups: undefined,
+  navigationOnly: undefined,
+  areas: undefined,
+  packedAreas: undefined,
+  sites: undefined,
+  obstacles: undefined,
+  obstacleStarts: undefined,
+  obstacleClosed: undefined,
+  coords: undefined,
+  starts: undefined,
+  kinds: undefined,
+  widths: undefined,
+  oneway: undefined,
+  roosts: undefined,
+  roostHabitats: undefined,
+  perches: undefined,
+  spots: undefined,
+  trucks: undefined,
+  stations: undefined,
+  markets: undefined,
+  lamps: undefined,
+  lampSites: undefined,
+  lampStyles: undefined,
+  lampStreets: undefined,
+  flagpoles: undefined,
+  shops: undefined,
+  places: undefined,
+  seatBearings: undefined,
+  graves: undefined,
+  cemeteries: undefined,
+  cemeteryAreas: undefined,
+  graveyards: undefined,
+  memorialSites: undefined,
+  memorialFragments: undefined,
+  placeLandmarks: undefined,
+};
+
+/** A tile for the simulation, with its areas, as an object like all others there. */
+export const simulated = (geo: LifeGeometry): LifeGeometry => ({ ...PARTS, ...restoreAreas(geo) });
 
 /** The rings of every area of these kinds, packed or not, for a one-time read: it leaves the tile as it is. */
 export function* ringsOf(

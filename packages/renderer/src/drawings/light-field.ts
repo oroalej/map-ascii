@@ -71,8 +71,12 @@ export const moonLight = (frame: DrawingFrame): number =>
 /** The lights of the frame: the same objects each time, of which so many count. */
 const lights: Light[] = [];
 let found = 0,
-  /** The first so many of them stay as they are until the ground is drawn anew: the lamps, shops and homes. */
+  /** The first so many of them are the lamps, shops and homes. */
   still = 0,
+  /** So many and the lamps of billboards are all that is the same in every frame. */
+  same = 0,
+  /** And so many shine the same, for the LED screens among them only change their colors. */
+  stays = 0,
   /** And so many of all are to be drawn here: what else shines is laid by the season's stage. */
   drawn = 0;
 function another(): Light | undefined {
@@ -143,7 +147,7 @@ export function findLights(
   hung?: StageLight,
 ) {
   const { lamps, fires = [], agents, placement, grid, view, metersPerPx, colored, light: visitors, struck, beacon } = frame; // prettier-ignore
-  found = still = 0;
+  found = still = same = stays = 0;
   const [east, south] = [view.width * metersPerPx, view.height * metersPerPx];
   const seen = (x: number, y: number, by: number) =>
     x > -by && y > -by && x < east + by && y < south + by;
@@ -178,6 +182,11 @@ export function findLights(
   }
   if (lit > 0) findWindows(frame, place, lit, seen);
   still = found;
+  const tints = colored?.(frame);
+  if (tints) findColored(tints, metersPerPx, (form) => form === Form.flood);
+  same = found;
+  if (tints) findColored(tints, metersPerPx, (form) => form === Form.panel);
+  stays = found;
   const spot = (at: readonly [number, number]) => {
     const [col, row] = placement.toCell(...at);
     return [(col * view.cellDev.w - grid.shiftX) * metersPerPx, (row * view.cellDev.h - grid.shiftY) * metersPerPx] as const; // prettier-ignore
@@ -222,7 +231,7 @@ export function findLights(
     if (light) Object.assign(light, { form: Form.soft, x, y, reach: visitors.reach * metersPerPx, candela: VISITORS * visitors.strength }); // prettier-ignore
   }
   findCarried(agents, spot, seen, lit);
-  if (colored) findColored(colored(frame), metersPerPx);
+  if (tints) findColored(tints, metersPerPx, (form) => form !== Form.flood && form !== Form.panel);
   drawn = found;
   if (hung) findHung(hung, frame, seen);
 }
@@ -324,13 +333,18 @@ function findWindows(
   }
 }
 
-/** The colored lights (screens/draw.ts): some are the color of a lamp that is known already. */
-function findColored({ list: all, stride, count }: ColoredLights, metersPerPx: number) {
+/** The colored lights (screens/draw.ts) of the forms that are `asked` for: some are the color of a lamp that is known already. */
+function findColored(
+  { list: all, stride, count }: ColoredLights,
+  metersPerPx: number,
+  asked: (form: number) => boolean,
+) {
   const pools = Math.min(still, found);
   // It is that of a lamp that stands there, never of one that comes by.
   const stands = (one: Light) => !one.inside && one.form === Form.round;
   for (let i = 0; i < count; i++) {
     const at = i * stride;
+    if (!asked(all[at + 18]!)) continue;
     const [x, y] = [all[at]! * metersPerPx, all[at + 1]! * metersPerPx];
     const [reach, half, high, candela] = [all[at + 4]!, all[at + 5]!, all[at + 6]!, all[at + 7]!];
     const round = !all[at + 2] && !all[at + 3];
@@ -361,7 +375,7 @@ function findColored({ list: all, stride, count }: ColoredLights, metersPerPx: n
 }
 
 /** The lights of the frame, once they are found, of which so many count. */
-export const lightsFound = () => ({ lights, count: found, still });
+export const lightsFound = () => ({ lights, count: found, still, same });
 
 const WIDE = TEXELS * 4;
 /** The frame's lights as the shaders read them (`lampsGlsl`), and after them the moon. */
@@ -406,13 +420,19 @@ type Target = {
   /** What stands still, kept until the ground is drawn anew, and with it all that moves. */
   still: Sheet;
   all: Sheet;
-  /** Whether `still` is of the ground as it is now, with these lamps, and `all` of this very frame. */
+  /** Whether `still` is of the ground as it is now, with these lamps and so many lights, and `all` of this very frame. */
   kept: boolean;
+  stays: number;
   lamps: DrawingFrame['lamps'];
   now: boolean;
   shown: boolean;
   /** Every light of the frame, a row each. */
   lights: WebGLTexture;
+  /** The rows of those that are the same in every frame, and how often they or `still` were others. */
+  rows: Float32Array;
+  made: number;
+  /** Whether more shines in this frame than those. */
+  moves: boolean;
 };
 /** Goes with the program, and so with the context. */
 const held = new WeakMap<ProgramInfo, Target>();
@@ -429,9 +449,25 @@ export function forgetField(programs: Programs) {
   const target = known(programs);
   if (target) target.kept = target.now = target.shown = false;
 }
-/** What a frame knows of its light: how much there is, a texel a character, and all that shines. */
-export type Field = { field: WebGLTexture; lights: WebGLTexture };
-const fieldOf = ({ all, lights }: Target): Field => ({ field: all.texture, lights });
+/**
+ * What a frame knows of its light: how much there is, a texel a character, and all that shines. And how much
+ * of it is of what stands, `still`, which is the same as long as `made` is, and so are the first `same` of
+ * those lights. Nothing else shines unless `moves`.
+ */
+export type Field = {
+  field: WebGLTexture;
+  lights: WebGLTexture;
+  still: WebGLTexture;
+  made: number;
+  moves: boolean;
+};
+const fieldOf = ({ all, lights, still, made, moves }: Target): Field => ({
+  field: all.texture,
+  lights,
+  still: still.texture,
+  made,
+  moves,
+});
 /** That of this frame, if somebody has asked for it. */
 export const fieldNow = (programs: Programs): Field | undefined => {
   const target = known(programs);
@@ -493,21 +529,42 @@ export function lightField(
     setChangedUniforms(info, { ...uniforms, u_first: first }, programs.fullUniforms);
     gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, count);
   };
-  if (!target.kept || target.lamps !== frame.lamps) {
+  // A screen may come on, or a lamp's color change, while the ground stays as it is.
+  const known = target.kept && target.lamps === frame.lamps && target.stays === stays;
+  if (!keepRows(target) || !known) target.made++;
+  if (!known) {
     target.lamps = frame.lamps;
+    target.stays = stays;
     gl.bindFramebuffer(gl.FRAMEBUFFER, target.still.framebuffer);
     gl.clearBufferfv(gl.COLOR, 0, DARKNESS);
-    draw(0, still);
+    draw(0, stays);
   }
   gl.bindFramebuffer(gl.FRAMEBUFFER, target.still.framebuffer);
   gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, target.all.framebuffer);
   gl.blitFramebuffer(0, 0, ...slots, 0, 0, ...slots, gl.COLOR_BUFFER_BIT, gl.NEAREST);
   gl.bindFramebuffer(gl.FRAMEBUFFER, target.all.framebuffer);
-  draw(still, drawn - still);
+  draw(stays, drawn - stays);
   if (festal) draw(-1, 1);
   gl.disable(gl.BLEND);
   target.kept = target.now = true;
+  target.moves = drawn > stays || !!festal;
   return fieldOf(target);
+}
+/** Where in its row a light's strength is. */
+const CANDELA = 8;
+/** At dusk all lamps come on a little more in every frame. By less than such a share of it nobody can tell. */
+const LITTLE = 0.004;
+/** Whether the rows of the lights that are the same in every frame still are; remembers them. */
+function keepRows(target: Target): boolean {
+  const count = same * WIDE;
+  let [known, was] = [target.rows.length === count, target.rows];
+  for (let i = 0; known && i < was.length; i++)
+    known =
+      i % WIDE === CANDELA ? Math.abs(list[i]! - was[i]!) <= LITTLE * was[i]! : list[i]! === was[i];
+  if (known) return true;
+  if (was.length !== count) was = target.rows = new Float32Array(count);
+  was.set(list.subarray(0, count));
+  return false;
 }
 const DARKNESS = [0, 0, 0, 0] as const;
 
@@ -521,10 +578,14 @@ function readyTarget(gl: GL, info: ProgramInfo, slots: readonly [number, number]
       still: sheet(),
       all: sheet(),
       kept: false,
+      stays: 0,
       lamps: undefined,
       now: false,
       shown: false,
       lights: rows,
+      rows: new Float32Array(0),
+      made: 0,
+      moves: false,
     };
     held.set(info, target);
   }

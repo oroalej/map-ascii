@@ -2,6 +2,42 @@
 
 What was measured for speed, when, against what, and how the measuring scripts work. It is a record: numbers are true for the day and the machine they name. The budgets themselves are in [`ARCHITECTURE.md`](ARCHITECTURE.md) §8. New results go here, under a heading with a date, not into `ARCHITECTURE.md`.
 
+## Traffic and people, and the night's shadows (2026-12-28)
+
+In the cloud, without a graphics card, so only before against after counts: no number here is the real speed. Before is `4fabcb0f6`; 28 November is `49b564f30`. Clock 2027-02-09.
+
+One step of the simulation in Node, on real tiles through the same packing as in the browser, ms. Median, and the longest of the run:
+
+| | 28 November | Before | After |
+| --- | --- | --- | --- |
+| Plaza, z18, 5:30 PM | 16.6 | 19.1 and 18.5, 620 to 740 | 13.3, 84 to 102 |
+| Downtown, z17, 7 PM | not measured | 34.4, 722 | 26.2, 105 |
+| Market in rain, z19, 10 AM | not measured | 12.6, 783 | 11.0, 121 |
+| Rotonda, z19, 7 PM | not measured | 11.4, 448 | 8.2, 48 |
+| South in rain, z18, 8 AM | not measured | 11.4, 574 | 8.4, 74 |
+| North, z16, 9:30 PM | not measured | 20.9, 849 | 16.4, 112 |
+
+Everybody's place, speed and look after each second had the same hash in both at all six places. The longest steps were an ambulance or police car being sent out: the bodies of a place on every street of the network were worked out to see whether it is out of view. What the rest had in common was not a rule but the shape of the objects ([`ARCHITECTURE.md`](ARCHITECTURE.md) §3 "One shape"): 1,792 movers were of 112 kinds, 32 of them dictionaries, and all 16 tiles were dictionaries, because `restoreAreas` deleted a key.
+
+At night 70 to 100 % of the shadows in the lights are of what never moves, and all were drawn again for every picture. Kept, the shadows take, ms a picture, waiting for each draw:
+
+| | Before | After |
+| --- | --- | --- |
+| Rotonda, z19.6, shadows | 11.4 | 8.4 |
+| Rotonda, the light there is | 3.5 | 1.0 |
+| Plaza, z19, shadows | 7.6 | 3.2 |
+
+Whole pictures at night, 1280×720, `high`, pictures a second, seven runs of each in turns (`9f6f982c` against the branch; four of them before its last fixes, which cost nothing that shows):
+
+| | Before | After |
+| --- | --- | --- |
+| Rotonda, z19.6 | 12.3 (10.1 to 13.1) | 13.9 (10.4 to 15.1) |
+| Plaza, z19 | 17.2 (15.9 to 17.5) | 18.6 (16.9 to 20.5) |
+
+Downtown at z17, where there are no such shadows, nothing changed that could be told from two runs. The ground is drawn anew about twice a second, as before, and what is kept with it.
+
+Not measured: a real graphics card, and a phone.
+
 ## The first zoom in from afar, on a real PC (2026-12-27)
 
 The same PC, script and far view. In the first zoom in the map stood still for a quarter to half a second, about 2 s after it began. A Chrome trace named it: `ascii-ground-weather`, the ground with its weather, was submitted in the middle of the zoom, one `ShaderTranslateTaskD3D::run` took 528 ms, and the GPU process waited for it (`CompileEvent::wait`, 500 ms) with everything else. That was with the program in the browser's cache; without it the driver goes on for more than 20 s in the background.
