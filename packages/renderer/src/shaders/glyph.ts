@@ -194,6 +194,8 @@ export const NIGHT = {
   share: 0.85,
   moonShare: 0.2,
 } as const;
+/** How much of its color the water in the fields keeps at night: it has more ink to a cell than the crop, and more blue. */
+const PADDY_NIGHT = 0.55;
 const vec3 = (color: readonly number[]) => `vec3(${color.map(float).join(', ')})`;
 
 /**
@@ -366,6 +368,8 @@ vec3 cropPigment(int cls, int tone) {
   vec3 color = u_colors[cls];
   if (cls != u_farmlandClass || u_cropStage < 0) return color;
   bool water = paddyWater(tone);
+  // By night it has no more light than the ground without it: what is drawn over it goes by that.
+  if (water) color *= mix(1.0, ${float(PADDY_NIGHT)}, darkness());
   return color * (water ? u_cropWaterTint : u_cropTint);
 }
 

@@ -11,12 +11,11 @@ import { drawingGlsl, letters } from '../../shaders/drawings';
 import { float } from '../../shaders/float';
 import { cellHashGlsl } from '../../shaders/hash';
 import { HIGH, leaningGlsl, Shown, SHOWN, tiltGlsl } from '../../shaders/tilt';
-import { HEDGE_TEXEL } from '../hedges';
+import { HEDGE_KIND, HEDGE_TEXEL } from '../hedges';
 import { crownOf, dikesGlsl, dikesNear, fieldsGlsl, hutGlsl, plotGlsl, rowsGlsl } from '../shader';
+import { nightGlsl } from '../night';
 import { BENDS, HEDGE_HIGH, HUT_HIGH, tallGlsl } from './heights';
 
-/** What stands on the farmland and isn't a crop: named as those are, by a number of its own. */
-export const HEDGE_KIND = 200;
 /** Between the rows of corn, and of cane, which closes over them: a share of how high those are. */
 const BETWEEN = { corn: 0.12, cane: 0.8 } as const;
 /** How steps of height one crop's own top may differ by, from place to place. */
@@ -91,7 +90,7 @@ ${hutGlsl}
 
 export const standFragment = letters(/* glsl */ `${drawingGlsl}
 ${cellHashGlsl}
-${tiltGlsl}${leaningGlsl}
+${tiltGlsl}${leaningGlsl}${nightGlsl('farms')}
 uniform sampler2D u_tall;      // tallFragment's
 uniform sampler2D u_flat;      // the picks as the flat fields are in them
 uniform float u_top;           // what the highest of them counts as, m
@@ -221,7 +220,7 @@ void main() {
   }
   // The side that is turned to the middle is lit as it lies to the sun.
   float light = clamp(lightOf(seen.rgb) * 6.2, 0.22, 1.0) * (falls || top ? 1.0 : 0.98 - 0.14 * dot(normalize(out_ + 0.001), u_sun));
-  color = mix(color, moonlit(color, lightOf(seen.rgb)), 0.5);
+  color = mix(color, moonlit(color, lightOf(seen.rgb)), 0.5) * nightOf(kind, tone, lampOn(light));
   put(glyph, min(color * light * u_lit, vec3(1.0)), seen);
 }
 `);

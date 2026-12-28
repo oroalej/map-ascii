@@ -117,6 +117,7 @@ export class Open implements Troop {
     const own: Laid['own'] = (info) => ({
       ...soilUniforms(gl, info, frame),
       u_wet: frame.weather.wet ?? 0,
+      u_day: frame.daylight,
     });
     drawSheets({ ...OPEN, own }, this.ground, this.sheets, gl, programs, targets, frame);
     // On a map that leans the crops stand up.
