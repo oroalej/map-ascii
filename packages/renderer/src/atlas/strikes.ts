@@ -29,8 +29,9 @@ type LngLat = readonly [number, number];
 type Struck = NonNullable<ReturnType<typeof TouchModule.treeOf>>;
 export const STRIKES = {
   ...STRIKE,
-  /** One waits so long at most, s, until nothing else flashes. */
+  /** One waits so long at most, s, until nothing else flashes, once it is its turn; and so many do at most. */
   patience: 6,
+  most: 4,
   /** A pole or a lamp is still hit so many characters beside it, and with a finger, but so many m at least. */
   beside: { mouse: 0.9, touch: 2 },
   least: 1.8,
@@ -90,8 +91,9 @@ export function callStrike(
     STRIKES.beside[pointerType === 'mouse' ? 'mouse' : 'touch'] * characterMeters(camera);
   const pole = poleAt(atlas, groundAt(atlas, point), Math.max(STRIKES.least, reach));
   const waits = (target: Pick<Target, 'at' | 'does'>) => {
-    const since = performance.now();
-    atlas.strikes.waits = { ...target, point, high: seen?.high ?? 0, since };
+    const { waits } = atlas.strikes;
+    if (waits.length >= STRIKES.most) return say('full');
+    waits.push({ ...target, point, high: seen?.high ?? 0 });
     say();
   };
   const { from } = localMetricProjection(at);
@@ -169,8 +171,12 @@ function blackOut(atlas: AtlasState, at: LngLat, now: number) {
   });
 }
 
-/** Has the one that waits come down as soon as it may, and what it does follow. */
-export function stepStrikes(atlas: AtlasState, now: number, say: (said: 'full' | 'dims') => void) {
+/** Has the first one that waits come down as soon as it may, and what it does follow. It says at once that one waits. */
+export function stepStrikes(
+  atlas: AtlasState,
+  now: number,
+  say: (said?: 'full' | 'dims' | 'soon') => void,
+) {
   const { strikes, mains, storm, weather } = atlas;
   if (strikes.later.length) {
     const due = strikes.later.filter(({ from }) => from <= now);
@@ -180,11 +186,11 @@ export function stepStrikes(atlas: AtlasState, now: number, say: (said: 'full' |
   }
   // Nothing but this has the map drawn again while it dies away.
   if ((strikes.now(now)?.since ?? Infinity) < LIGHTNING.over) atlas.drawDirty = true;
-  const { waits } = strikes;
-  if (!waits) return;
+  const [first] = strikes.waits;
+  if (!first) return;
   // It would light up what is dark on purpose, and that lasts for as long as somebody likes.
   if (isFocused(atlas.focus)) {
-    strikes.waits = undefined;
+    strikes.waits = [];
     return say('dims');
   }
   const calm = Math.max(storm.cuts?.calm ?? 0, storm.cuts?.arcs ?? 0, mains.power?.calm ?? 0);
@@ -196,12 +202,19 @@ export function stepStrikes(atlas: AtlasState, now: number, say: (said: 'full' |
     !!mains.wave?.striking ||
     (stormStrike(atlas, 1000 * STRIKES.apart)?.since ?? Infinity) < 2 * STRIKES.apart;
   if (busy) {
-    if (now - waits.since < 1000 * STRIKES.patience) return;
-    strikes.waits = undefined;
+    first.since ??= now;
+    if (now - first.since < 1000 * STRIKES.patience) {
+      const told = strikes.waits.every((one) => one.told);
+      for (const one of strikes.waits) one.told = true;
+      return told ? undefined : say('soon');
+    }
+    strikes.waits.shift();
     return say('full');
   }
-  strikes.waits = undefined;
-  const { at, point, high, does } = waits;
+  strikes.waits.shift();
+  // It is there, and nothing is left to wait for.
+  if (first.told && !strikes.waits.length) say();
+  const { at, point, high, does } = first;
   const size = cssSize(atlas);
   const perPx = metersPerCssPx(atlas.camera);
   const [east, south] = [point[0] - size.width / 2, point[1] - size.height / 2];

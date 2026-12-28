@@ -263,7 +263,10 @@ export const storming = (atlas: AtlasState): boolean =>
  */
 export const lightning = (atlas: AtlasState, ahead = 0): Strike | undefined =>
   (!atlas.reducedMotion && atlas.strikes.now(performance.now(), ahead)) ||
-  stormStrike(atlas, ahead);
+  unhidden(atlas, stormStrike(atlas, ahead), performance.now() + ahead);
+/** Not one that began while a visitor's was on: it would light up halfway through, and sooner than anything expects. */
+const unhidden = ({ strikes }: AtlasState, strike: Strike | undefined, now: number) =>
+  strike && !strikes.hides(now - 1000 * strike.since) ? strike : undefined;
 /** The same, but none that a visitor has called down (strikes.ts). */
 export const stormStrike = (atlas: AtlasState, ahead = 0): Strike | undefined => {
   if (!storming(atlas) || atlas.reducedMotion || atlas.timeline.playbill.story) return undefined;
@@ -277,8 +280,8 @@ export const stormStrike = (atlas: AtlasState, ahead = 0): Strike | undefined =>
  * Whether the light of a strike is on the map, or about to be: whatever blinks waits that long, for
  * nothing may brighten more than twice in a second.
  */
-export const strikesNow = (atlas: AtlasState): boolean =>
-  (lightning(atlas, 1000 * STILL)?.since ?? Infinity) < STILL + LIGHTNING.over;
+export const strikesNow = (atlas: AtlasState, ahead: number = STILL): boolean =>
+  (lightning(atlas, 1000 * ahead)?.since ?? Infinity) < ahead + LIGHTNING.calm;
 /** So long before a strike nothing blinks any more, s. */
 const STILL = 0.7;
 

@@ -20,7 +20,7 @@ import {
 } from '@atlas/shared';
 import { sample } from '../life/exhaust';
 import { burningOn, burnLook } from './burning';
-import { growthAt, type Called } from './called';
+import { growthAt, turnedInto, type Called } from './called';
 import { Front, lanesOf, WHOLE, type Corner } from './fronts';
 import {
   apart,
@@ -560,6 +560,11 @@ export class Farms {
     return this.lay.spare.left() ? this.at(block, half) : this.old.get(key);
   }
 
+  /** Whether the ground of one of those is still turning. */
+  turning(clock: number) {
+    for (const called of this.called.values()) if (turnedInto(called, clock) < 1) return true;
+    return false;
+  }
   /** Has a farm do something else than the calendar says. */
   call(block: Block, half: 0 | 1, called: Called): Farm {
     const key = keyOf(block, half);

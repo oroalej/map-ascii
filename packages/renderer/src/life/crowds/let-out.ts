@@ -18,7 +18,7 @@ export const LET_OUT = {
   same: 5,
   /** They keep coming out for so long, s; and tricycles wait by the gate of a school for so long. */
   lasts: 70,
-  waits: 95,
+  waits: 110,
   /** So many ways lead from it; so many tries there are to find them in a step, and in all. */
   ways: 6,
   tries: [4, 90],

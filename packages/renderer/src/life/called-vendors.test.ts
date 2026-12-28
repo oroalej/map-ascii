@@ -117,6 +117,19 @@ describe('a vendor who is called', () => {
     expect(owners()[0]!.sent!.called).toBe(true);
   });
 
+  it('has no more than so many come for clicks all at once', () => {
+    const orders = Array.from({ length: 12 }, (_, i): Order => ({ id: ++ids, kind: 'vendor', at: at([120 + 25 * i, 300]) })); // prettier-ignore
+    t.acts = { orders };
+    let most = 0;
+    for (let k = 0; k < 200; k++) {
+      t.step();
+      most = Math.max(most, owners().length);
+    }
+    expect(most).toBe(CALLED_VENDOR.most);
+    const states = receipts().map(({ state }) => state);
+    expect(states.filter((state) => state === 'full')).toHaveLength(12 - CALLED_VENDOR.most);
+  });
+
   it('comes in the rain, but not in a storm, and no more than so many at a time', () => {
     t.env = { ...t.env, rain: 0.5 };
     expect(call(220, 300)!.state).toBe('comes');

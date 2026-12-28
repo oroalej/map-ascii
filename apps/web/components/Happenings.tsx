@@ -76,7 +76,7 @@ const TOOLS: readonly { id: Tool; label: string; title: string; moves?: true }[]
   {
     id: 'vendor',
     label: 'Vendor',
-    title: 'Then click a street, and a vendor comes by: taho in the morning, balut at night',
+    title: 'Then click a street, and whoever sells something at this hour comes by',
     moves: true,
   },
   {

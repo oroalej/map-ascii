@@ -42,6 +42,8 @@ export const LIGHTNING = {
   flicker: { at: 0.38, light: 0.45, decay: 0.18 },
   /** It is dark again after so long, seconds. */
   over: 1.2,
+  /** Nothing else may flash until so long after it struck, s: a second after it has lit up for the second time. */
+  calm: 1.45,
   /** How bright the farthest is; the nearest is 1. */
   dimmest: 0.7,
   /** How much of its light the day takes away. */

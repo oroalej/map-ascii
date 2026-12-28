@@ -15,7 +15,7 @@ vi.mock('./view', () => ({ cssSize: () => ({ width: 800, height: 600 }), groundA
 const AT = [123.2, 13.6] as const;
 function map(calm = 0, { arcs = 0, starts = (_now: number): boolean => false } = {}) {
   const land = vi.fn(),
-    say = vi.fn(),
+    say = vi.fn<(said?: string) => void>(),
     does = vi.fn();
   const atlas = {
     ...{
@@ -31,7 +31,7 @@ function map(calm = 0, { arcs = 0, starts = (_now: number): boolean => false } =
     },
   } as unknown as AtlasState;
   const click = (since: number) =>
-    (atlas.strikes.waits = { at: AT, point: [600, 300], high: 0, does, since });
+    atlas.strikes.waits.push({ at: AT, point: [600, 300], high: 0, does, since });
   return { atlas, land, say, does, click, step: (now: number) => stepStrikes(atlas, now, say) };
 }
 beforeEach(() => void (storm.strike = undefined));
@@ -48,20 +48,26 @@ it('comes down at once, to the right, with its thunder right after', () => {
   expect(atlas.strikes.now(5000 + 1000 * STRIKES.lasts)).toBeUndefined();
 });
 
-it('waits for the light of the last one, and only the last click counts', () => {
-  const { land, click, step } = map();
+it('has clicks close together wait their turn, and says so at once', () => {
+  const { land, say, click, step } = map();
   click(0);
   step(0);
+  expect(say).not.toHaveBeenCalled();
   for (const at of [100, 200, 300]) {
     click(at);
     step(at);
+    expect(say).toHaveBeenLastCalledWith('soon');
   }
-  expect(land).toHaveBeenCalledOnce();
-  step(1000 * STRIKES.apart);
-  expect(land).toHaveBeenCalledOnce();
-  step(1000 * STRIKES.apart + 1);
-  step(3000);
-  expect(land).toHaveBeenCalledTimes(2);
+  const came: number[] = [];
+  for (let now = 300; now < 9000; now += 50) {
+    const before = land.mock.calls.length;
+    step(now);
+    if (land.mock.calls.length > before) came.push(now);
+  }
+  expect(came).toHaveLength(3);
+  came.forEach((at, i) => expect(at - (came[i - 1] ?? 0)).toBeGreaterThan(1000 * STRIKES.apart));
+  // The line is as before once the last is there, and not sooner.
+  expect(say.mock.calls.map(([said]) => said)).toEqual(['soon', 'soon', 'soon', undefined]);
 });
 
 it('waits for a storm’s own, and for the light that comes back, but not for long', () => {
@@ -77,11 +83,12 @@ it('waits for a storm’s own, and for the light that comes back, but not for lo
   expect(land).toHaveBeenCalledOnce();
   storm.strike = { since: 0 };
   click(5000);
+  step(5000);
   step(5000 + 1000 * STRIKES.patience);
   storm.strike = undefined;
   step(12_000);
   expect(land).toHaveBeenCalledOnce();
-  expect(say).toHaveBeenCalledExactlyOnceWith('full');
+  expect(say.mock.calls.map(([said]) => said)).toEqual(['soon', undefined, 'soon', 'full']);
 });
 
 it('waits for the arcs at a broken line, and for a generator that starts', () => {
@@ -122,4 +129,14 @@ it('says at once that the map is dimmed for one thing of the legend, and comes d
   click(1200);
   step(1200);
   expect(land).toHaveBeenCalledOnce();
+});
+
+it('has no storm’s strike light up halfway through once a visitor’s is over', () => {
+  const { atlas, click, step } = map();
+  click(1000);
+  step(1000);
+  const { strikes } = atlas;
+  // One that began while this one was on is never seen, and one before or after it is.
+  const seen = (struck: number) => !strikes.hides(struck);
+  expect([900, 1000, 4000, 4999, 5000].map(seen)).toEqual([true, false, false, false, true]);
 });

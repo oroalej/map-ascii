@@ -83,7 +83,7 @@ export const setTool = (atlas: AtlasState, tool: Tool | null) => {
   if (tool && !tools.calls) void loadCalls(tools);
   atlas.jumps.clear();
   // A strike that waits for its turn doesn't come down any more; one that did runs its course.
-  atlas.strikes.waits = undefined;
+  atlas.strikes.waits = [];
   dropHold(atlas);
   // A click means one thing at a time, and the little cloud would have the first.
   if (tool && !sendCloudOff(atlas)) atlas.answers.clouds?.drop();

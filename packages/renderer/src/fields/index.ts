@@ -142,6 +142,8 @@ const lattice = ([west, south, east, north]: LngLatBounds): Spot[] =>
 const FIRES = 8;
 /** After so long without a frame, s, nobody asks what the fires did meanwhile. */
 const AWAY = 5;
+/** The ground that a click turns is drawn anew so many times a second. */
+const TURNS = 10;
 /** Until when somebody stays with straw that burns because of a click, minutes past midnight. */
 const EVENING = 21 * 60;
 /** People set off so long before their day begins, minutes, and are there when it does. */
@@ -289,7 +291,9 @@ export class Fields {
   private patches(view: FieldView, wide: number): readonly Patch[] {
     const { bounds, time, minutes, midnight } = view;
     const step = time === undefined ? '' : `${Math.floor((time * EDGE.pace) / (wide * EDGE.moves))}/${Math.floor(minutes)}/${midnight}`; // prettier-ignore
-    const until = `${this.farms.news}/${step}`;
+    // Time stands still in a storm, and what a click has turned goes on.
+    const turns = time !== undefined && this.farms.turning(this.clock) ? Math.floor(TURNS * this.clock) : ''; // prettier-ignore
+    const until = `${this.farms.news}/${step}/${turns}`;
     const { laid } = this;
     if (laid?.bounds === bounds && laid.until === until) return laid.patches;
     const patches = this.blocks(bounds).map((block): Patch => {

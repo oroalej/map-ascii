@@ -14,7 +14,7 @@ import { lifeView } from './people';
 import { type AtlasState, lifeActive, lifeRunning } from './state';
 import { inPast } from './timeline';
 import { cssSize, groundAt, groundFrame, view, viewBounds } from './view';
-import { cityRain, lightning, passingShower, storming } from './weather';
+import { cityRain, passingShower, storming, strikesNow } from './weather';
 
 /** What a storm does: floods, streams in the streets, fallen lines and what blows about. */
 export class StormState {
@@ -121,8 +121,8 @@ export const stepCuts = (atlas: AtlasState, at: number) => {
     storm: storming(atlas),
     shower: atlas.weather.shower,
     moment: atlas.now().getTime() / 1000,
-    // A strike that comes within 2.2 s, or came up to 1.1 s ago.
-    bright: (lightning(atlas, 2200)?.since ?? 9) < 3.3,
+    // A strike comes within 2.2 s, or has only just come.
+    bright: strikesNow(atlas, 2.2),
     receipt: lifeView(atlas)?.repair,
   });
   if (changed) atlas.drawDirty = true;

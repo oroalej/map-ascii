@@ -17,7 +17,9 @@ export const JUMP = {
 } as const;
 
 export class JumpState {
-  waits: { to: Moment; since: number; there?: number; does: (now: number) => void } | undefined;
+  waits:
+    | { to: Moment; since: number; asked?: boolean; there?: number; does: (now: number) => void }
+    | undefined;
   /** What comes a little later. */
   later: { from: number; does: (now: number) => void }[] = [];
   clear() {
@@ -29,6 +31,10 @@ export class JumpState {
 const isThere = ({ day }: AtlasState, { minutes, day: date }: Moment) =>
   Math.abs(day.cityMinutes - minutes) < 0.5 &&
   (date === undefined || day.folkloreDate.epochDay === date);
+
+/** Whether the app has set that moment. */
+const asksFor = ({ life }: AtlasState, { minutes, day }: Moment) =>
+  life.time === minutes && (day === undefined || life.day === day);
 
 /** Has `does` follow once the map shows `to`: of several clicks meanwhile that of the last one. */
 export function jump(atlas: AtlasState, to: Moment, now: number, does: (now: number) => void) {
@@ -47,6 +53,9 @@ export function stepJump(atlas: AtlasState, now: number, lost?: () => void) {
   }
   const { waits } = jumps;
   if (!waits) return;
+  // Whoever picks another hour or day meanwhile wants that, and not what they clicked before.
+  if (asksFor(atlas, waits.to)) waits.asked = true;
+  else if (waits.asked) return void (jumps.waits = undefined);
   if (!isThere(atlas, waits.to)) {
     if (now - waits.since <= 1000 * JUMP.patience) return;
     jumps.waits = undefined;

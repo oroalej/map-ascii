@@ -39,6 +39,7 @@ function map(
     },
     ...{
       weather: { stormy, raining },
+      life: {},
       day: { cityMinutes: day },
       orders: new OrdersState(),
       jumps: new JumpState(),
@@ -182,4 +183,17 @@ it('tells of a click that missed that the one before is still to come true, and 
   stepJump(atlas, 1001 + 1000 * JUMP.patience, lost);
   stepJump(atlas, 1e9, lost);
   expect(lost).toHaveBeenCalledOnce();
+});
+
+it('forgets what a click asked for once another hour is picked, and says nothing of it', () => {
+  const { atlas, click } = map('kites', 22 * 60);
+  const lost = vi.fn();
+  click();
+  Object.assign(atlas.life, { time: 480 });
+  stepJump(atlas, 1100, lost);
+  Object.assign(atlas.life, { time: 1200 });
+  stepJump(atlas, 1200, lost);
+  expect(atlas.jumps.waits).toBeUndefined();
+  stepJump(atlas, 1000 + 1000 * (JUMP.patience + 1), lost);
+  expect(lost).not.toHaveBeenCalled();
 });

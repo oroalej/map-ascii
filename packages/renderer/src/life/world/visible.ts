@@ -947,7 +947,7 @@ function withDismissal(
     tiles: [...world.tiles.values()].map((life) => ({ tile: life.tile, geo: life.geo })),
     after: field?.dismissal ?? 0,
     time: field?.time ?? 0,
-    ...(called && { called }),
+    ...(called && { called, others: admitted }),
     center,
     bounds,
     crowd,

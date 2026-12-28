@@ -7,6 +7,7 @@ import { EVERGREEN } from '../life/year';
 import { HERE } from '../wildlife/frog-testing';
 import { CALLED, STEPS, calledClock, growthAt, looksOf, stepAfter } from './called';
 import { burningOn } from './burning';
+import { drawPaddies } from './drawing';
 import { isToil, plotLook, shiftOf, type Farm, type FieldStep } from './farms';
 import { Fields, type FieldView } from './index';
 import { Look } from './looks';
@@ -114,6 +115,23 @@ it('burns the straw in a line by day, and stays put in a storm', () => {
   run(20, { storm: true, rain: 1 });
   expect(fields.fires.filter(({ strength }) => strength > 0.05)).toEqual([]);
   expect(farm.called!.worked).toBeLessThan(worked + 1);
+});
+
+it('turns the ground of a farm all the way in a storm too, while the time of the work stands still', () => {
+  const storm = { time: 1000, storm: true, rain: 1 };
+  run(1, storm);
+  const ground = () => {
+    vi.mocked(drawPaddies).mockClear();
+    fields.draw(...([] as unknown as Parameters<Fields['draw']>));
+    const patches = vi.mocked(drawPaddies).mock.lastCall![4](0.5);
+    return patches.map(({ texels }) => texels.join()).join('/');
+  };
+  while (fields.call(middle()) !== 'plow');
+  const seen = Array.from({ length: 4 * CALLED.turns + 8 }, () => (run(0.25, storm), ground()));
+  expect(new Set(seen).size).toBeGreaterThan(10);
+  // And it lies as one that is drawn anew then.
+  fields.look(view({ ...storm, bounds: [...scene.bounds] }));
+  expect(ground()).toBe(seen.at(-1));
 });
 
 it('does nothing where no rice grows', () => {

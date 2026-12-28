@@ -23,8 +23,8 @@ const OWN = 2 ** 31;
 
 export class StrikesState {
   private count = 0;
-  /** The one that has been clicked, and since when it waits. */
-  waits: (Target & { since: number }) | undefined;
+  /** Those that have been clicked, one after the other; since when it is the first one's turn, and whether that was said. */
+  waits: (Target & { since?: number; told?: boolean })[] = [];
   /** The last that came down, and when. */
   private last: (Omit<Strike, 'since'> & { struck: number }) | undefined;
   /** What it does by and by. */
@@ -38,6 +38,11 @@ export class StrikesState {
     const since = (now + ahead - struck) / 1000;
     return since >= 0 && since < STRIKE.lasts ? { ...strike, since } : undefined;
   }
+  /** Whether another one that came down then is none to be seen, as this one was on. */
+  hides(struck: number) {
+    const { last } = this;
+    return !!last && struck >= last.struck && struck < last.struck + 1000 * STRIKE.lasts;
+  }
   /** Whether the light of the last one is long enough ago. */
   rested(now: number) {
     return !this.last || now - this.last.struck > 1000 * STRIKE.apart;
@@ -49,7 +54,8 @@ export class StrikesState {
     return sample(this.count, tag, 0x5712);
   }
   clear() {
-    this.waits = this.last = undefined;
+    this.last = undefined;
+    this.waits = [];
     this.later = [];
   }
 }

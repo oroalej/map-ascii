@@ -32,6 +32,7 @@ const TEXTS: Record<Tool, { how: string } & Partial<Record<ToolSaid, string>>> =
     how: 'a roof, a tree or a power pole to have lightning strike it (simulated).',
     none: 'Lightning goes for what is tall. Try a roof, a tree or a power pole.',
     full: 'Too many flashes there already. Try again in a moment.',
+    soon: 'Lightning comes as soon as nothing else flashes there.',
     dims: 'The map is dimmed for the legend. Clear its Focus first, then click again.',
   },
   repair: {

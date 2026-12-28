@@ -131,6 +131,8 @@ export class CalledVendors {
     let answer: VendorAnswer | undefined;
     return () => {
       if (answer) return answer;
+      // Of several clicks at once the ones before this may have taken the last place.
+      if (this.all.length >= CALLED_VENDOR.most) return 'full';
       const [config] = sorts;
       if (!config) return 'none';
       const found = this.lookFor(config, at);
