@@ -195,7 +195,9 @@ export class Fires implements Crew {
     }
     const burning = scene.minutes >= hours[0] * 60 && scene.minutes < hours[1] * 60;
     const known = new Map<number, Site>();
-    for (const farm of this.cast.pick(scene, farmsWith(scene, 'burn'), HEAPS.farms)) {
+    // A click has the whole of it burn in a line (lines.ts).
+    const smolder = farmsWith(scene, 'burn').filter(({ called }) => !called);
+    for (const farm of this.cast.pick(scene, smolder, HEAPS.farms)) {
       const site = this.sites.get(farm.key);
       // On another day the plot with their heaps may be black.
       const stays = site && (site.farm === farm || strawOn(site.farm).own === strawOn(farm).own);
@@ -221,7 +223,7 @@ export class Fires implements Crew {
         const dt = Math.min(FRAME.step, left);
         left -= dt;
         for (const heap of site.heaps) {
-          this.burn(heap, scene, dt, burning);
+          this.burn(heap, scene, dt, burning && !scene.left?.(site.farm));
           smoke(heap, scene, dt, share, scene.minutes < hours[1] * 60);
         }
         this.tend(site, scene, dt);
@@ -354,7 +356,7 @@ export class Fires implements Crew {
         heap.bursts = heap.bursts.filter(({ born, seconds }) => clock - born < seconds);
         // A line of fire that has come over it by night leaves nothing of it (lines.ts).
         const gone = scene.night && scene.covers(ground.lngLat([heap.x, heap.y])) === Look.burnt;
-        if (gone || !inView(heap)) continue;
+        if (gone || scene.left?.(farm) || !inView(heap)) continue;
         const { seed, heat } = heap;
         const glows = heat > FIRE.glows;
         const glow = (part: number) =>

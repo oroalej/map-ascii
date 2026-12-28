@@ -3,7 +3,7 @@ import { act, createElement, Fragment } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { SMALL_SCREEN } from '@/lib/screen';
-import { useLifeStore } from '@/state/life';
+import { lifeSettings, setMoment, useLifeStore } from '@/state/life';
 import { useMenuStore } from '@/state/menu';
 import { useAtlasInstance } from '@/state/store';
 import { cloudChanged, toolChanged, useToolStore } from '@/state/tools';
@@ -48,7 +48,7 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 const buttons = () => [...container.querySelectorAll<HTMLButtonElement>('[role=group] button')];
-const NAMES = ['Brownout', 'Fire', 'Rain', 'Accident', 'Road repair', 'Train', 'Garbage truck']; // prettier-ignore
+const NAMES = ['Brownout', 'Fire', 'Lightning', 'Rain', 'Accident', 'Road repair', 'Train', 'Garbage truck', 'Let out', 'Farm work', 'Vendor', 'Kites']; // prettier-ignore
 const [BROWNOUT, FIRE] = [0, 1] as const;
 const press = (nth: number) => act(() => buttons()[nth]!.click());
 /** Which of them are on. */
@@ -149,6 +149,12 @@ it('says what a click called for, and where that is if it is not right there', (
   expect(status()).toMatch(/marked spot, 80 m to the southwest\./);
   tell({ on: 'train', said: 'none' });
   expect(status()).toBe('No railway there. Try closer to the tracks.');
+  tell({ on: 'vendor', said: 'comes', place: { from, at: [123.2, 13.6] } });
+  expect(status()).toMatch(/^A vendor is on the way to the marked spot\.$/);
+  tell({ on: 'vendor', said: 'here', place: { from, at: [123.2, 13.6] } });
+  expect(status()).toMatch(/^The vendor is there and calls/);
+  tell({ on: 'kites', said: 'storm' });
+  expect(status()).toMatch(/^Nobody flies a kite in this weather/);
   tell({ on: 'rain', said: 'full' });
   expect(status()).toMatch(/as many clouds/);
 });
@@ -171,6 +177,41 @@ it('says how again once what a click called for is there', () => {
   }
 });
 
+it('jumps to when a school lets out, says so, and goes back once it is off', () => {
+  useLifeStore.setState({ time: 'night', month: undefined, jump: undefined });
+  show();
+  tell({ on: 'letout' });
+  expect(status()).toMatch(/^Click a school or a church/);
+  // Monday, January 4, 2027.
+  const moment = { day: 20_822, minutes: 990, month: 1 };
+  tell({ on: 'letout', said: 'jump', moment, of: 'school' });
+  expect(lifeSettings(useLifeStore.getState())).toMatchObject({ time: 990, day: 20_822, month: 1 });
+  expect(status()).toBe('School is out: Monday, January 4, 4:30 PM');
+  const place = { from: [123.2, 13.6], at: [123.2, 13.6004] } as const;
+  tell({ on: 'letout', said: 'comes', place, of: 'school' });
+  expect(status()).toBe('School is out, 40 m to the north: Monday, January 4, 4:30 PM');
+  tell({ on: 'letout' });
+  expect(status()).toBe('School is out: Monday, January 4, 4:30 PM');
+  stop();
+  const back = lifeSettings(useLifeStore.getState());
+  expect([back.time, back.day, back.month]).toEqual([22 * 60, undefined, undefined]);
+});
+
+it('no longer says that school is out where another month was picked before it was', () => {
+  useLifeStore.setState({ time: 'night', month: undefined, jump: undefined });
+  show();
+  const moment = { day: 20_822, minutes: 990, month: 1 };
+  tell({ on: 'letout', said: 'jump', moment, of: 'school' });
+  act(() => useLifeStore.setState((prefs) => setMoment(prefs, false, { month: 4 })));
+  tell({ on: 'letout', said: 'dropped' });
+  expect(status()).toMatch(/^Click a school or a church/);
+  expect(lifeSettings(useLifeStore.getState())).toMatchObject({ time: 22 * 60, month: 4 });
+  // Once they have come out, the hour stays in another month as well.
+  tell({ on: 'letout', said: 'jump', moment, of: 'school' });
+  act(() => useLifeStore.setState((prefs) => setMoment(prefs, false, { month: 5 })));
+  expect(lifeSettings(useLifeStore.getState())).toMatchObject({ time: 990, month: 5 });
+});
+
 it('says that the garbage truck is on its way until it is there or gave up', () => {
   vi.useFakeTimers();
   try {
@@ -191,4 +232,25 @@ it('says that the garbage truck is on its way until it is there or gave up', () 
   } finally {
     vi.useRealTimers();
   }
+});
+
+it('goes back at once from an hour at which nothing came of the click', () => {
+  useLifeStore.setState({ time: 'night', month: undefined, jump: undefined });
+  show();
+  const moment = { minutes: 480 },
+    place = { from: [123.2, 13.6], at: [123.2, 13.6] } as const;
+  tell({ on: 'kites', said: 'jump', moment });
+  // The next click missed, but the one before is still to come true.
+  tell({ on: 'kites', said: 'none', waits: true });
+  expect(useLifeStore.getState().jump).toEqual(moment);
+  tell({ on: 'kites', said: 'none' });
+  expect(useLifeStore.getState().jump).toBeUndefined();
+  expect(status()).toMatch(/^No open field there/);
+  // Not from under those who came for an earlier one.
+  tell({ on: 'kites', said: 'jump', moment });
+  tell({ on: 'kites', said: 'comes', place });
+  tell({ on: 'kites', said: 'none' });
+  expect(useLifeStore.getState().jump).toEqual(moment);
+  tell({ on: null });
+  expect(useLifeStore.getState().jump).toBeUndefined();
 });

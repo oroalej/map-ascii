@@ -5,6 +5,7 @@ import {
   roofClasses,
   type RenderClass,
 } from './classes';
+import type { FieldStep } from './fields/farms';
 import type {
   EmojiMood,
   HistoryPosition,
@@ -220,6 +221,10 @@ export type Interaction = { lng: number; lat: number } &
     | { kind: 'raincloud'; comes: boolean }
     /** A waterfall on it; `flow`: how much comes down, 0-1. */
     | { kind: 'falls'; flow: number }
+    /** A school or a church lets everybody out, and rings its `bell`, a building's id, if it has one. */
+    | { kind: 'letout'; of: 'school' | 'church'; bell?: string }
+    /** A rice farm goes on to its next step. */
+    | { kind: 'farm'; step: FieldStep }
     /** A streetlight went on or off. */
     | { kind: 'lamp'; on: boolean }
     /**

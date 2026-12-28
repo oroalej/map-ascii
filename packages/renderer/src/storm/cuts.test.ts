@@ -1,10 +1,12 @@
 import { localMetricProjection, type UtilityPole } from '@atlas/shared';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { LifeLine, type LifeGeometry } from '../life/geometry';
 import type { StreetFixture } from '../life/fixtures';
 import { LampState } from '../life/lights';
 import { type RepairReceipt, SHIFT } from '../life/line-repair';
 import { Power, type LampFixture } from '../power';
 import { HOLDS_MS, type Generator } from '../power/generators';
+import { gridOf, place as onGrid } from '../power/testing/streets';
 import type { Touch } from '../touch/touches';
 import { Cuts, CUTS, type StormScene } from './cuts';
 import { ARCS } from './sparks';
@@ -48,6 +50,7 @@ let cuts: Cuts;
 let fixtures: StreetFixture[];
 let poles: UtilityPole[];
 let touches: Touch[];
+let streets: ConstructorParameters<typeof Cuts>[0]['streets'];
 const report = vi.fn();
 const crackled = vi.fn();
 let time: number;
@@ -61,6 +64,7 @@ beforeEach(() => {
   fixtures = [post(0), post(45), post(-45)];
   poles = [];
   touches = [];
+  streets = () => [];
   scene = {};
   scouts = () => 'able';
   time = 0;
@@ -74,7 +78,7 @@ const open = (seed = 7) =>
     poles: () => [
       { utilities: poles.map((pole) => ({ version: 1 as const, kind: 'pole' as const, pole })) },
     ],
-    streets: () => [],
+    streets: () => streets(),
     stir: (touch) => touches.push(touch),
     report,
     crackled,
@@ -269,6 +273,39 @@ describe('whom it asks first', () => {
   });
 });
 
+describe('where a visitor has lightning strike a pole', () => {
+  const strike = (x: number) => cuts.strike(onGrid([x, 0]), { time, now: time * 1000 });
+  /** A street 4 m to the south of the poles. */
+  const street = () => {
+    const { tile, life } = gridOf(LifeLine.roadMinor, 120, 80);
+    const none = { shops: new Float32Array(), places: new Float32Array(), areas: [] };
+    streets = () => [{ tile, life: { ...life, ...none } as unknown as LifeGeometry }];
+  };
+
+  it('comes down there and then, without a storm, and a crew is soon sent for', () => {
+    street();
+    scene = { storm: false };
+    run(5);
+    const start = time;
+    expect(strike(0)).toBe(true);
+    expect(report.mock.calls).toEqual([[true]]);
+    expect(power.outage!.fault!.wire).toBeDefined();
+    expect(power.outage!.fault!.at[0]).toBeCloseTo(onGrid([0, 0])[0], 6);
+    run(60, () => !!cuts.call);
+    expect(time - start).toBeLessThan(CUTS.struck[1] + 0.5);
+    receipt('done');
+    run(30);
+    expect(power.whole).toBe(true);
+  });
+  it('doesn’t while another is down, nor where there is no street', () => {
+    expect(strike(0)).toBe(false);
+    street();
+    expect(strike(0)).toBe(true);
+    run(1);
+    expect(strike(120)).toBe(false);
+  });
+});
+
 describe('beside lightning', () => {
   it('comes down only once that is over, and has light again only then', () => {
     run(400, () => !!cuts.call?.scout);
@@ -390,6 +427,15 @@ describe('until it is mended', () => {
       return count;
     };
     expect(during([place(x + 200, y), place(x + 20, y)])).toBe(0);
+  });
+
+  it('says until when its last burst leaves no room for a flash', () => {
+    expect(cuts.arcs).toBe(-Infinity);
+    run(20);
+    const { burst } = power.outage!.fault!;
+    expect(cuts.arcs).toBeGreaterThanOrEqual(burst!.since + burst!.lit.at(-1)! + 1000);
+    // A storm's own lightning is known beforehand, and doesn't wait.
+    expect(cuts.calm).toBe(-Infinity);
   });
 
   it('stands still with the map', () => {

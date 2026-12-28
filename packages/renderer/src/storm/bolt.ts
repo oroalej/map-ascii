@@ -2,8 +2,9 @@
  * Lightning that is seen to strike (SPEC.md §4 "Lightning"): on a map that leans, a bolt comes down out
  * of the sky, in from beyond the edge of the screen, on a tall roof or tree. It is jagged, with short
  * branches off it, and where it hits, sparks fly and something glows on for a moment. From straight
- * above there is no bolt: it would come at the eye. In single characters, like whatever answers a click
- * (touch/touches.ts).
+ * above there is no bolt: it would come at the eye. One that a visitor calls down (atlas/strikes.ts) is
+ * seen from there too, as it runs out on all sides over what it hit. In single characters, like whatever
+ * answers a click (touch/touches.ts).
  *
  * Flashing light harms some people, so no place gets brighter more than twice in any second (WCAG
  * 2.3.1), the flash over the map with it (life/lightning.ts). All that shines does so from the first
@@ -52,6 +53,16 @@ export const BOLT = {
   flies: 0.95,
   /** Where it hit it glows on for so long, s. */
   glows: 2.6,
+  /**
+   * From straight above so many arms run out from where it hit, so far, m, but so many characters at
+   * least, the shortest such a share of that, in so many kinks that each turn so far, radians. One in
+   * two forks, from there on along it, and that fork is so long, as shares.
+   */
+  arms: {
+    ...{ count: 7, reach: 8, least: 12, short: 0.55, kinks: 6, bends: 0.75 },
+    ...{ forks: 0.65, long: 0.45 },
+    from: [0.3, 0.6],
+  },
 } as const;
 
 const SEEN = utilitySeed('lightning:seen');
@@ -85,8 +96,19 @@ type Hit = {
   id: number;
   heard: Pick<Strike, 'far' | 'side' | 'thunder'> & { at: LngLat };
   high: number;
-  way: Meters;
+  /** None from straight above. */
+  way?: Meters | undefined;
 };
+
+/** The way out of the screen from a place on it; none right in its middle, where the bolt would come at the eye. */
+function wayOut([x, y]: Point, [width, height]: Point, metersPerPx: number): Meters | undefined {
+  const [east, south] = [x - width / 2, y - height / 2];
+  const from = Math.max(Math.abs(east) / (width / 2), Math.abs(south) / (height / 2));
+  if (from < BOLT.out[0]) return undefined;
+  // On to a little beyond the edge that it comes in over.
+  const edge = 1.15 / from - 1;
+  return edge > 0 ? [east * edge * metersPerPx, south * edge * metersPerPx] : undefined;
+}
 
 /** The roof or tree that a strike comes down on, if there is one that has room for it. */
 export function targetOf(id: number, { size, seen, ground, metersPerPx }: Aim): Hit | undefined {
@@ -105,18 +127,15 @@ export function targetOf(id: number, { size, seen, ground, metersPerPx }: Aim): 
     }
   if (!best) return undefined;
   const { top, foot, high } = best;
-  const [x, y] = [top[0] - middle[0], top[1] - middle[1]];
-  // On to a little beyond the edge that it comes in over.
-  const edge = 1.15 / Math.max(Math.abs(x) / middle[0], Math.abs(y) / middle[1]) - 1;
   const [east, south] = [foot[0] - middle[0], foot[1] - middle[1]];
   return {
     id,
     heard: {
       ...heardFrom(Math.hypot(east, south) * metersPerPx),
-      ...{ at: ground(foot), side: clamp(x / middle[0], -1, 1) },
+      ...{ at: ground(foot), side: clamp(top[0] / middle[0] - 1, -1, 1) },
     },
     high,
-    way: [x * edge * metersPerPx, y * edge * metersPerPx],
+    way: wayOut(top, size, metersPerPx),
   };
 }
 
@@ -153,6 +172,33 @@ export function shapeOf(seed: number, [east, south]: Meters, characters: number)
   return all;
 }
 
+/** Its arms as they run out from where it hit (0, 0), seen from straight above, each with what forks off it. */
+export function armsOf(seed: number, reach: number): Meters[][] {
+  const { count, short, kinks, bends, forks, from, long } = BOLT.arms;
+  const run = (start: Meters, heading: number, length: number, many: number, of: number) => {
+    const line: Meters[] = [start];
+    let [x, y] = start;
+    for (let k = 0; k < many; k++) {
+      const turned = heading + (k % 2 ? 1 : -1) * bends * sample(seed, of + k, 46);
+      x += (Math.cos(turned) * length) / many;
+      y += (Math.sin(turned) * length) / many;
+      line.push([x, y]);
+    }
+    return line;
+  };
+  const turn = 2 * Math.PI * sample(seed, 0, 47);
+  return Array.from({ length: count }, (_, i) => i).flatMap((i) => {
+    const own = 100 * (i + 1);
+    const heading = turn + ((i + 0.6 * sample(seed, own, 48)) / count) * 2 * Math.PI;
+    const length = reach * between([short, 1], sample(seed, own, 49));
+    const arm = run([0, 0], heading, length, kinks, own);
+    if (sample(seed, own, 50) >= forks) return [arm];
+    const at = arm[Math.max(1, Math.round(kinks * between(from, sample(seed, own, 51))))]!;
+    const side = sample(seed, own, 52) < 0.5 ? -1 : 1;
+    return [arm, run(at, heading + 0.8 * side, length * long, 3, own + 50)];
+  });
+}
+
 /** Straight lines from corner to corner, in steps no longer than so much. */
 const filled = (corners: readonly Meters[], step: number): Meters[] =>
   corners.flatMap((to, i) => {
@@ -176,7 +222,7 @@ type Shape = {
   embers: { col: number; row: number; lasts: number }[];
 };
 
-function drawnAs(id: number, way: Meters, wide: number, tall: number): Shape {
+function drawnAs(id: number, way: Meters | undefined, wide: number, tall: number): Shape {
   const taken = new Set<string>();
   const free = (col: number, row: number) => {
     const at = `${col},${row}`;
@@ -200,10 +246,20 @@ function drawnAs(id: number, way: Meters, wide: number, tall: number): Shape {
       if (free(cell.col, cell.row)) sparks.push({ ...cell, share: k / line.length, lasts });
     });
   }
-  const characters = Math.hypot(way[0] / wide, way[1] / tall);
   const step = 0.3 * Math.min(wide, tall);
   const bolt: Shape['bolt'] = [];
-  shapeOf(id, way, characters).forEach((corners, branch) => {
+  const { arms } = BOLT;
+  for (const arm of way ? [] : armsOf(id, Math.max(arms.reach, arms.least * wide))) {
+    const line = strokes(filled(arm, step), wide, tall);
+    // The farther out, the thinner and the sooner gone.
+    line.forEach(({ glyph, col, row }, i) => {
+      const dim = Math.hypot(col, (row * tall) / wide) / arms.least;
+      const thick = i < 0.3 * line.length;
+      if (free(col, row)) bolt.push({ glyph: thick ? '#' : glyph, col, row, dim: 1.8 * dim });
+    });
+  }
+  const characters = way ? Math.hypot(way[0] / wide, way[1] / tall) : 0;
+  (way ? shapeOf(id, way, characters) : []).forEach((corners, branch) => {
     const line = strokes(filled(corners, step), wide, tall);
     line.forEach((cell, i) => {
       const { glyph, col, row } = cell;
@@ -275,6 +331,14 @@ export class Bolts implements Sight {
     this.hit = targetOf(id, aim);
     this.twice = twice;
     this.struck = now - 1000 * since;
+  }
+
+  /** One that a visitor called down on a place, `now`; where that is on a map that leans (`wayOut`). */
+  land(hit: Omit<Hit, 'way'>, seen: Readonly<Parameters<typeof wayOut>> | undefined, now: number) {
+    this.clear();
+    this.hit = { ...hit, way: seen && wayOut(...seen) };
+    this.twice = false;
+    this.struck = now;
   }
 
   step({ now }: SightScene): readonly LiveTouch[] {

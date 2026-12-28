@@ -5,6 +5,7 @@ import { crowdTown, PLACES, type CrowdTown } from '../testing/crowd-town';
 import { at, home } from '../testing/service';
 import { lngLatToTile } from '../../raster/tile-space';
 import { Patience } from '../pokes';
+import { TRICYCLE_LABEL } from '../dismissal';
 import { LINES } from './lines';
 import { spacing } from './stands';
 import type { CrowdWalker } from './walkers';
@@ -187,6 +188,70 @@ describe('after Mass', () => {
     expect(out.every(({ company }) => company.length > 1)).toBe(true);
     const church = spot(t, PLACES.church);
     expect(out.every(({ out: from }) => dist(from, church) < 40)).toBe(true);
+  });
+});
+
+describe('a school or a church that is let out', () => {
+  const near = (t: CrowdTown, p: readonly [number, number]) => (one: CrowdWalker) =>
+    dist(one.out, spot(t, p)) < 60;
+  it('has students pour out at any hour, most of them at once, and tricycles come for them', () => {
+    const t = crowdTown(NOON);
+    t.until(() => false, 2);
+    const tell = t.crowds().letOut('school', at(PLACES.school))!;
+    const freed = () => t.parts().walkers.all.filter(({ scene }) => scene === 'freed');
+    expect(t.until(() => freed().length > 25, 25, 0.1)).toBeLessThan(25);
+    expect(freed().every(near(t, PLACES.school))).toBe(true);
+    expect(tell().kind).toBe('school');
+    expect(dist(tell().gate!, spot(t, PLACES.school))).toBeLessThan(60);
+    // Each comes once the way is free.
+    const tricycles = () => t.sees().filter(({ fieldLabel }) => fieldLabel === TRICYCLE_LABEL);
+    expect(t.until(() => tricycles().length > 1, 30, 0.1)).toBeLessThan(15);
+    t.until(() => !t.crowds().freed.length, 120, 0.1);
+    expect(tricycles()).toEqual([]);
+  });
+  it('has more tricycles come for a second click, once those of the first have left', () => {
+    const t = crowdTown(NOON);
+    t.until(() => false, 2);
+    const click = () => t.crowds().letOut('school', at(PLACES.school));
+    const { plan } = t.parts().net;
+    let [most, leaps, came] = [0, 0, 0],
+      before = new Map<number, Point>();
+    const watch = (seconds: number, every: number) => {
+      for (let time = 0; time < seconds; time += every) {
+        t.until(() => false, every - 0.01, 0.1);
+        const now = new Map<number, Point>();
+        for (const { fieldLabel, drawSeed, lng, lat } of t.sees())
+          if (fieldLabel === TRICYCLE_LABEL)
+            now.set(drawSeed!, plan.from(home, lngLatToTile(home, lng, lat)));
+        most = Math.max(most, now.size);
+        for (const [id, p] of now) {
+          came += +!before.has(id);
+          leaps += +(dist(p, before.get(id) ?? p) > 12 * every);
+        }
+        before = now;
+      }
+    };
+    click();
+    watch(73, 1);
+    const first = came;
+    expect(first).toBeGreaterThan(1);
+    click();
+    watch(22, 0.3);
+    expect([came, most, leaps]).toEqual([2 * first, first, 0]);
+  });
+  it('has families leave a church', () => {
+    const t = crowdTown(NOON, 0);
+    t.until(() => false, 2);
+    t.crowds().letOut('church', at(PLACES.church));
+    const out = () => t.parts().walkers.all.filter(({ scene }) => scene === 'mass');
+    expect(t.until(() => out().length > 15, 25, 0.1)).toBeLessThan(25);
+    expect(out().every(near(t, PLACES.church))).toBe(true);
+  });
+  it('is told where there is no such place', () => {
+    const t = crowdTown(NOON);
+    t.until(() => false, 2);
+    const tell = t.crowds().letOut('school', at([420, 420]))!;
+    expect(t.until(() => !!tell().none, 30)).toBeLessThan(30);
   });
 });
 

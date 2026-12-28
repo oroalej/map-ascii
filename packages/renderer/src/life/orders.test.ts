@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { lngLatToTile } from '../raster/tile-space';
 import { activityLevels } from './config';
+import { LABELS } from './crash-play';
 import { LifeLine } from './geometry';
 import type { Order, OrderKind, OrderReceipt } from './orders';
 import { ROUND } from './garbage-round';
@@ -114,6 +115,18 @@ describe('an accident that somebody calls for', () => {
     expect(left()).toBe(3);
     expect(t.until(() => !left(), 400, 0.1)).toBeLessThan(300);
     expect(call('accident', 220, 300)).toMatchObject({ state: 'comes' });
+  });
+  it('is over too when the one who rides along never gets to the tow truck', () => {
+    call('accident', 220, 300);
+    type Scene = { clears: boolean; people: { label: string; pace: number }[] };
+    const called = () => (t.world.crash as unknown as { called: { scene?: Scene }[] }).called;
+    let slowed = 0;
+    const slows = () => {
+      const scene = called()[0]?.scene;
+      if (scene?.clears) for (const one of scene.people) if (one.label === LABELS.driver && one.pace > 0.05) [one.pace, slowed] = [0.05, slowed + 1]; // prettier-ignore
+    };
+    expect(t.until(() => !called().length, 400, 0.1, slows)).toBeLessThan(300);
+    expect(slowed).toBe(1);
   });
   it('is answered where none can be: no street, or as many as there may be', () => {
     expect(call('accident', 220, 220)).toMatchObject({ state: 'none' });

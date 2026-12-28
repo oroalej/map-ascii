@@ -138,10 +138,14 @@ export const resolveCurrentSeason = (
   if (inPast(atlas)) return undefined;
   const seasons = atlas.options.cityLife?.seasons;
   const its = run?.time && atlas.events.processions.find(({ id }) => id === run.id)?.season;
-  const local = cityTime(atlas.now(), atlas.zone);
+  const { day } = atlas.life;
+  const shown =
+    day === undefined
+      ? cityTime(atlas.now(), atlas.zone)
+      : { day, year: new Date(day * 86_400_000).getUTCFullYear() };
   return (
     (its && seasons?.find(({ id }) => id === its)) ||
-    resolveSeason(seasons, choice, local.year, run?.time?.day ?? local.day)
+    resolveSeason(seasons, choice, shown.year, run?.time?.day ?? shown.day)
   );
 };
 

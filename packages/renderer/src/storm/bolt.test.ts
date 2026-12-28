@@ -51,7 +51,8 @@ describe('what it strikes', () => {
   });
 
   it('is where its thunder comes from, and as soon as from there', () => {
-    const { heard, way, high } = targetOf(1, over(270, 300, 14))!;
+    const { heard, way: out, high } = targetOf(1, over(270, 300, 14))!;
+    const way = out!;
     // It is some 45 m to the left of the middle, and nothing is heard from nearer than 60.
     expect(heard.thunder).toBeCloseTo(60 / 343);
     expect(heard.far).toBe(0);
@@ -107,12 +108,38 @@ it('is white at once, stands clear of all around it, and dies away; what it hit 
   expect(count(0.06)).toBe(0);
 });
 
+/** One that a visitor called down, on a map that doesn't lean. */
+const called = (id: number) => {
+  const bolts = new Bolts();
+  bolts.land({ id, heard: { ...{ far: 0, side: 0, thunder: 0.2 }, at: [123, 13] }, high: 0 }, undefined, 0); // prettier-ignore
+  return bolts;
+};
+
+it('runs out on all sides over what it hit where a visitor calls it down, seen from above', () => {
+  for (let id = 0; id < 12; id++) {
+    const cells = [...drawnAt(called(id), 0.06)]
+      .filter(([, { glyph }]) => glyph !== ' ')
+      .map(([at]) => at.split(',').map(Number) as [number, number]);
+    for (const [x, y] of [
+      [1, 0],
+      [-1, 0],
+      [0, 1],
+      [0, -1],
+    ] as const)
+      // prettier-ignore
+      expect(Math.max(...cells.map(([col, row]) => col * x + row * y))).toBeGreaterThan(3);
+    expect(Math.max(...cells.map(([col]) => Math.abs(col)))).toBeLessThan(20);
+  }
+  expect([...drawnAt(called(1), BOLT.glows)]).toEqual([]);
+});
+
 it.each([60, 30])(
   'brightens no place more than twice in any second, at %i frames a second',
   (fps) => {
     for (let id = 0; id < 24; id++) {
-      const twice = id % 2 === 0;
-      const bolts = struck(id, twice);
+      const own = id % 3 === 0;
+      const twice = !own && id % 2 === 0;
+      const bolts = own ? called(id) : struck(id, twice);
       const frames = Array.from({ length: 1.6 * fps }, (_, i) => (i + (id % 7) / 7) / fps);
       const all = frames.map((at) => drawnAt(bolts, at));
       // What the map itself has at a place where nothing is drawn (life/lightning.ts).

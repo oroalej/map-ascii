@@ -30,6 +30,9 @@ const MOODS: Record<OrderKind, EmojiMood> = {
   repair: 'roadwork',
   train: 'train',
   garbage: 'garbage',
+  letout: 'bell',
+  vendor: 'calling',
+  kites: 'playful',
 };
 
 /** With a `key` of its own it stays until it is dropped. */

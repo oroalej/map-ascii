@@ -23,6 +23,7 @@ import { bubbleOver } from './bubble';
 import { generatorsIn, holdBack } from './generators';
 import { CHEERED } from './cheers';
 import { ARCS, bang, burstOf } from './sparks';
+import { nearestOn, stretches } from './street';
 import { fallen, WIRE } from './wire';
 
 type LngLat = readonly [number, number];
@@ -43,6 +44,8 @@ export const CUTS = {
   again: 15,
   /** When the crew is sent for; how soon the light is back if nobody can come; and at the latest. */
   sends: [8, 15],
+  /** And for one that a visitor's lightning struck. */
+  struck: [3, 5],
   alone: [12, 20],
   most: 200,
   /** Whoever is at it by then has so much more time. */
@@ -178,6 +181,8 @@ export class Cuts {
   call: RepairCall | undefined;
   /** No lightning that strikes before then is to be seen: the light comes back to one block after another, and they cheer, ms. */
   calm = -Infinity;
+  /** Nor before then one that a visitor calls down, for all the light of the arcs, which nobody could hold back for it. */
+  arcs = -Infinity;
   private plan: Plan | undefined;
   private asks = 0;
   private fault: Fault | undefined;
@@ -193,6 +198,26 @@ export class Cuts {
   private clock = -Infinity;
 
   constructor(private readonly grid: Grid) {}
+
+  /**
+   * A visitor had lightning strike the pole at `at` (atlas/strikes.ts): its wire comes down there and
+   * then, and a crew comes as for any. Whether it did: not while another line is down, or the light away.
+   */
+  strike(at: LngLat, { time, now }: Pick<StormScene, 'time' | 'now'>): boolean {
+    const { power, streets } = this.grid;
+    if (this.fault || !power.whole) return false;
+    const tiles = streets();
+    const { from } = localMetricProjection(at);
+    const near = stretches(at, CUTS.reach, tiles)
+      .map((street) => nearestOn(street, [0, 0]))
+      .sort((a, b) => a.away - b.away)[0];
+    if (!near) return false;
+    const street = from([near.at[0], -near.at[1]]);
+    const wire = fallen(at, street, this.count, tiles);
+    if (!power.strike(at, tiles, now, { at, wire })) return false;
+    this.begin(at, street, wire, time, now, CUTS.struck);
+    return true;
+  }
 
   /** On to this moment. Whether the lights are other ones now. */
   step(scene: StormScene): boolean {
@@ -279,19 +304,30 @@ export class Cuts {
     { line, tiles, block }: NonNullable<Plan['falls']>,
     { time, now, moment }: StormScene,
   ) {
-    const { power, stir, report } = this.grid;
     const { at, street, lamp } = line;
-    this.call = this.plan = undefined;
     this.spent = Math.floor(moment / SHOWERS.slot);
     const wire = fallen(at, street, this.count, tiles);
-    power.cut(lamp, tiles, now, false, { at, wire }, block);
+    this.grid.power.cut(lamp, tiles, now, false, { at, wire }, block);
+    this.begin(at, street, wire, time, now, CUTS.sends);
+  }
+  /** The power is out for that: the bang, and all that follows. */
+  private begin(
+    at: LngLat,
+    street: LngLat,
+    wire: ReturnType<typeof fallen>,
+    time: number,
+    now: number,
+    sends: readonly [number, number],
+  ) {
+    const { power, stir, report } = this.grid;
+    this.call = this.plan = undefined;
     const { id } = power.outage!;
     this.fault = {
       id,
       call: { id, at, street },
       since: time,
       seen: time,
-      sends: time + between(CUTS.sends, this.chance(3)),
+      sends: time + between(sends, this.chance(3)),
       crackled: 0,
       bursts: now + between(ARCS.first, this.chance(4)),
       signs: time + CUTS.sign.first,
@@ -406,9 +442,10 @@ export class Cuts {
       );
     });
     if (falters) return;
-    const { burst, next, loud } = burstOf(outage.fault!, id, now);
+    const { burst, next, calm, loud } = burstOf(outage.fault!, id, now);
     outage.fault!.burst = burst;
     fault.bursts = next;
+    this.arcs = calm;
     crackled(at, loud);
   }
 

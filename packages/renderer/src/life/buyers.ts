@@ -336,9 +336,11 @@ export class Buyers {
   }
 
   /** How many come at most: fewer the later it gets, and at the wrong time hardly anybody. */
-  private most({ config }: PeddlerOwner): number {
+  private most({ config, sent }: PeddlerOwner): number {
     const { minutes = 720, rain, sunAltitude } = this.world.now();
     const { most = BUYERS.most, when } = config.buyers ?? {};
+    // Whoever was called was called for somebody.
+    if (sent) return minutes < BUYERS.night || minutes >= BUYERS.late ? 2 : most;
     if (minutes < BUYERS.night) return 1;
     if (when && (minutes < 720 || !hotAt(minutes, rain, sunAltitude))) return 1;
     return minutes < BUYERS.late ? most : Math.min(most, 2);
@@ -364,6 +366,7 @@ export class Buyers {
       .slice(0, Math.min(want, BUYERS.passing.most));
     const doors = doorsNear(life.geo, life.perMeter, ground, (p) => this.world.open(life, p));
     const homes = doors.filter(() => rng() < BUYERS.home).slice(0, want - walkers.length);
+    if (owner.sent && !homes.length && !walkers.length) homes.push(...doors.slice(0, 1));
     const neighbors = Array.from({ length: BUYERS.perHouse }, () => homes)
       .flat()
       .slice(0, want - walkers.length)

@@ -26,6 +26,12 @@ const TOOLS: readonly { id: Tool; label: string; title: string; moves?: true }[]
     moves: true,
   },
   {
+    id: 'lightning',
+    label: 'Lightning',
+    title: 'Then click a roof, a tree or a power pole, and lightning strikes it (simulated)',
+    moves: true,
+  },
+  {
     id: 'rain',
     label: 'Rain',
     title: 'Then click a place to park a rain cloud over it, and the cloud to send it off',
@@ -53,6 +59,30 @@ const TOOLS: readonly { id: Tool; label: string; title: string; moves?: true }[]
     id: 'garbage',
     label: 'Garbage truck',
     title: 'Then click a street, and the garbage truck comes ringing its bell',
+    moves: true,
+  },
+  {
+    id: 'letout',
+    label: 'Let out',
+    title: 'Then click a school or a church, and everyone comes out',
+    moves: true,
+  },
+  {
+    id: 'farm',
+    label: 'Farm work',
+    title: 'Then click a rice field, and it goes on from water to planting to harvest',
+    moves: true,
+  },
+  {
+    id: 'vendor',
+    label: 'Vendor',
+    title: 'Then click a street, and whoever sells something at this hour comes by',
+    moves: true,
+  },
+  {
+    id: 'kites',
+    label: 'Kites',
+    title: 'Then click an open field, and children come to fly kites',
     moves: true,
   },
 ];

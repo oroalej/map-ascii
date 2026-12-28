@@ -58,8 +58,10 @@ import { RaisedState } from './raised';
 import { ScreensState } from './screens';
 import { ClicksState } from './clicks';
 import { HoldsState } from './holds';
+import { JumpState } from './jump';
 import { PartingState } from './parting';
 import { OrdersState } from './orders';
+import { StrikesState } from './strike-state';
 import { ToolsState } from './tools';
 import { TravelState } from './travel';
 
@@ -132,6 +134,9 @@ export class AtlasState {
   /** What a click sets off, once the visitor has chosen that. */
   readonly tools: ToolsState;
   readonly orders: OrdersState;
+  readonly strikes: StrikesState;
+  /** What waits for the hour or the day that it needs. */
+  readonly jumps: JumpState;
   /** How the camera moves: input, flights, and rides along with someone. */
   readonly travel: TravelState;
   readonly createdAt = performance.now();
@@ -290,6 +295,8 @@ export class AtlasState {
     this.holds = new HoldsState(this);
     this.tools = new ToolsState();
     this.orders = new OrdersState();
+    this.strikes = new StrikesState();
+    this.jumps = new JumpState();
     this.travel = new TravelState();
     this.tileCache = openTiles(this);
     this.source = this.tileCache.source;

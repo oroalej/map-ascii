@@ -16,6 +16,8 @@ export const MASS = {
   /** It ends so long after it began, and people keep coming out for so long, min. */
   lasts: 58,
   leaves: 32,
+  /** As it ends the doors open: nobody is out yet at that very moment, which a visitor can stop at. */
+  ends: 0.05,
   /** How many families of one church are on their way at first; fewer and fewer later. */
   families: 80,
   /** Churches no farther than this from the view, m, let anybody out. */
@@ -44,7 +46,8 @@ export function afterMass(
     if (!weekdays.includes(weekday)) continue;
     for (const start of starts) {
       const after = minutes - start - MASS.lasts;
-      if (after >= 0 && after < MASS.leaves) most = Math.max(most, 1 - 0.8 * (after / MASS.leaves));
+      if (after > MASS.ends && after < MASS.leaves)
+        most = Math.max(most, 1 - 0.8 * (after / MASS.leaves));
     }
   }
   return most;
@@ -73,7 +76,7 @@ export class Mass {
       const streams = (this.streams.get(church) ?? []).filter(({ trail }) => !view.shuts(trail));
       this.streams.set(church, streams);
       for (let i = 0; i < (fresh ? 2 : 1) * MASS.tries && streams.length < MASS.ways; i++) {
-        const next = this.streamFrom(net, view, church);
+        const next = leaveFrom(net, view, church, { rng, home: MASS.home, scene: 'mass' });
         if (next) streams.push(next);
       }
       if (!streams.length) continue;
@@ -88,20 +91,25 @@ export class Mass {
       }
     }
   }
+}
 
-  private streamFrom(net: CrowdNet, view: View, church: Goal): Stream | undefined {
-    const { rng } = this;
-    const home = rng() < MASS.home;
-    const to = home
+/** A way out of the gate of a church or a school: so many of them lead home, the others to a plaza or the shops. */
+export function leaveFrom(
+  net: CrowdNet,
+  view: View,
+  goal: Goal,
+  { rng, home, scene }: { rng: () => number; home: number; scene: CrowdScene },
+): Stream | undefined {
+  const to =
+    rng() < home
       ? net.streets.nearest(view.somewhere(rng, MASS.around), 60)
-      : pickGoal(net.goals, church, ['plaza', 'work'], rng())?.place;
-    const trail = to && trailTo(net, legsBetween(net, to, church, true), rng());
-    if (!trail || view.shuts(trail)) return;
-    const gate = gateOf(net, church, trail, true) ?? {
-      ...{ x: trail.xs[0]!, y: trail.ys[0]!, at: 0, main: false },
-    };
-    const into = trail.doors.filter(({ at }) => at > 40);
-    if (!into.length) return;
-    return { trail, scene: 'mass', out: [gate], in: into, most: MASS.far, left: Infinity, wait: 0 };
-  }
+      : pickGoal(net.goals, goal, ['plaza', 'work'], rng())?.place;
+  const trail = to && trailTo(net, legsBetween(net, to, goal, true), rng());
+  if (!trail || view.shuts(trail)) return;
+  const gate = gateOf(net, goal, trail, true) ?? {
+    ...{ x: trail.xs[0]!, y: trail.ys[0]!, at: 0, main: false },
+  };
+  const into = trail.doors.filter(({ at }) => at > 40);
+  if (!into.length) return;
+  return { trail, scene, out: [gate], in: into, most: MASS.far, left: Infinity, wait: 0 };
 }

@@ -104,9 +104,11 @@ export const updateSun = (atlas: AtlasState, at: number) => {
   const playedTime = eventRun(atlas).run?.time;
   const told = timeline.playbill.story;
   const pickedDay =
-    day.season && day.season.id === atlas.life.season && !told && !live
-      ? seasonMoment(day.season, real.day)
-      : undefined;
+    atlas.life.day && !told && !live && !inPast(atlas)
+      ? atlas.life.day
+      : day.season && day.season.id === atlas.life.season && !told && !live
+        ? seasonMoment(day.season, real.day)
+        : undefined;
   const daysAway = pickedDay === undefined ? 0 : pickedDay - real.day;
   const sunDay = atCityMinutes(atlas.now(), atlas.zone, real.minutes, daysAway);
   const goldenAt = (altitude: number) =>

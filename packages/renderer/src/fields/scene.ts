@@ -28,6 +28,8 @@ export type FieldScene = WildScene & {
   out: (farm: Farm) => boolean;
   /** Where those of a farm are who are on their way (`Crew.commutes`). */
   trip: (farm: Farm) => Trip | undefined;
+  /** A click has something else begin there: those who are still about only walk home. */
+  left?: ((farm: Farm) => boolean) | undefined;
   /** The clock its work goes by, s (farms.ts `workClock`): what `shiftOf` and `plotLook` want. */
   worked: (farm: Farm) => number;
   /** What covers the ground there, if it is a plot (farms.ts). */

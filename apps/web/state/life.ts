@@ -99,12 +99,19 @@ export type LifePrefs = {
   month?: number | undefined;
   /** The time and month that picking the season set, and what they were before: not remembered. */
   fromSeason?: { time: TimeChoice; month: number; before: Moment } | undefined;
+  /**
+   * What a click has the map jump to (SPEC.md §4 "Set off"), instead of the time and the month that are
+   * chosen: they show again once it is gone. Not remembered, nor in the URL.
+   */
+  jump?: Jump | undefined;
   /** The season is that of the link one came with, so it is not remembered either. */
   linked?: boolean | undefined;
   /** The city's seasons, which a picked month chooses among: not remembered. */
   seasons?: readonly PickedSeason[] | undefined;
 };
 type Moment = Pick<LifePrefs, 'time' | 'month'>;
+/** An hour, in minutes past midnight, and a day since 1970-01-01 and its month if it isn't today. */
+export type Jump = { minutes: number; day?: number | undefined; month?: number | undefined };
 /** What of a pack's season picking it goes by. */
 type PickedSeason = { id: string; window: SeasonWindow; moment?: SeasonMoment };
 
@@ -139,8 +146,13 @@ const unpicked = ({ time, month, fromSeason }: LifePrefs): Moment => ({
   month: fromSeason && fromSeason.month === month ? fromSeason.before.month : month,
 });
 /** The time and the month that show. The years before today's map have no seasons (`past`). */
-export const momentShown = (prefs: LifePrefs, past: boolean): Moment =>
-  past ? unpicked(prefs) : prefs;
+export const momentShown = (prefs: LifePrefs, past: boolean): Moment => {
+  if (past) return unpicked(prefs);
+  const { jump } = prefs;
+  if (!jump) return prefs;
+  // On another day it is that day's month, and else the one that is picked.
+  return { time: timeAt(jump.minutes), month: jump.day === undefined ? prefs.month : jump.month };
+};
 /** What changes with a time or a month that the visitor sets. */
 export const setMoment = (
   prefs: LifePrefs,
@@ -148,6 +160,8 @@ export const setMoment = (
   moment: Partial<Moment>,
 ): Partial<LifePrefs> => ({
   ...(past && { ...unpicked(prefs), fromSeason: undefined }),
+  // In another month it is still the hour that something has set off.
+  ...(prefs.jump && { jump: moment.time ? undefined : { minutes: prefs.jump.minutes } }),
   ...('month' in moment && leaveSeason(prefs, moment.month)),
   ...(moment.time && { picked: (prefs.picked ?? 0) + 1 }),
   ...moment,
@@ -181,6 +195,7 @@ export function pickSeason(
     ...(!season && { month: undefined }),
     fromSeason: moment && { ...moment, before },
     linked: undefined,
+    ...(prefs.jump && { jump: undefined }),
   };
 }
 
@@ -314,15 +329,18 @@ export function saveLifePrefs(slug: string, prefs: LifePrefs) {
 
 /** The renderer's settings for the preferences, in a year before today's map or not. */
 export const lifeSettings = (prefs: LifePrefs, past = false): LifeSettings => {
-  const { enabled, picked, wind, rain, season } = prefs;
-  const { time, month } = momentShown(prefs, past);
+  const { enabled, picked, wind, rain, season, jump } = prefs;
+  const { time, month } = momentShown(prefs, past),
+    day = past ? undefined : jump?.day;
   return {
     enabled,
     time: time === 'live' || playsSun(time) ? time : minutesOf(time),
     picked,
     wind,
     rain: rain ?? 'live',
-    season: seasonChoice(season, month, prefs.seasons),
+    // Another day has its own.
+    season: day === undefined ? seasonChoice(season, month, prefs.seasons) : 'auto',
     month,
+    day,
   };
 };

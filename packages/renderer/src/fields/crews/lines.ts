@@ -115,11 +115,13 @@ export class Lines implements Crew {
   }
 
   update(scene: FieldScene): Harvest {
-    const { lines, wide, clock, time, ground, crowd } = scene;
+    const { wide, clock, time, ground, crowd } = scene;
     const poked = this.poked && ground.meters(this.poked);
     this.poked = undefined;
+    // By day only where a click has begun one.
+    const lines = scene.night ? scene.lines : scene.lines.filter(({ farm }) => farm.called);
     // Whoever is on their way home from a fire that is out has none to go by.
-    if (!scene.night || !lines.length || wide > WATCH.far) {
+    if (!lines.length || wide > WATCH.far) {
       this.clear();
       return {};
     }
@@ -142,7 +144,7 @@ export class Lines implements Crew {
       const passed = site.clock === undefined ? SMOKE.ahead : Math.min(1, Math.max(0, clock - site.clock)); // prettier-ignore
       const most = site.clock === undefined ? SMOKE.step : 0.1;
       // Rain has it steam; one that is burnt out has nothing left to.
-      const tended = burning.rests === undefined && scene.minutes < scene.harvest!.nightBurning![1] * 60; // prettier-ignore
+      const tended = burning.rests === undefined && (!!farm.called || scene.minutes < scene.harvest!.nightBurning![1] * 60); // prettier-ignore
       site.clock = clock;
       for (let left = passed; left > 0; left -= most)
         smoke(site, scene, Math.min(left, most), share, tended);

@@ -38,6 +38,13 @@ export const runs = ({ starts, cell }: Generator, outage: Outage, now: number) =
 /** Whether there is light from it. */
 export const lights = (generator: Generator, outage: Outage, now: number) =>
   runs(generator, outage, now) && falters(now - outage.since - generator.starts) % 2 === 0;
+/**
+ * Whether one of them has just started: it falters, and lightning too would have its light come on for
+ * the third time in a second. Later on that is on again less often.
+ */
+export const starting = ({ generators = [], since }: Outage, now: number) =>
+  generators.some(({ starts }) => now >= since + starts && now < since + starts + SETTLES);
+const SETTLES = 1100;
 /** Another number whenever a light goes on or off by them. */
 export const turnsOf = ({ generators = [], since }: Outage, now: number) =>
   generators.reduce((sum, { starts }) => {

@@ -52,6 +52,7 @@ const FEELS: Partial<
   work: { moods: ['sleepy', 'coffee', 'rushing', 'phone'] },
   school: { moods: ['study', 'playful', 'sleepy'] },
   home: { moods: ['tired', 'hungry', 'relaxed'] },
+  freed: { moods: ['party', 'happy', 'playful', 'hungry'] },
   stroll: { moods: ['happy', 'curious', 'hungry'] },
   view: { moods: ['photo', 'relaxed', 'love', 'windy'], line: 'at-river', lit: 'at-river-lit' },
   mass: { moods: ['angelic', 'hungry', 'happy'], line: 'after-mass' },
