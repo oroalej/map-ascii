@@ -68,7 +68,7 @@ export const onScreen = (atlas: AtlasState, at: readonly [number, number], high?
 /** How the picture on screen leans, in CSS px. */
 export const tiltSeen = (atlas: AtlasState) => tiltOf(atlas.tilt, { ...pictureOf(atlas), dpr: 1 });
 
-const pictureOf = (atlas: AtlasState) => {
+export const pictureOf = (atlas: AtlasState) => {
   const { drawnCamera, drawnSize } = atlas.view;
   return drawnCamera
     ? { camera: drawnCamera, ...drawnSize }

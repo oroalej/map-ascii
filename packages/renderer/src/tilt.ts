@@ -20,6 +20,8 @@ export const TILT = {
   tallest: 30,
   /** Nothing goes farther out than this share of the way it is seen at, as on a phone from close by. */
   most: 0.6,
+  /** Of a tree's height, how high the middle of its crown is. */
+  crown: 0.72,
 } as const;
 /** Off or on: how far from straight down (0) to level (100) the corners are seen, %. */
 export type TiltChoice = 0 | 15;
@@ -36,6 +38,9 @@ export const raisedOf = (height: number) => aloftOf(Math.min(height, TILT.talles
 /** The same for what is up in the air, which has no height it stops at: smoke over the roofs. */
 export const aloftOf = (height: number) =>
   height * (TILT.relief + TILT.walls[0] / (height + TILT.walls[1]));
+/** The same for the middle of the crown of a tree so high. */
+export const raisedCrown = (height: number) =>
+  TILT.relief * Math.min(height * TILT.crown, TILT.tallest);
 
 /** How high up a wall counts as so high (`raisedOf` turned round), m. */
 export function heightOf(raised: number): number {

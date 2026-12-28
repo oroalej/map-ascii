@@ -15,6 +15,7 @@ import type { WindNow } from '../life/wind';
 import type { FireworkSiteSampler } from '../fireworks-sites';
 import type { FeatureInfo } from '../raster/geometry';
 import type { Stage } from '../scenes/stage';
+import type { Parted as OpenTree } from '../touch/parting';
 import type { GroundKind } from '../touch/ground';
 import type { AssemblySeen, AssemblySound, AssemblyTap } from './assembly';
 import type { FestiveBubble } from './bubbles';
@@ -148,6 +149,8 @@ export type FestiveFrame = {
   tiles: readonly LifeTile[];
   /** Homes by where they are (fireworks-sites.ts), in a season with fireworks. */
   homes?: FireworkSiteSampler | undefined;
+  /** The trees whose leaves are aside for the mouse (touch/parting.ts), and what hangs in them with those. */
+  parted?: readonly OpenTree[] | undefined;
   /** Whether the power is out at a place. */
   dark: (at: LngLat) => boolean;
 };

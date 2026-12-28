@@ -24,6 +24,7 @@ import {
   inkTreeVertex,
   SHAKEN,
 } from '../shaders/drawings/trees';
+import { PARTED } from '../shaders/cell';
 import { Grow } from '../shaders/trees';
 import { BAMBOO, cityTrees } from '../species';
 import { FLOOR, OPEN } from '../trees';
@@ -406,6 +407,21 @@ describe('the visitor’s shaking', () => {
     const sent = given().u_shaken as number[];
     expect(sent.filter((_, i) => i % 3 === 0)).toEqual([32, 24, 16]);
     expect(inkTreeVertex).toContain(`uniform vec3 u_shaken[${SHAKEN}];`);
+  });
+
+  it('says where the leaves are aside, and tells the places in a wood from trunks', () => {
+    const grid = { shiftX: 3, shiftY: 4 };
+    const parted = [
+      { at: [10, 5], share: 0.25 },
+      { at: [20, 5], share: 1, wood: true },
+    ];
+    for (const draw of [drawTrees, drawBeds]) {
+      vi.mocked(setChangedUniforms).mockClear();
+      draw(context, programs(), targets, frame(20, [3], { parted, grid, placement } as never));
+      const none = Array<number>(4 * (PARTED.all - 2)).fill(0);
+      expect(given().u_parted).toEqual([77, 66, 0.25, 0, 157, 66, -1, 0, ...none]);
+    }
+    expect(inkTreeVertex).toContain(`uniform vec4 u_parted[${PARTED.all}];`);
   });
 });
 

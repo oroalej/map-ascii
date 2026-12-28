@@ -31,6 +31,7 @@ export { Fireflies } from './touch/fireflies';
 export { readGround } from './touch/ground';
 export { middleOf, RollingGust } from './touch/gust';
 export { Strain, STRAIN, treeOf } from './touch/strain';
+export { crownGround, Parting } from './touch/parting';
 export { Hand } from './touch/hand';
 export { Hold } from './touch/hold';
 export { Homecoming } from './touch/homecoming';
@@ -61,5 +62,5 @@ export const carry = (roll: Roll, patch: Patch | undefined, scene: Omit<GustScen
 export const TOUCH_ZOOM = 17;
 
 /** What was clicked, for counting clicks on the same thing. */
-export const nameOf = ({ kind, feature, at }: TouchedGround) =>
-  `${kind}/${(kind !== 'water' && kind !== 'flood' && (feature?.parentId ?? feature?.id)) || at.map((d) => d.toFixed(4)).join()}`;
+export const nameOf = ({ kind, feature, name, at }: TouchedGround) =>
+  `${kind}/${(kind !== 'water' && kind !== 'flood' && (feature?.parentId ?? feature?.id ?? name)) || at.map((d) => d.toFixed(4)).join()}`;

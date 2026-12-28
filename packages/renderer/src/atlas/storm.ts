@@ -10,6 +10,7 @@ import type { SightScene } from '../storm/sights';
 import { tiltOf } from '../tilt';
 import { feelAt } from './answers';
 import { reportOutage } from './mains';
+import { openTreeAt } from './parting';
 import { lifeView } from './people';
 import { type AtlasState, lifeActive, lifeRunning } from './state';
 import { inPast } from './timeline';
@@ -256,7 +257,7 @@ export const waterInReach = (atlas: AtlasState) =>
 /** What the water under the mouse is called, unless a landmark, a tree or a flood is there. */
 export const waterNamed = (atlas: AtlasState, point: readonly [number, number]) => {
   const { pointer } = atlas;
-  if (pointer.mouseIndex === undefined) return;
+  if (pointer.mouseIndex === undefined || openTreeAt(atlas, point)) return;
   const { class: cls, name = 'the street' } = atlas.source.feature(pointer.mouseIndex) ?? {};
   if (pointer.hoverIndex || (cls && !cls.startsWith('road_'))) return;
   const place = groundAt(atlas, point);

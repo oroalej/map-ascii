@@ -74,6 +74,9 @@ export const factual = (atlas: AtlasState, feature: FeatureInfo) =>
 
 /** Places with facts that are one mark on the map, such as a statue or the sign of an eatery. */
 const MARKS: readonly string[] = ['monument', 'furniture'];
+/** Whether what is there is such a mark. */
+export const isMark = (atlas: AtlasState, feature: FeatureInfo) =>
+  factual(atlas, feature) && MARKS.includes(whole(atlas, feature).class);
 /**
  * Whether what is there has facts and is a building or a mark, and so is what was clicked, however
  * close to it a lamp is. Open ground, such as a plaza or a campus, leaves a click to what stands on it.

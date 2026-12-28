@@ -52,6 +52,7 @@ import { currentOutage, signalShifts, stepPower } from './mains';
 import { facadesOf, mapSettled, standOf } from './modules';
 import { chooseTier } from './pace';
 import { agentsShown, posed, scheduleHost } from './people';
+import { stepParting } from './parting';
 import { beginMorph, cellDev, prebuildGlyphs, resize, stepShaders } from './picture';
 import { cursorRipplesEnabled, lifePointer, pointLife, selectedIndex } from './pointer';
 import { lookInView, readClasses } from './reads';
@@ -169,6 +170,7 @@ const drawnNow = (
       streams: watered(atlas)?.streams,
       rivers: !!atlas.options.climate?.rivers,
       waterLit: watered(atlas)?.lit({ view: v, weather, focused: isFocused(atlas.focus) }),
+      parted: atlas.parting.trees?.all,
       light: answers.flashlight?.beam,
       carried: atlas.holds.carried,
       // Without those the festive stage has livelier ones of.
@@ -310,7 +312,9 @@ const drawOver = (
         const before = modules.tiltRead?.leans;
         const { leaning, lowOf } = modules.drawings!;
         const low = drawn.tilt && lowOf(leaning(picture.programs!, { ...drawn, ...at }));
-        modules.tiltRead?.drew(picture.programs!, at, v, drawn.tilt, cells.speechGeometry, low);
+        // The trees that open and close change what is seen as well.
+        const changes = cells.speechGeometry + atlas.parting.changes;
+        modules.tiltRead?.drew(picture.programs!, at, v, drawn.tilt, changes, low);
         // Names move once their roofs have.
         if (modules.tiltRead?.leans !== before) placeNames(atlas);
       },
@@ -452,6 +456,7 @@ const drawFrame = (
           atlas.billboards.all?.lively ||
           (day.season?.fireworks && atlas.camera.zoom < FIREWORKS.hideZoom) ||
           answers.touching.some(({ shake }) => shake) ||
+          atlas.parting.trees?.moves ||
           answers.clouds?.moving ||
           (misty && atlas.reads.mistShows && wild.mistTrail?.lively(now))
           ? LIVELY_FRAME_MS
@@ -515,6 +520,7 @@ const drawFrame = (
         hidden ? { ...wind, strength: 0 } : wind,
         atlas.knobs.crownSway && !hidden ? cursor : undefined,
         atlas.modules.surfaces?.bareTrees(species(atlas), year.nature),
+        atlas.parting.trees?.crowns,
       ),
     );
     pace.crownPassMs = smooth(pace.crownPassMs, performance.now() - crownStart);
@@ -729,6 +735,7 @@ export const frame = (atlas: AtlasState, now: number) => {
         : pointer.cursorEffects.wind(cells.placement, now, aspect)
       : undefined;
   pointer.cursorCrownDirty ||= pointer.cursorCrownActive && !cursor;
+  stepParting(atlas, now, atlas.reducedMotion || !atlas.watch.watched());
   // A moved camera waits for its interactive slot; discrete changes draw at once.
   const paced =
     atlas.cameraPending &&

@@ -59,6 +59,8 @@ export type TouchedGround = Pick<Patch, 'kindAt' | 'classAt' | 'readAt'> & {
   at: readonly [number, number];
   /** What is there: a tree, a stretch of water, a building or a part of one. */
   feature: FeatureInfo | null;
+  /** What tells it from others of its kind where no feature does. */
+  name?: string;
   /** Whether the feature that was clicked is there too: for a building its parts count. */
   sameAt: (east: number, south: number) => boolean;
 };

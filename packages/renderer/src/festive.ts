@@ -175,6 +175,7 @@ export class Festive {
       ...base,
       ...project(west, north),
       tilt?.each,
+      frame.parted?.map(({ at, share, wood }) => (wood ? '' : [at, share])),
       turn,
       Math.floor(frame.minutes),
     ].join();
