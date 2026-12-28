@@ -21,7 +21,7 @@ import { loadCityPacks } from '@atlas/content';
 import { spawnSync } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import { appendFile, mkdir, mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
+import { cpus, tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
@@ -225,6 +225,14 @@ if (!values.join && base !== head)
     );
   });
 
+if (share) {
+  // Only the medians go into the report. Machines differ, and one slow run shows here.
+  console.log(`\nMeasured on ${cpus().length} × ${cpus()[0]?.model}, ms:`);
+  for (const { what, before, after } of input.timings)
+    console.log(
+      `${what}: ${[before, after].map((ms) => ms.map((one) => Math.round(one)).join(', ')).join(' → ')}`,
+    );
+}
 if (values.join) {
   const folder = fromCaller(values.join);
   const files = (await readdir(folder, { recursive: true })).filter((name) =>
