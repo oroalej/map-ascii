@@ -380,7 +380,15 @@ it('tells the crowns which trees are open: where in the grid, how exactly, and w
   const programs = { cell: { program: {} } } as unknown as Programs;
   const placement = placeGrid(view, view.cellDev, 83, 37);
   const { lng, lat } = view.camera;
-  const open = { at: [lng, lat] as const, share: 0.2, radius: 4, raised: 3, tree: 77 };
+  const open = {
+    at: [lng, lat] as const,
+    share: 0.2,
+    radius: 4,
+    high: 9,
+    raised: 3,
+    tree: 77,
+    key: 'a',
+  };
   const told = (...parted: (typeof open)[]) => {
     crownPass(gl, programs, targets, view, placement, [], 0, { from: 0, strength: 0, dir: [1, 0] }, undefined, undefined, parted); // prettier-ignore
     return uniforms.mock.calls

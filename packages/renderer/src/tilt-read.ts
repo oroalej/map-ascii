@@ -35,6 +35,8 @@ export class TiltRead {
   private readAt = -Infinity;
   /** The zoom is the last picture's too. */
   private rests = false;
+  /** How many copies there have been, for whoever goes by what they say. */
+  copies = 0;
   /** Whether all that leaning takes has linked: until then the map is drawn flat. */
   leans = false;
 
@@ -85,7 +87,9 @@ export class TiltRead {
       { x: 0, y: 0, width, height },
       (texels) => {
         read = true;
-        if (this.drawn) this.copy = { ...drawn, texels };
+        if (!this.drawn) return;
+        this.copy = { ...drawn, texels };
+        this.copies++;
       },
       // Others may have pushed it out.
       () => (this.stale ||= !read),

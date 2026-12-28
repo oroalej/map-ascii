@@ -57,7 +57,7 @@ import { useTool } from './tools';
 import { startRide } from './travel';
 import { drawingReach, groundAt, groundFrame, lifeCell, onScreen } from './view';
 import { currentRain, storming, worldWind } from './weather';
-import { openTreeAt, seenAt, type OpenTree } from './parting';
+import { openTreeAt, orItsTree, seenAt, type OpenTree } from './parting';
 import { species } from './year';
 
 type Seen = ReturnType<TiltRead['at']>;
@@ -272,9 +272,7 @@ const tapGround = (
     return of;
   };
   readTapped(atlas, tap.at, target, (found, there) => {
-    const [clicked, feature] = open
-      ? [modules.touch!.crownGround(tap.at, open.tree), null]
-      : [found, there];
+    const { over, clicked, feature } = orItsTree(atlas, open, tap.at, found, there);
     // A lamp's own switch is at its head; what the season has hung beside that answers for itself.
     const beside = lamp && !lamp.clear && standing() && !isPlaceItself(atlas, feature);
     if (beside && festive({ at: tap.at, lamp: true })) return settle(true);
@@ -285,7 +283,7 @@ const tapGround = (
     if (!standing()) return settle(false);
     const at = performance.now();
     // A crown hides whatever is under it, and is what was clicked, unless its leaves are aside.
-    if (light && (open || clicked?.kind !== 'crown')) {
+    if (light && (over || clicked?.kind !== 'crown')) {
       if (leftToPlace(atlas, light, feature)) return settle(false);
       settle(true);
       const { seed, midBlock, base } = light.signal;

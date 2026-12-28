@@ -415,7 +415,7 @@ describe('the visitor’s shaking', () => {
     for (const draw of [drawTrees, drawBeds]) {
       vi.mocked(setChangedUniforms).mockClear();
       draw(context, programs(), targets, frame(20, [3], { parted, grid, placement } as never));
-      const none = Array(4 * (PARTED.all - 2)).fill(0);
+      const none = Array<number>(4 * (PARTED.all - 2)).fill(0);
       expect(given().u_parted).toEqual([77, 66, 0.25, 0, 157, 66, -1, 0, ...none]);
     }
     expect(inkTreeVertex).toContain(`uniform vec4 u_parted[${PARTED.all}];`);

@@ -38,13 +38,16 @@ export type Parted = {
 };
 /** A mapped one. */
 export type PartedTree = Parted & {
-  /** How far it reaches, m, and how high the middle of its crown counts as (tilt.ts `raisedCrown`). */
+  /** How far it reaches and how high it is, m, and how high the middle of its crown counts as (tilt.ts `raisedCrown`). */
   radius: number;
+  high: number;
   raised: number;
   /** By what its cells know it (shaders/cell.ts). */
   tree: number;
+  /** The same tree in every tile. */
+  key: string;
 };
-type Own = PartedTree & { key: string; over: boolean };
+type Own = PartedTree & { over: boolean };
 
 export type PartingScene = {
   /** Where the mouse is, on the ground right under it. */
@@ -55,9 +58,11 @@ export type PartingScene = {
   /** How the map leans, and the ground in the middle of the screen. */
   tilt: Tilt | undefined;
   middle: LngLat;
-  /** Whether a building is seen there: no tree behind it opens. */
-  behind: boolean;
-  /** Whether any wood is mapped near by. */
+  /** Whether what is seen there covers a tree: a roof as high, or on a map that leans whatever stands before it. */
+  covered: (tree: Pick<PartedTree, 'high'>) => boolean;
+  /** What is seen there isn't known yet: none opens before it is. */
+  waits: boolean;
+  /** Whether a wood is there, or so close that its crowns may hang over the place. */
   woods: boolean;
 };
 
@@ -95,8 +100,8 @@ export class Parting {
     this.tapped = undefined;
   }
 
-  /** Looks up what is over the mouse. Returns whether another tree opens, or it has moved on in a wood. */
-  look(scene: PartingScene | undefined): 'tree' | 'wood' | undefined {
+  /** Looks up what is over the mouse. Returns whether another mapped tree opens. */
+  look(scene: PartingScene | undefined): boolean {
     const over = scene ? this.over(scene) : [];
     const before = this.trees;
     for (const tree of before) tree.over = over.some(({ key }) => key === tree.key);
@@ -105,22 +110,21 @@ export class Parting {
     // Those that close give way to those that open.
     if (more.size)
       this.trees = [...before.filter((tree) => !tree.over), ...before.filter((tree) => tree.over), ...more.values()].slice(-PARTING.most); // prettier-ignore
-    const moved = this.lookInWood(scene?.woods ? scene.at : undefined);
-    return more.size ? 'tree' : moved ? 'wood' : undefined;
+    this.lookInWood(scene?.woods ? scene.at : undefined);
+    return more.size > 0;
   }
 
   /** The trees of a wood open where the mouse is, and close where it was. */
-  private lookInWood(at: LngLat | undefined): boolean {
+  private lookInWood(at: LngLat | undefined) {
     const now = this.wood.find(({ over }) => over);
-    if (now ? at && meters(now.at, at) < PARTING.moved : !at) return false;
+    if (now ? at && meters(now.at, at) < PARTING.moved : !at) return;
     // Those it has left close one by one, unless some still do.
     if (now && this.wood.length === 1) this.wood = [{ ...now, over: false }];
     else this.wood = this.wood.filter(({ over }) => !over);
     if (at) this.wood.push({ at, share: now?.share ?? 0, over: true, wood: true });
-    return true;
   }
 
-  private over({ at, tiles, character, tilt, middle, behind }: PartingScene): Own[] {
+  private over({ at, tiles, character, tilt, middle, covered, waits }: PartingScene): Own[] {
     const found: { tree: Own; off: number }[] = [];
     for (const { tile, mesh } of tiles) {
       const { records } = mesh.trees ?? {};
@@ -130,19 +134,20 @@ export class Parting {
       const unit = metersPerUnit(tile);
       for (let i = 0; i < records.length; i += TREE_STRIDE) {
         const [east, south, reach] = [records[i]!, records[i + 1]!, records[i + 2]!];
-        const raised = raisedCrown(records[i + 3]!);
+        const high = records[i + 3]!;
+        const raised = raisedCrown(high);
         const out = outOf(tilt, raised);
         const off =
           Math.hypot(east + (east - mid.x) * out - x, south + (south - mid.y) * out - y) / reach;
-        if (off >= PARTING.keeps || reach * unit < PARTING.least * character) continue;
+        if (off >= PARTING.keeps || reach * unit < PARTING.least * character || covered({ high }))
+          continue;
         const tree = crownTree(0, records[i + 4]!, mappedKind(records[i + 5]!)) / 4;
         const trunk = tileToLngLat(tile, { x: east, y: south });
         const key = `${tree}/${trunk.map((d) => d.toFixed(5)).join()}`;
-        if (!this.trees.some((one) => one.over && one.key === key) && (off >= 1 || behind))
-          continue;
+        if (!this.trees.some((one) => one.over && one.key === key) && (off >= 1 || waits)) continue;
         found.push({
           off,
-          tree: { at: trunk, share: 0, radius: reach * unit, raised, tree, key, over: true },
+          tree: { at: trunk, share: 0, radius: reach * unit, high, raised, tree, key, over: true },
         });
       }
     }
@@ -179,13 +184,17 @@ const meters = (a: LngLat, b: LngLat) => Math.hypot(...from(a, b));
  * What was clicked under a tree that is open, where nobody and no light took the click: the tree, as
  * when it is closed, although its cells say what is under it.
  */
-export function crownGround(at: LngLat, { at: trunk, radius }: PartedTree): TouchedGround {
+export function crownGround(
+  at: LngLat,
+  { at: trunk, radius, key }: Pick<PartedTree, 'at' | 'radius' | 'key'>,
+): TouchedGround {
   const [x, y] = from(at, trunk);
   const inside = (east: number, south: number) => Math.hypot(east - x, south - y) < radius;
   return {
     kind: 'crown',
     at,
     feature: null,
+    name: key,
     kindAt: (east, south) => (inside(east, south) ? 'crown' : undefined),
     classAt: (east, south) => (inside(east, south) ? 'tree_crown' : undefined),
     sameAt: inside,

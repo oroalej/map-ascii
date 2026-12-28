@@ -555,6 +555,12 @@ void main() {
     float with_ = dot(p, bent), still = 1.0 - dot(bent, bent);
     lean *= (sqrt(with_ * with_ + still * dot(p, p)) - with_) / still;
   } else lean *= min(way < ${Way.fronds} ? 0.5 + 0.5 * dot(p, p) : dot(p, p), 1.4);
+  // The foot of its trunk, once its leaves are aside, where there is more of it to see than that.
+  if (v_parted > 0.0 && !u_litter && way != ${Way.small} && slot == ivec2(0) && v_rise == ivec2(0)) {
+    if (u_grow == ${Grow.mapped}) seen.a = float(u_held);
+    put('o', dot(v_mid, vec3(1.0)) * vec3(0.5, 0.37, 0.26) * lamplit(inCells, cell), seen);
+    return;
+  }
   // Its characters go by whole ones.
   if (!u_litter) slot -= ivec2(floor(lean / u_box + 0.5));
   ivec2 own = slot;
@@ -705,11 +711,6 @@ void main() {
   }
 
   if (v_parted > 0.0 && !u_litter) {
-    // The foot of its trunk, where there is more of it to see than that.
-    if (way != ${Way.small} && own == ivec2(0) && v_rise == ivec2(0)) {
-      put('o', dot(v_mid, vec3(1.0)) * vec3(0.5, 0.37, 0.26) * lamplit(inCells, cell), seen);
-      return;
-    }
     vec2 foot = vec2(own - ivec2(0, v_form.y % 3 - 2)) * u_box;
     if (way == ${Way.small}) outline = v_form.y < ${stampOf('palm0')} ? !leaves : length(foot) > ${float(TIPS.fronds)} * v_tree.x;
     else if (way < ${Way.fronds}) outline = !leaves && wood == 0.0;

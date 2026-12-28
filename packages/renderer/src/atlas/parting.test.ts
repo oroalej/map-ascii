@@ -1,8 +1,11 @@
 import { expect, it, vi } from 'vitest';
 import { packTrees } from '../raster/tree-records';
 import { metersPerUnit, tileToLngLat } from '../raster/tile-space';
-import { Parting } from '../touch/parting';
-import { openTreeAt, PartingState, seenAt, stepParting } from './parting';
+import { classId, type RenderClass } from '../classes';
+import type { FeatureInfo } from '../raster/geometry';
+import { raisedOf } from '../tilt';
+import { crownGround, Parting } from '../touch/parting';
+import { isUnder, openTreeAt, orItsTree, PartingState, seenAt, stepParting } from './parting';
 import type { AtlasState } from './state';
 
 const tile = { z: 16, x: 55_247, y: 30_252 };
@@ -11,6 +14,14 @@ const radius = 30 * metersPerUnit(tile);
 const mesh = { trees: { records: packTrees([[2000, 2000, 30, 10, 5, 0]]) } };
 
 /** A map with one tree in the middle of the screen, and the mouse on it. */
+const features: (FeatureInfo | undefined)[] = [
+  undefined,
+  { id: 'church', class: 'building_worship', height: 14 },
+  { id: 'shed', class: 'building', height: 3 },
+  { id: 'plaza', class: 'plaza' },
+  { id: 'statue', class: 'monument' },
+];
+const [CHURCH, SHED, PLAZA, STATUE] = [1, 2, 3, 4];
 const map = (more: object = {}) => {
   const parting = new PartingState();
   parting.trees = new Parting();
@@ -20,7 +31,10 @@ const map = (more: object = {}) => {
     camera: { lng, lat, zoom: 19 },
     cells: { crownTiles: [{ tile, mesh }] },
     picture: { still: { crowned: false } },
-    modules: { touch: { TOUCH_ZOOM: 17 } },
+    modules: { touch: { TOUCH_ZOOM: 17, crownGround } },
+    source: { feature: (index: number) => features[index] },
+    interactive: ({ id }: FeatureInfo) => id !== 'shed',
+    reads: {},
     canvas: { clientWidth: 200, clientHeight: 200, width: 200, height: 200 },
     travel: {},
     answers: {},
@@ -108,13 +122,98 @@ it('counts an open tree as its crown for whoever asks what is there', () => {
   expect(seenAt(atlas, [2, 100])).toBe(under);
 });
 
-it('opens none behind a house of a map that leans', () => {
-  const seen = { built: true, leaves: false };
-  const atlas = map({ modules: { touch: { TOUCH_ZOOM: 17 }, tiltRead: { at: () => seen } } });
+it('leaves a roof that is higher than the tree beside it to its building', () => {
+  const atlas = map();
   stepParting(atlas, 0, true);
-  expect(open(atlas)).toEqual([]);
-  seen.leaves = true;
-  Object.assign(atlas.pointer, { mouseAt: [100, 101] });
-  stepParting(atlas, 1, true);
   expect(open(atlas)).toEqual([1]);
+  // The pick says so a moment later; a lower one is under the tree.
+  atlas.parting.under = CHURCH;
+  stepParting(atlas, 16, true);
+  expect(open(atlas)).toEqual([]);
+  atlas.parting.under = SHED;
+  stepParting(atlas, 32, true);
+  expect(open(atlas)).toEqual([1]);
+});
+
+it('has a click under an open tree be the tree’s, but for a higher roof and a statue with facts', () => {
+  const atlas = map();
+  stepParting(atlas, 0, true);
+  const tree = openTreeAt(atlas, [100, 100]);
+  const click = (index: number, by: typeof tree) =>
+    orItsTree(atlas, by, [lng, lat], undefined, features[index] ?? null);
+  for (const index of [0, SHED, PLAZA]) {
+    expect(click(index, tree)).toMatchObject({
+      over: true,
+      clicked: { kind: 'crown' },
+      feature: null,
+    });
+    expect(isUnder(atlas, tree!.tree, features[index])).toBe(false);
+  }
+  for (const index of [CHURCH, STATUE])
+    expect(click(index, tree)).toEqual({
+      over: false,
+      clicked: undefined,
+      feature: features[index],
+    });
+  // Without an open tree whatever is there.
+  expect(click(PLAZA, undefined).feature).toBe(features[PLAZA]);
+});
+
+it('opens none on a map that leans before it is known what is seen, nor behind something higher', () => {
+  let seen: object | undefined;
+  const tiltRead = { leans: true, copies: 0, at: () => seen };
+  const atlas = map({ tilt: 15, modules: { touch: { TOUCH_ZOOM: 17 }, tiltRead } });
+  const after = (what: object | undefined) => {
+    seen = what;
+    tiltRead.copies++;
+    stepParting(atlas, tiltRead.copies, true);
+    return open(atlas).length;
+  };
+  expect(after(undefined)).toBe(0);
+  expect(after({ built: true, high: raisedOf(12) })).toBe(0);
+  expect(openTreeAt(atlas, [100, 100])).toBeUndefined();
+  expect(after({ built: false, leaves: true, high: raisedOf(7) })).toBe(1);
+  // Open, it shows a lower house behind it.
+  expect(after({ built: true, high: raisedOf(6) })).toBe(1);
+  expect(openTreeAt(atlas, [100, 100])).toBeDefined();
+  expect(after(undefined)).toBe(1);
+  expect(after({ built: true, high: raisedOf(12) })).toBe(0);
+});
+
+it('counts every change of the crowns, for whoever has read them', () => {
+  const atlas = map();
+  stepParting(atlas, 0, true);
+  stepParting(atlas, 16, true);
+  expect(atlas.parting.changes).toBe(1);
+  Object.assign(atlas.pointer, { mouseAt: undefined });
+  stepParting(atlas, 32, true);
+  expect(atlas.parting.changes).toBe(2);
+});
+
+it('draws once more when the window loses the focus while leaves are on their way', () => {
+  const atlas = map();
+  stepParting(atlas, 0, false);
+  stepParting(atlas, 16, false);
+  expect(open(atlas)[0]).toBeLessThan(1);
+  Object.assign(atlas, { drawDirty: false });
+  stepParting(atlas, 32, true);
+  expect([open(atlas), atlas.drawDirty]).toEqual([[1], true]);
+});
+
+it('looks for a wood only where one is near', () => {
+  // A row of cells some 2 m wide, with the mouse over the one in the middle.
+  const woods = (at: number, cls: RenderClass = 'trees') => {
+    const texels = new Uint8Array(4 * 21);
+    texels[4 * at] = classId(cls);
+    const classRead = { texels, left: 100, top: 7, width: 21, height: 1, toCell: () => [110.5, 7.5] }; // prettier-ignore
+    const picture = { still: { crowned: false }, themeRes: { map: { cellDev: { w: 7, h: 14 } } } };
+    const atlas = map({ reads: { classRead }, cells: { crownTiles: [] }, picture });
+    stepParting(atlas, 0, true);
+    return atlas.parting.trees!.all.length;
+  };
+  expect(woods(10)).toBe(1);
+  expect(woods(11)).toBe(1);
+  expect(woods(10, 'grass')).toBe(0);
+  expect(woods(0)).toBe(0);
+  expect(woods(20)).toBe(0);
 });

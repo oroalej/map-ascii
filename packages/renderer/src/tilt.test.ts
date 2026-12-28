@@ -223,7 +223,9 @@ describe('what is seen where buildings lean', () => {
     read(0);
     answer();
     read(300);
+    expect(seen.copies).toBe(0);
     answer(picture());
+    expect(seen.copies).toBe(1);
     seen.drew({} as Programs, grid(), near, tilt, 1);
     read(600);
     expect(asked).toHaveLength(0);

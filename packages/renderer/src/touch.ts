@@ -61,5 +61,5 @@ export const carry = (roll: Roll, patch: Patch | undefined, scene: Omit<GustScen
 export const TOUCH_ZOOM = 17;
 
 /** What was clicked, for counting clicks on the same thing. */
-export const nameOf = ({ kind, feature, at }: TouchedGround) =>
-  `${kind}/${(kind !== 'water' && kind !== 'flood' && (feature?.parentId ?? feature?.id)) || at.map((d) => d.toFixed(4)).join()}`;
+export const nameOf = ({ kind, feature, name, at }: TouchedGround) =>
+  `${kind}/${(kind !== 'water' && kind !== 'flood' && (feature?.parentId ?? feature?.id ?? name)) || at.map((d) => d.toFixed(4)).join()}`;

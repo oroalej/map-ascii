@@ -312,7 +312,9 @@ const drawOver = (
         const before = modules.tiltRead?.leans;
         const { leaning, lowOf } = modules.drawings!;
         const low = drawn.tilt && lowOf(leaning(picture.programs!, { ...drawn, ...at }));
-        modules.tiltRead?.drew(picture.programs!, at, v, drawn.tilt, cells.speechGeometry, low);
+        // The trees that open and close change what is seen as well.
+        const changes = cells.speechGeometry + atlas.parting.changes;
+        modules.tiltRead?.drew(picture.programs!, at, v, drawn.tilt, changes, low);
         // Names move once their roofs have.
         if (modules.tiltRead?.leans !== before) placeNames(atlas);
       },
