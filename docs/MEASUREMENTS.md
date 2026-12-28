@@ -36,7 +36,19 @@ Whole pictures at night, 1280×720, `high`, pictures a second, seven runs of eac
 
 Downtown at z17, where there are no such shadows, nothing changed that could be told from two runs. The ground is drawn anew about twice a second, as before, and what is kept with it.
 
-Not measured: a real graphics card, and a phone.
+Then on a real PC the same day (GTX 1650 SUPER, Ryzen 5 2600X, headless Chrome 159 on Direct3D 11, 2880×2403, `high`), `9f6f982c` against `84bd6ef5`, in the order before, after, after, before, 12 s a scene. The PC was in use: other programs took 1.4 to 2.1 cores on average and shared the card, so differences of a tenth may be chance.
+
+| | Pictures a second, before | After | Simulation step, median ms, before | After |
+| --- | --- | --- | --- | --- |
+| Plaza, z18, 5:30 PM | 29.8, 29.7 | 29.7, 29.6 | 57.2, 66.3 | 54.8, 58.6 |
+| Downtown, z17, night | 29.7, 29.7 | 29.7, 29.7 | 60.5, 52.5 | 50.6, 52.0 |
+| Plaza, z19, night | 29.6, 29.7 | 29.4, 29.7 | 16.1, 14.6 | 19.1, 13.1 |
+| Rotonda, z19.6, night | 29.6, 29.7 | 29.7, 29.7 | 13.7, 12.7 | 11.7, 11.6 |
+| Rotonda, dragged | 57.1, 58.6 | 58.6, 58.6 | 12.5, 10.6 | 9.8, 9.1 |
+
+A map at rest is held to 30 pictures a second and a dragged one to the screen's 60, and both versions reach that, so nothing is left to see there. The step got shorter in four of the five scenes, by 8 to 18 %, less than in the cloud; at the plaza by night the runs differ more from each other than before from after. The time on the card can't be compared: its median went from 2.4 to 14.5 ms between runs of the same version, with a clock between 555 and 1530 MHz. So the gain from the kept shadows is shown in the cloud only.
+
+Not measured: a phone.
 
 ## The first zoom in from afar, on a real PC (2026-12-27)
 
