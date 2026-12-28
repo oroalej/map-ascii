@@ -605,8 +605,8 @@ export class Oncoming {
     const own = new Map<Driver, Stretch[]>();
     for (const a of sides[0])
       for (const b of sides[1]) {
-        // Whoever waits at a junction to turn in is held there however far away the other one is.
-        const far = b.lo - a.hi > MEET.look && !a.knocks && !b.knocks;
+        // Two who both wait at a junction to turn in would stand there for good, however far apart.
+        const far = b.lo - a.hi > MEET.look && !(a.knocks && b.knocks);
         if (a.m === b.m || far || !this.meet(a, b)) continue;
         for (const way of [1, -1] as const) {
           const d = way === 1 ? a : b;
