@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { activityLevels, MEET } from './config';
 import { LifeBuilder, LifeLine } from './geometry';
+import type { ServiceState } from './service-vehicles';
 import type { Mover } from './simulate';
 import { driver, placeOf, spot, stepStreet, streetGeometry, streetPm, streetWorld } from './testing/narrow-street'; // prettier-ignore
 
@@ -196,4 +197,21 @@ it('gives way before the rails, not on them', () => {
   });
   expect(waited).toBeGreaterThan(1);
   expect(placeOf(life, car).x).toBeGreaterThan(30);
+});
+
+it('has a truck that was called and waits in a corner go and see before long: the other may be waiting for that corner', () => {
+  const goes = (service?: ServiceState) => {
+    const street = streetWorld(streetGeometry({ more: (b) => pinch(b, [-10, 10]) })),
+      { life } = street;
+    vi.spyOn(life.oncoming as unknown as { inJunction: () => boolean }, 'inJunction').mockReturnValue(true); // prettier-ignore
+    const waits = driver(life, 'car', -30, 1, 8, service ? { service } : {});
+    life.movers.push(waits, driver(life, 'car', 4, -1, 0));
+    const stood = run(street, 20, () => life.oncoming.holds(waits));
+    return run(street, 20, () => !life.oncoming.holds(waits)) - Number(stood >= 20) * 100;
+  };
+  const soon = goes({ id: 'truck', goes: true });
+  expect(soon).toBeGreaterThan(2);
+  expect(soon).toBeLessThan(MEET.corner + 2);
+  expect(goes({ id: 'truck' })).toBeGreaterThan(19);
+  expect(goes()).toBeGreaterThan(19);
 });

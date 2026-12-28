@@ -6,6 +6,7 @@
  */
 import { localMetricProjection } from '@atlas/shared';
 import { sample } from '../life/exhaust';
+import { type Cloudburst, fallsAt } from '../life/cloudburst';
 import type { FireCall, FireReceipt } from '../life/fire-call';
 import type { LngLatBounds } from '../life/procession';
 import { reachOf, SEEN, SOURCES } from '../life/light-sources';
@@ -49,6 +50,8 @@ export const FIRES = {
    */
   damps: 0.4,
   rain: 0.4,
+  /** That of a visitor's cloud right over it, all of which gets in: it puts a fire out in half a minute. */
+  cloud: 0.85,
   stands: [0.35, 0.65],
   opens: [0.15, 0.4],
   /** Less water than that only keeps it from growing. */
@@ -94,6 +97,8 @@ export type FireScene = {
   quiet: boolean;
   /** How hard it rains, 0-1, and how it blows. */
   rain: number;
+  /** Where a visitor's clouds rain besides (touch/cloud.ts). */
+  bursts?: readonly Cloudburst[] | undefined;
   wind?: Gale | undefined;
   receipt?: FireReceipt | undefined;
 };
@@ -345,13 +350,14 @@ export class Fires {
   }
 
   /** One that burns: the wind feeds it, and the water, 0-1, and the rain are against it. */
-  private feed(blaze: Blaze, dt: number, { rain, wind }: FireScene, hosed: number) {
+  private feed(blaze: Blaze, dt: number, { rain, bursts = [], wind }: FireScene, hosed: number) {
     const { smokes, holds, starves, grows, dies, eats, damps, stands, opens, wets } = FIRES;
     const { burnt, heat } = blaze;
     blaze.age += dt;
     const share = ([from, to]: Meters, at: number) => (at - from) / (to - from);
     const bare = hosed > holds ? 1 : Math.max(0, share(stands, heat), share(opens, burnt));
-    const water = Math.min(1, hosed + FIRES.rain * rain * Math.min(1, bare));
+    const cloud = fallsAt(blaze.house.at, bursts, { rain: 0, wet: 0 }).rain;
+    const water = Math.min(1, hosed + FIRES.cloud * cloud + FIRES.rain * rain * Math.min(1, bare));
     if (blaze.age > smokes) {
       const fanned = between(FIRES.fans, fanOf(wind));
       const more =

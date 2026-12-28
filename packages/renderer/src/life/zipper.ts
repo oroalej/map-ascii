@@ -212,17 +212,19 @@ export class Zipper {
       );
       const { m, lane, left, asks, goes } = rest[next]!;
       if (left - first.left > ZIPPER.abreast) next = 0;
-      else if (!head && !goes && this.stands(m)) {
+      else if (!head && this.stands(m)) {
         const other = rest.findIndex(
           (place) => place.lane !== lane && (place.left < ZIPPER.short || this.stands(place.m)),
         );
         if (other >= 0) {
           // The junction decides who goes first where only one of them may go into it.
-          if (rest[other]!.goes) next = other;
+          const turn = rest[other]!;
+          if (!goes && turn.goes) next = other;
           // Whoever has its turn but doesn't come loses it to the one who waits in the other lane.
-          else if (left > ZIPPER.short || !asks) {
+          // Even one that may go: that one may stand in its way, with its nose over the line.
+          else if (goes ? turn.goes : left > ZIPPER.short || !asks) {
             waits = merge.waits + dt;
-            if (waits >= ZIPPER.patience && rest[other]!.m !== merge.passed) {
+            if (waits >= ZIPPER.patience && turn.m !== merge.passed) {
               merge.passed = m;
               waits = 0;
             }

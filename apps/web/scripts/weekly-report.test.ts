@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { describe, expect, it } from 'vitest';
 import type { CiHealth } from './ci-health';
-import { daysBack, weeklyReport, type WeeklyInput } from './weekly-report';
+import { daysBack, joinShares, parseShare, weeklyReport, type WeeklyInput } from './weekly-report';
 
 const quiet: CiHealth = { runs: 100, flaky: [], slowShards: 0 };
 const report = (input: Partial<WeeklyInput>) =>
@@ -88,4 +88,41 @@ describe('weeklyReport', () => {
 it('looks back four weeks in the first week of a month', () => {
   expect(daysBack(new Date('2027-01-04T00:00:00Z'))).toBe(28);
   expect(daysBack(new Date('2027-01-11T00:00:00Z'))).toBe(7);
+});
+
+describe('the shares of a check', () => {
+  const opening = (before: number, after: number) => ({
+    what: 'Opening the map',
+    before: [before],
+    after: [after],
+  });
+  const plaza = { what: 'plaza', before: [50], after: [51] };
+
+  it('names a share, and refuses one that is not there', () => {
+    expect(parseShare(undefined)).toBeUndefined();
+    expect(parseShare('1/5')).toEqual({ index: 0, draws: 4 });
+    expect(parseShare('5/5')).toEqual({ index: 4, draws: 4 });
+    for (const wrong of ['0/5', '6/5', '1/1', '2', 'a/b'])
+      expect(() => parseShare(wrong)).toThrow('--share');
+  });
+
+  it('joins what each measured', () => {
+    const sizes = size(100, 100);
+    const joined = joinShares([
+      { share: '1/3', input: { sizes, tests: { after: quiet }, timings: [], missing: ['tests'] } },
+      { share: '2/3', input: { timings: [opening(100, 110), plaza], missing: [] } },
+      { share: '3/3', input: { timings: [opening(140, 150)], missing: [] } },
+    ]);
+    expect(joined).toEqual({
+      sizes,
+      tests: { after: quiet },
+      timings: [{ what: 'Opening the map', before: [100, 140], after: [110, 150] }, plaza],
+      missing: ['tests'],
+    });
+  });
+
+  it('says which share never came', () => {
+    const { missing } = joinShares([{ share: '2/3', input: { timings: [plaza], missing: [] } }]);
+    expect(missing).toEqual(['share 1 of 3', 'share 3 of 3']);
+  });
 });

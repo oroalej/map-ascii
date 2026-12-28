@@ -5,9 +5,11 @@ import { create } from 'zustand';
 export const useToolStore = create<{
   on: Tool | null;
   said?: ToolChange['said'];
+  place?: ToolChange['place'];
   /** The visitor's little rain cloud is out, and the next click sends it off. */
   cloud: boolean;
 }>()(() => ({ on: null, cloud: false }));
 
 export const cloudChanged = (cloud: boolean) => useToolStore.setState({ cloud });
-export const toolChanged = ({ on, said }: ToolChange) => useToolStore.setState({ on, said });
+export const toolChanged = ({ on, said, place }: ToolChange) =>
+  useToolStore.setState({ on, said, place });

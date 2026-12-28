@@ -579,7 +579,7 @@ export function stepFrame(
           turnsBack = true;
           intentionalHold = false;
         } else if (life.recoveryApproaches.get(m)?.leaves) intentionalHold = false;
-        const stalled = env?.stalled?.get(m);
+        const stalled = env?.stalled?.get(m) ?? env?.slowed?.get(m);
         if (stalled !== undefined) {
           limit.target = Math.min(limit.target, stalled * life.perMeter);
           // Whoever pushes it steers round what is in its way.
@@ -946,8 +946,8 @@ export function stepFrame(
     life.enteredExits.clear();
     if (m.kind === 'vehicle') {
       tickRoadTimers(life, m, dt);
-      // Nor does one that is pushed change lanes or overtake.
-      const pushed = !!env?.stalled?.has(m);
+      // Nor does one that is pushed, or that stops in its lane, change lanes or overtake.
+      const pushed = !!env?.stalled?.has(m) || !!env?.slowed?.has(m);
       updateLane(life, i, dt, table, intentionalHold || pushed);
       if (!pushed || m.maneuver) life.passing.update(i, dt, table);
     }
@@ -1624,6 +1624,7 @@ export function stepFrame(
           : m.waiting >= (life.wading?.giveUp(m) ?? JUNCTION.giveUp) || fixedAhead) &&
         !intentionalHold &&
         !env?.stalled?.has(m) &&
+        !env?.slowed?.has(m) &&
         !pass?.recoveryAttempts?.has(m) &&
         distance > 1e-8 * life.perMeter
       ) {
@@ -1764,7 +1765,7 @@ export function pedestrianLimiter(
     // A courtesy at the stripes is another matter.
     const slow = 0.05 * life.perMeter;
     const waits = !decision.held && decision.target < slow && target > slow && (m.v ?? m.speed) < slow; // prettier-ignore
-    askAside(life, m, waits, dt, env?.emojiTime?.clock);
+    askAside(life, m, waits, dt, view.minimum, env?.emojiTime?.clock);
     return decision;
   };
 }

@@ -1,14 +1,13 @@
 /** The way of people on foot, and what crosses it. */
 import { FILLET_RUN_ON_M, kinematicsOf, PEDESTRIAN } from '../config';
 import { type Corner, cornerPose, type Pose } from '../curves';
-import { squeezed } from '../in-the-way';
+import { halfWay, squeezing } from '../in-the-way';
 import {
   pedestrianLimit,
   pedestrianRange,
   type PedestrianSegment,
   type PedestrianView,
 } from '../pedestrians';
-import { SERVICE } from '../service-vehicles';
 import { VEHICLES } from '../vehicles';
 import type { Mover } from './actors';
 import { mergeLane, takeLane } from './carriageway';
@@ -353,7 +352,7 @@ export function pedestrianControl(
     k = kinematicsOf(m.vehicle);
   const length = Math.max(spec.length, pedestrians.minimum);
   const range = pedestrianRange((m.v ?? m.speed) / life.perMeter, length, k);
-  const halfWidth = spec.width / 2 + (m.siren === 'on' ? -SERVICE.brushes : PEDESTRIAN.corridorPad);
+  const halfWidth = halfWay(m);
   let fullRange = range;
   if (m.pedestrianHolds?.length) {
     const straight =
@@ -399,18 +398,13 @@ export function pedestrianControl(
   if (!commit) return { target: physicalTarget, held };
   if (physicalTarget <= 0 || pedestrians.empty) return { target: physicalTarget, held };
   const straight = !segments && straightPedestrianSegment(life, m, range, life.straightSegments[0]);
-  return {
-    held,
-    target: pedestrianLimit(
-      pedestrians,
-      segments ?? (straight ? life.straightSegments : life.pedestrianPath(m, fullRange, range)),
-      Math.max(0, halfWidth - squeezed(m, pedestrians.minimum)),
-      length,
-      physicalTarget,
-      k,
-      life.perMeter,
-      dt,
-      range,
-    ),
-  };
+  const way =
+    segments ?? (straight ? life.straightSegments : life.pedestrianPath(m, fullRange, range));
+  const limit = (path: Iterable<PedestrianSegment>, half: number, target: number) =>
+    pedestrianLimit(pedestrians, path, half, length, target, k, life.perMeter, dt, range);
+  if (!m.squeezes) return { held, target: limit(way, halfWidth, physicalTarget) };
+  let least = physicalTarget;
+  for (const [path, half] of squeezing(m, way, pedestrians.minimum))
+    least = limit(path, half, least);
+  return { held, target: least };
 }

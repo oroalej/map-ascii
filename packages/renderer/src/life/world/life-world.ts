@@ -40,7 +40,9 @@ import { Rides } from '../rides';
 import { type Cloudburst, showersIn } from '../cloudburst';
 import { type Activity, activityLevels, MAX_VISIBLE_AGENTS, RETIRE } from '../config';
 import { complete } from '../cooperate';
-import { Crash } from '../crash';
+import { Crashes } from '../crashes';
+import type { Orders } from '../orders';
+import type { CrewAsphalt } from '../../pavement';
 import { CrossingReservations } from '../crossing-wait';
 import { Crowds } from '../crowds';
 import type { Pose } from '../curves';
@@ -140,7 +142,7 @@ import { type ResolvedTraffic, resolveTraffic, VEHICLES } from '../vehicles';
 import type { VisibleAgent } from '../visible-agent';
 import { Waders } from '../waders';
 import type { WorksCues } from '../works-cues';
-import { comingIn } from './arrivals';
+import { comingIn, type CalledTrain } from './arrivals';
 import { boatRoom } from './boats';
 import { setEmergency, takeAway } from './emergencies';
 import { finishPlayback, handover, releaseEventActors } from './events';
@@ -409,10 +411,10 @@ export class LifeWorld {
     clearWorksCues(this);
   }
   /** Two cars that bump now and then, and whoever clears them away, where the pack has them. */
-  crash?: Crash | undefined;
+  crash?: Crashes | undefined;
   setAccidents(config: RuntimeAccidents | undefined) {
     this.crash?.clear();
-    this.crash = config && new Crash(config, crashWorld(this));
+    this.crash = config && new Crashes(config, crashWorld(this));
     clearWorksCues(this);
   }
   /** Where the city brings its garbage, once somebody comes near (life/landfill/). */
@@ -454,8 +456,23 @@ export class LifeWorld {
   }
   /** The asphalt where the repair crews work, the same object while it is as it was. */
   get crewAsphalt() {
-    return this.works?.asphalt;
+    const own = this.works?.asphalt,
+      called = this.orders?.patches;
+    if (!called?.length) return own;
+    if (this.laid?.own !== own || this.laid?.called !== called) {
+      const { streets = [], patches = [] } = own ?? {};
+      const all = { streets, patches: Float64Array.from([...patches, ...called]) };
+      this.laid = { own, called, all };
+    }
+    return this.laid.all;
   }
+  private laid?: {
+    own: CrewAsphalt | undefined;
+    called: readonly number[];
+    all: CrewAsphalt;
+  };
+  /** What a visitor has set off in the streets with a click. */
+  orders?: Orders | undefined;
   /** What drivers say of the asphalt. */
   readonly roadTalk = new RoadTalk();
   /** What everyone at the works says, and whoever waves at a train. */
@@ -858,6 +875,8 @@ export class LifeWorld {
   preparedRegistered?: WeakSet<TileLife>;
   readonly idleSample: Body[] = [];
   arrivals = new Map<string, { rng: () => number; left: number; occupied: boolean }>();
+  /** Those that somebody asked for with a click, until they come (arrivals.ts `callTrain`). */
+  calledTrains: CalledTrain[] = [];
   readonly tiles = new Map<string, TileLife>();
   readonly retired = new Map<string, { life: TileLife; at: number }>();
   readonly history = new WeakMap<TileLife, LifeHistory>();

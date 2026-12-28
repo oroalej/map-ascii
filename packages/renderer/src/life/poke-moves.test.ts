@@ -4,13 +4,14 @@ import { lngLatToTile, metersPerUnit, tileToLngLat } from '../raster/geometry';
 import { CAR_ALARMS } from './car-alarms';
 import { LifeBuilder, LifeLine } from './geometry';
 import type { Visit } from './interactions';
-import { IN_THE_WAY } from './in-the-way';
+import { askAside, IN_THE_WAY } from './in-the-way';
 import { bodiesOverlap } from './occupancy';
 import { POKED } from './pokes';
 import { signalState } from './signals';
 import { LifeWorld, type Gatherer, type Mover, type VisibleAgent, type Walker } from './simulate';
 import { ASIDE } from './step-aside';
 import { continuityMover, left } from './testing/continuity';
+import { VEHICLES } from './vehicles';
 import { alarmWorld } from './world/noise';
 import { peddlerConfig, peddlerGeometry } from './testing/peddlers';
 
@@ -574,6 +575,104 @@ describe('poking whoever drives', () => {
     );
     expect(f.place(car).x).toBeGreaterThan(2);
     expect(f.place(g)).toEqual(from);
+  });
+
+  /** Somebody who waits there, and how they do after a driver has stood before them for a while. */
+  const waiting = (y: number, over: Partial<Visit['site']> = {}) => {
+    const f = street({ path: 40 });
+    const car = f.vehicle(-6, { lane: 1.5, chosenLane: 1.5, roadShift: 1 });
+    const { visits, services } = f.life.scenes;
+    const wait = (y: number, x = 0) => {
+      const person = f.walker(x, { y: m(y), v: 0 }),
+        at = { x: person.x, y: person.y },
+        back = { x: at.x, y: m(HALF + 3) };
+      visits.set(person, {
+        ...{ state: 'wait', path: [back, at], trail: [back], next: 2, time: 1000, seat: 0 },
+        ...{ blocked: 0, sheltering: false },
+        ...{ site: { ...at, kind: 'curb', queue: [person], capacity: 4, modes: 0, hx: 1, hy: 0, ...over } }, // prettier-ignore
+      } as unknown as Visit);
+      return () => visits.get(person)?.state;
+    };
+    const state = wait(y),
+      { site } = [...visits.values()][0]!;
+    const held = (seconds: number, stands = true) => {
+      car.v = stands ? 0 : 4 * pm;
+      for (let t = 0; t < seconds; t += 0.1) askAside(f.life, car, stands, 0.1, 1);
+      return state();
+    };
+    return { car, held, wait, visits, site, services };
+  };
+  /** Where a jeepney that far to the side can't get by. */
+  const OUT = HALF + CURB;
+  it('has whoever waits for a ride give it up where a driver cannot even squeeze by', () => {
+    const { car, held } = waiting(OUT);
+    expect(held(IN_THE_WAY.after + 1)).toBe('wait');
+    expect(car.squeezes).toBeGreaterThan(0);
+    expect(held(IN_THE_WAY.again)).toBe('return');
+  });
+  it('sends nobody off at the first honk, however lately it squeezed by someone else', () => {
+    const { car, held } = waiting(OUT);
+    held(IN_THE_WAY.after + 1);
+    held(1, false);
+    expect(car.squeezes).toBeGreaterThan(0);
+    expect(held(IN_THE_WAY.after + 1)).toBe('wait');
+    expect(held(IN_THE_WAY.again)).toBe('return');
+  });
+  it('honks at the next one twice too, though it has only crept on to them', () => {
+    const { held, wait, visits } = waiting(OUT);
+    held(IN_THE_WAY.after + 1);
+    visits.clear();
+    const next = wait(OUT);
+    held(IN_THE_WAY.again);
+    expect(next()).toBe('wait');
+    held(IN_THE_WAY.again);
+    expect(next()).toBe('return');
+  });
+  it('sends off the one it brakes for, not whoever waits nearer beside its way', () => {
+    const { held, wait } = waiting(OUT);
+    const beside = wait(OUT + 0.8, -1.5);
+    expect(held(IN_THE_WAY.after + IN_THE_WAY.again + 1)).toBe('return');
+    expect(beside()).toBe('wait');
+  });
+  it('leaves those alone who queue at a stall, or whose ride is pulling over', () => {
+    const long = IN_THE_WAY.after + 3 * IN_THE_WAY.again;
+    expect(waiting(OUT, { kind: 'vendor' }).held(long)).toBe('wait');
+    const { held, site, services, car } = waiting(OUT);
+    services.set({ ...car }, { site, time: 9, boarded: 0, arriving: true });
+    expect(held(long)).toBe('wait');
+  });
+
+  it('gets by a dog that goes to and fro beside its front, as it would cross right there', () => {
+    const f = street({ path: 40 });
+    const car = f.vehicle(-12, { lane: 1.5, chosenLane: 1.5 });
+    const { x, y } = f.place(car);
+    const dog = f.stander(0, y - 1.55);
+    dog.buys = {};
+    let t = 0;
+    f.run(20, () => {
+      t += 0.05;
+      const by = (f.place(car).x - x) * pm;
+      // It stays beside its front, sometimes near enough to hold it, until that has gone past.
+      if (f.place(car).x < x + 3) Object.assign(dog, { x: m(x + 2) + by, y: m(y - 1.55 - (t % 3 > 2 ? 0.8 : 0)) }); // prettier-ignore
+    });
+    expect(f.place(car).x).toBeGreaterThan(x + 10);
+  });
+
+  it('brakes for people while it slows down to stop in its lane by itself', () => {
+    const f = street({ path: 40 });
+    const car = f.vehicle(-40, { lane: 1.5, chosenLane: 1.5, v: 9 * pm, speed: 9 * pm });
+    const g = f.stander(0, 5.2);
+    g.buys = {};
+    f.world.service.paces.set(car, 9);
+    let least = Infinity;
+    f.run(10, () => (least = Math.min(least, f.place(g).x - f.place(car).x)));
+    // From its middle: as far off as any other stays, and it has stopped there.
+    expect(least).toBeGreaterThan(VEHICLES.jeepney.length / 2 + 1.5);
+    expect(car.v).toBeLessThan(0.1 * pm);
+    f.world.service.paces.clear();
+    const { x } = f.place(car);
+    f.run(3);
+    expect(Math.abs(f.place(car).x - x)).toBeLessThan(0.5);
   });
 
   it('hurries those on foot before a horn, wherever it sounds', () => {

@@ -42,6 +42,7 @@ import { adopt } from '../tile/population';
 import type { TileLife } from '../tile/tile-life';
 import { crossingStates, trainLimits } from '../train-motion';
 import { VEHICLES } from '../vehicles';
+import { Orders } from '../orders';
 import { leaveRim, newcomerWorld, retireStalled, stepArrivals } from './arrivals';
 import { boatSweep, boatTransfer } from './boats';
 import {
@@ -258,6 +259,11 @@ export function step(
   else if (world.still.size) env.still = world.still;
   if (world.petting.fond.size) env.fond = world.petting.fond;
   if (world.stalled.paces.size) env.stalled = world.stalled.paces;
+  const { paces } = world.service,
+    held = world.crash?.paces;
+  if (paces.size) env.slowed = paces;
+  if (held?.size) env.slowed = paces.size ? new Map([...paces, ...held]) : held;
+  for (const life of world.tiles.values()) life.rams = world.crash?.rams;
   const event = world.procession();
   const eventScene = event && world.scenes.get(event.id);
   const groundEvent = eventScene instanceof GroundProcessionScene;
@@ -822,7 +828,10 @@ export function step(
   world.rescue.step(clamped, env, zoom);
   world.stalled.step(clamped, env, zoom, bounds);
   world.enforcers.step(clamped, env, bounds);
-  world.crash?.step(clamped, env, zoom);
+  if (acts?.orders?.length || world.orders)
+    (world.orders ??= new Orders(world)).take(acts?.orders, env);
+  world.crash?.step(clamped, env, zoom, (life) => guard.pedestrians(life));
+  world.orders?.step(clamped, env);
   world.waders.step(env, zoom, bounds);
   world.worksEnv = env;
   section('stepPeddlers');

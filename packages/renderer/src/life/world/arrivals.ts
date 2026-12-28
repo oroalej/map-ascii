@@ -1,6 +1,6 @@
 /** Traffic that drives in from outside, and what leaves. */
-import { EXTENT, MERCATOR_METERS } from '../../raster/tile-space';
-import { birthFits, outsideView, viewRect } from '../births';
+import { EXTENT, lngLatToTile, MERCATOR_METERS, tileToLngLat } from '../../raster/tile-space';
+import { birthFits, outsideView, viewRect, type LifeViewContext } from '../births';
 import { MAX_TILE_AGENTS, STALL, TRAIN } from '../config';
 import { inTile, LifeLine } from '../geometry';
 import { crossings, NEWCOMERS, type NewcomerWorld } from '../newcomers';
@@ -201,6 +201,48 @@ function arrivalRoutes(world: LifeWorld) {
   return world.railTopology.routes;
 }
 
+/**
+ * A train that is asked for: the tracks it may come by, the place it is to come by, for how long it has
+ * been looked for, s, and what comes of it: `slow` while another one is in its way.
+ */
+export type CalledTrain = {
+  readonly ids: ReadonlySet<number>;
+  readonly at: readonly [number, number];
+  waits: number;
+  answer?: 'comes' | 'slow' | 'none';
+};
+/**
+ * Has a train come by the track nearest to a place soon, at any hour; or lets the one be it that is
+ * about to come by anyway. Without a track nobody is asked.
+ */
+export function callTrain(world: LifeWorld, [lng, lat]: readonly [number, number]) {
+  let best: { ids: ReadonlySet<number>; at: [number, number]; off: number } | undefined;
+  for (const route of arrivalRoutes(world))
+    for (const { life, line } of route) {
+      const { geo, perMeter: pm } = life,
+        p = lngLatToTile(life.tile, lng, lat),
+        c = geo.coords;
+      for (let v = geo.starts[line]!; v < geo.starts[line + 1]! - 1; v++) {
+        const [ax, ay] = [c[v * 2]!, c[v * 2 + 1]!],
+          [dx, dy] = [c[v * 2 + 2]! - ax, c[v * 2 + 3]! - ay],
+          t = ((p.x - ax) * dx + (p.y - ay) * dy) / (dx * dx + dy * dy || 1),
+          q = {
+            x: ax + dx * Math.min(1, Math.max(0, t)),
+            y: ay + dy * Math.min(1, Math.max(0, t)),
+          },
+          off = Math.hypot(p.x - q.x, p.y - q.y) / pm;
+        if (off > (best?.off ?? TRAIN.called.reach) || !inTile(q) || !world.owns(life, q)) continue;
+        best = { ids: new Set(route.map(({ id }) => id)), at: tileToLngLat(life.tile, q), off };
+      }
+    }
+  if (!best) return;
+  const { ids, at } = best;
+  // Whoever clicks twice means the same one.
+  let train = world.calledTrains.find((one) => [...ids].some((id) => one.ids.has(id)));
+  if (!train) world.calledTrains.push((train = { ids, at, waits: 0 }));
+  return { train, at };
+}
+
 export function stepArrivals(world: LifeWorld, dt: number) {
   const keep = new Set<string>();
   const lives = [...world.tiles.values()],
@@ -230,9 +272,22 @@ export function stepArrivals(world: LifeWorld, dt: number) {
       const left = between(rng, view ? TRAIN.first : TRAIN.arrivals);
       world.arrivals.set(key, (clock = same ? { ...same } : { rng, left, occupied: false }));
     }
-    const occupied = route.some((r) =>
-      r.life.movers.some((m) => m.train && m.line === r.line && world.owns(r.life, m)),
-    );
+    const called = world.calledTrains.find((one) => [...ids].some((id) => one.ids.has(id)));
+    const running =
+      ({ life, line }: (typeof route)[number]) =>
+      (m: Mover) =>
+        !!m.train && m.line === line && world.owns(life, m);
+    if (called) {
+      for (const one of route)
+        for (const m of one.life.movers.filter(running(one))) {
+          // The one that is about to come by is the one. One that is out of sight and stays there makes
+          // way for it, and whoever is in view goes first.
+          if (passesBy(world, lives, one.life, m, called.at)) meets(world, called, 'comes');
+          else if (view && inSightSoon(world, lives, one.life, m, view)) called.answer = 'slow';
+          else one.life.release(m);
+        }
+    }
+    const occupied = route.some((one) => one.life.movers.some(running(one)));
     if (occupied) {
       clock.occupied = true;
       continue;
@@ -241,7 +296,7 @@ export function stepArrivals(world: LifeWorld, dt: number) {
       clock.left = between(clock.rng, TRAIN.arrivals);
       clock.occupied = false;
     }
-    clock.left -= dt * (world.lastLevels?.train ?? 1);
+    clock.left = called ? 0 : clock.left - dt * (world.lastLevels?.train ?? 1);
     if (clock.left > 0) continue;
     // Try the longest track fragments first; short isolated tracks cannot hold a train.
     const meters = (r: (typeof route)[number]) => r.life.lineLength(r.line) / r.life.perMeter;
@@ -257,7 +312,7 @@ export function stepArrivals(world: LifeWorld, dt: number) {
           suits && ((m) => suits(life, m)),
         ),
       );
-    const [soonest, latest] = TRAIN.approach;
+    const [soonest, latest] = (called ? TRAIN.called : TRAIN).approach;
     let comes = false;
     // It comes from out of sight and through the view, wherever the track runs through that.
     const arrived = view
@@ -266,11 +321,49 @@ export function stepArrivals(world: LifeWorld, dt: number) {
           comes ||= seconds < Infinity;
           return seconds >= soonest && seconds <= latest;
         }) ||
-        // Or whichever comes through it at all: nobody needs one that doesn't.
-        (comes && arrives((life, m) => secondsToView(lives, life, m, view, owns) < Infinity))
+        // Or whichever comes through it at all: nobody needs one that doesn't. One that was called looks
+        // round for a while first, so as to be there soon.
+        (comes &&
+          !(called && called.waits < TRAIN.called.picky) &&
+          arrives((life, m) => secondsToView(lives, life, m, view, owns) < Infinity))
       : arrives();
     clock.left = arrived ? between(clock.rng, TRAIN.arrivals) : 10;
     clock.occupied = arrived;
+    if (called && arrived) meets(world, called, 'comes');
+    else if (called && (called.waits += dt) > TRAIN.called.patience) meets(world, called, 'none');
   }
   for (const key of world.arrivals.keys()) if (!keep.has(key)) world.arrivals.delete(key);
+}
+
+/** What comes of one that was called for is settled. */
+function meets(world: LifeWorld, called: CalledTrain, answer: 'comes' | 'none') {
+  // Whoever was told that it takes a while has had an answer.
+  called.answer = answer;
+  world.calledTrains = world.calledTrains.filter((one) => one !== called);
+}
+/** Whether a train is on a place by the track, or comes by there before long. */
+function passesBy(
+  world: LifeWorld,
+  lives: readonly TileLife[],
+  life: TileLife,
+  m: Mover,
+  [lng, lat]: readonly [number, number],
+): boolean {
+  // The place is a view of its own, so small that whatever runs through it runs over it.
+  const by = TRAIN.called.by / 111_320;
+  const bounds: LifeViewContext['bounds'] = [lng - by, lat - by, lng + by, lat + by];
+  return inSightSoon(world, lives, life, m, { bounds, spawnMarginM: 0 });
+}
+/** Whether a train can be seen, or is going to be. */
+function inSightSoon(
+  world: LifeWorld,
+  lives: readonly TileLife[],
+  life: TileLife,
+  m: Mover,
+  view: LifeViewContext,
+): boolean {
+  return (
+    !outsideView(life, life.birthBodies(m), view, view.spawnMarginM) ||
+    secondsToView(lives, life, m, view, trainOwner(world)) < Infinity
+  );
 }
