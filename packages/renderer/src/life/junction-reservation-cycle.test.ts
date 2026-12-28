@@ -158,6 +158,19 @@ for (const reverse of [false, true]) {
     occupied.step(11, true);
     expect(occupied.table.canEnter(occupied.a, 'x')).toBe(false);
   });
+
+  it(`lets a truck through that a visitor has called, and no other of the city's (reverse=${reverse})`, () => {
+    const through = (goes: boolean) => {
+      const { table, a, b, step } = cycle(reverse, false, false, 'truck', false, false);
+      a.service = { id: 'truck', ...(goes && { goes }) };
+      step(9, true);
+      expect(table.canEnter(a, 'x')).toBe(false);
+      step(11, true);
+      return [table.canEnter(a, 'x'), table.granted(b, 'y')];
+    };
+    expect(through(true)).toEqual([true, false]);
+    expect(through(false)).toEqual([false, true]);
+  });
 }
 
 it("lets whoever can't stop between two junctions queue for both from the line of the first", () => {

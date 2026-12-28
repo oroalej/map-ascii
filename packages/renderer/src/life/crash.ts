@@ -16,7 +16,8 @@ import { tileToLngLat } from '../raster/tile-space';
 import type { LifeViewContext } from './births';
 import { laneOffset, LIFE_ZOOM } from './config';
 import { beaconOf, type Bubble, type Car } from './crash-actors';
-import { CRASH, CrashScene, type Gathering, type SceneWorld } from './crash-scene';
+import type { Gathering } from './crash-play';
+import { CRASH, CrashScene, type SceneWorld } from './crash-scene';
 import { bumpFor, CrashStreet, type StreetPlace } from './crash-street';
 import { Detours } from './detours';
 import { inTile, LifeLine } from './geometry';
@@ -507,7 +508,7 @@ export class Crash {
   }
 
   /** Whoever lives nearby comes out to look. */
-  private gather(life: TileLife, places: readonly Point[], sight: Point, seed: number): Gathering {
+  gather(life: TileLife, places: readonly Point[], sight: Point, seed: number): Gathering {
     const { outings } = this.world,
       call: Call = outings.callOut(life, places[0]!);
     const out: OutingState[] = [];
@@ -563,12 +564,8 @@ export class Crash {
     const shown = new Map<object, VisibleAgent>(),
       { scene } = this;
     if (!scene || bandVisibility(LIFE_ZOOM.vehicle, zoom) < 1) return shown;
-    const [west, south, east, north] = bounds ?? [-180, -90, 180, 90],
-      margin = 12 / METERS_PER_DEGREE;
     for (const { owner, agent } of scene.agents(clock, zoom >= LIFE_ZOOM.person.min)) {
-      const { lng, lat } = agent;
-      if (lng < west - margin || lng > east + margin) continue;
-      if (lat < south - margin || lat > north + margin) continue;
+      if (!near(agent, bounds)) continue;
       const one = agent.kind === 'vehicle' ? present(owner as Mover, agent) : agent;
       if (agent.kind === 'vehicle') scene.seen(owner as Mover, one.inspectionId ?? one.drawSeed);
       shown.set(owner, one);
@@ -577,29 +574,8 @@ export class Crash {
     return shown;
   }
   /** Has them say and show what they have to: `agentOf` anyone who is to be seen. */
-  speak(
-    agentOf: (owner: object) => VisibleAgent | undefined,
-    lines: ReadonlyMap<DialogueWork, readonly DialogueChoice[]>,
-    emoji: boolean,
-  ) {
-    let [says, moods]: [number, number] = [ACCIDENT.says, ACCIDENT.moods];
-    for (const [owner, bubble] of [...(this.scene?.bubbles ?? [])].reverse()) {
-      const agent = agentOf(owner);
-      if (!agent || agent.speech || agent.emoji?.poke) continue;
-      const line = bubble.says && says > 0 ? lineOf(bubble, lines) : undefined;
-      if (line) {
-        agent.speech = { id: bubble.id, exchangeId: line, line: 0 };
-        delete agent.emoji;
-        says--;
-      } else if (emoji && moods > 0) {
-        const subject = agent.kind === 'vehicle' ? 'driver' : 'person';
-        agent.emoji = {
-          ...{ id: bubble.id, subject, mood: bubble.mood, event: true },
-          ...(WORDLESS.has(bubble.mood) && { wordless: true }),
-        };
-        moods--;
-      }
-    }
+  speak(agentOf: (owner: object) => VisibleAgent | undefined, lines: Lines, emoji: boolean) {
+    if (this.scene) sayAll(this.scene.bubbles, agentOf, lines, emoji);
   }
 
   /** A click on one of the vehicles: whoever belongs to it has something to say to that. */
@@ -625,12 +601,44 @@ export class Crash {
   }
 }
 
+/** Whether one of them may be in the picture. */
+export function near({ lng, lat }: VisibleAgent, bounds: LngLatBounds | undefined): boolean {
+  const [west, south, east, north] = bounds ?? [-180, -90, 180, 90],
+    margin = 12 / METERS_PER_DEGREE;
+  return lng >= west - margin && lng <= east + margin && lat >= south - margin && lat <= north + margin; // prettier-ignore
+}
+/** What people say about it, by what has just happened. */
+export type Lines = ReadonlyMap<DialogueWork, readonly DialogueChoice[]>;
+/** Gives those who can be seen the bubbles they have, the latest first. */
+export function sayAll(
+  bubbles: ReadonlyMap<object, Bubble>,
+  agentOf: (owner: object) => VisibleAgent | undefined,
+  lines: Lines,
+  emoji: boolean,
+) {
+  let [says, moods]: [number, number] = [ACCIDENT.says, ACCIDENT.moods];
+  for (const [owner, bubble] of [...bubbles].reverse()) {
+    const agent = agentOf(owner);
+    if (!agent || agent.speech || agent.emoji?.poke) continue;
+    const line = bubble.says && says > 0 ? lineOf(bubble, lines) : undefined;
+    if (line) {
+      agent.speech = { id: bubble.id, exchangeId: line, line: 0 };
+      delete agent.emoji;
+      says--;
+    } else if (emoji && moods > 0) {
+      const subject = agent.kind === 'vehicle' ? 'driver' : 'person';
+      agent.emoji = {
+        ...{ id: bubble.id, subject, mood: bubble.mood, event: true },
+        ...(WORDLESS.has(bubble.mood) && { wordless: true }),
+      };
+      moods--;
+    }
+  }
+}
+
 const nameOf = ([lng, lat]: readonly [number, number]) =>
   `${Math.round(lng * 2e4)}/${Math.round(lat * 2e4)}`;
-function lineOf(
-  { id, says }: Bubble,
-  lines: ReadonlyMap<DialogueWork, readonly DialogueChoice[]>,
-): string | undefined {
+function lineOf({ id, says }: Bubble, lines: Lines): string | undefined {
   const all = lines.get(says!) ?? [];
   return all[Math.floor(sample(hashString(id), 0, 13) * all.length)]?.id;
 }

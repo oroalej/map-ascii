@@ -38,6 +38,7 @@ import { spawnMargin } from './config';
 import { LifePreparation } from './preparation';
 import type { HoldReceipt, VisitorActs } from './hold';
 import type { FireReceipt } from './fire-call';
+import type { OrderReceipt } from './orders';
 import type { RepairReceipt } from './line-repair';
 import type { InspectionCommand } from './inspection';
 import type { SignalOffsets } from './signals';
@@ -100,6 +101,7 @@ export type FrameResult = {
   hold?: HoldReceipt;
   repair?: RepairReceipt;
   fires?: readonly FireReceipt[];
+  orders?: readonly OrderReceipt[];
   terrain?: TerrainSnapshot | null;
   /** Only when it has changed, like the terrain; null where no crews are. */
   asphalt?: CrewAsphalt | null;
@@ -263,6 +265,7 @@ export function runLifeFrame(world: LifeWorld, input: FrameInput, profiler?: Fra
     ...(world.holdReceipt && { hold: world.holdReceipt }),
     ...(world.repair.receipt && { repair: world.repair.receipt }),
     ...(world.fire.receipts.length && { fires: world.fire.receipts }),
+    ...(world.orders?.receipts.length && { orders: world.orders.receipts }),
   };
 }
 
@@ -375,6 +378,7 @@ export function createLifeWorkerApi(
           hold: result.hold,
           repair: result.repair,
           fires: result.fires,
+          orders: result.orders,
           signalOffsets: result.signalOffsets,
         });
         profiler.add('replyClone', profiler.time() - start);

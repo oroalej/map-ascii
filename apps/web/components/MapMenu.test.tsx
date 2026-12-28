@@ -6,9 +6,7 @@ import {
   type CameraState,
   type ClimateConfig,
   type MountainConfig,
-  type MountainFall,
   type MountainRain,
-  type TideNow,
   type RuntimeDialogueCatalog,
   type RuntimeSeasonConfig,
   type RuntimeStreetWorks,
@@ -131,11 +129,7 @@ const names = () => buttons().map(nameOf);
 const PARTS: Record<MenuTab, string[]> = {
   time: ['Time', 'Wind', 'Rain', 'Month', 'Season', '▶'],
   life: ['Life', 'Sound', 'Speech', 'Emoji', 'Speech translation'],
-  explore: [
-    ...['Go there', 'Let it rain', 'See the river', 'See the rivers mix', 'See the falls'],
-    ...['See Upper Falls', 'See Lower Falls', 'See the boats', 'Turn the tide'],
-    ...['Brownout', 'Fire'],
-  ],
+  explore: ['Brownout', 'Fire', 'Accident', 'Road repair', 'Train', 'Garbage truck'],
   map: ['Quality', 'Tilt', 'Coordinates', 'Flashlight', 'Copy link to this view'],
 };
 /** Bring it on show, as a visitor does with a click on its tab. */
@@ -198,13 +192,11 @@ const mediaChanged = (next: Partial<typeof media>) =>
     Object.assign(media, next);
     for (const changed of mediaListeners) changed();
   });
-/** Whether it is dark on the map, what falls there, and the clouds and the rain on the mountain. */
+/** Whether it is dark on the map, what falls there, and the rain on the mountain. */
 let sky: {
   dark: boolean;
   falls?: RainKind | 'overcast';
-  clouds: boolean;
   rain: MountainRain | null;
-  tide: TideNow | null;
 };
 const skyListeners = new Map<string, Set<() => void>>();
 const skyChanged = (next: Partial<typeof sky>) =>
@@ -212,12 +204,12 @@ const skyChanged = (next: Partial<typeof sky>) =>
     Object.assign(sky, next);
     for (const listeners of skyListeners.values()) for (const changed of listeners) changed();
   });
-const [flyTo, rainOnMountain, turnTide] = [vi.fn(), vi.fn(), vi.fn()];
+const flyTo = vi.fn();
 const pointerDown = (target: Element) =>
   act(() => void target.dispatchEvent(new Event('pointerdown', { bubbles: true })));
 
 beforeEach(() => {
-  sky = { dark: true, clouds: true, rain: null, tide: null };
+  sky = { dark: true, rain: null };
   skyListeners.clear();
   media = { width: DESKTOP, low: false, reduced: false, mouse: true };
   vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
@@ -244,7 +236,7 @@ beforeEach(() => {
     vi.fn(() => new Promise(() => {})),
   );
   localStorage.clear();
-  for (const mock of [stopProcession, flyTo, rainOnMountain, turnTide]) mock.mockClear();
+  for (const mock of [stopProcession, flyTo]) mock.mockClear();
   useAtlasStore.setState({ ...initialAtlasState(), camera: { lng: 0, lat: 0, zoom: 19 } });
   useAtlasInstance.setState({
     atlas: {
@@ -257,10 +249,6 @@ beforeEach(() => {
       getRain: () => sky.falls,
       isDark: () => sky.dark,
       getMountainRain: () => sky.rain,
-      canRainOnMountain: () => sky.clouds,
-      rainOnMountain,
-      getTide: () => sky.tide,
-      turnTide,
       flyTo,
       setHighlighted: vi.fn(),
       stopProcession,
@@ -756,284 +744,49 @@ it('has a storm as the hardest rain, which brings its wind until another rain or
   expect(useLifeStore.getState()).toMatchObject({ wind: 'live', rain: 'live' });
 });
 
-describe('the river that the tide turns', () => {
-  const river = { name: { en: 'Sample River' }, view: { lat: 3.5, lng: 4.5, zoom: 19 } };
-  const tide = {
-    ...{ lag: 7, river, source: 'Synthetic' },
-    reach: { at: [4.5, 3.5] as [number, number], full: 1000, none: 2000 },
-  };
-  const rivers = { ...climate.rivers!, tide };
-  const row = () => {
-    lookFor('See the boats');
-    return container.querySelector('[role=group][aria-label="Sample River"]')!;
-  };
+describe('the river that rain on the mountain raises', () => {
+  const river = { name: { en: 'Sample River' }, view: { lat: 3.5, lng: 4.5, zoom: 17 } };
+  const wet = { mountain: { ...mountain, rain: { river, source: 'Synthetic' } } };
+  const RISING = 'The Sample River is rising in the city.';
+  const status = () => container.querySelector('p[role=status]')?.textContent;
 
-  it('tells what the tide does, flies to the boats, and turns it', async () => {
-    await mount(DESKTOP, { rivers });
-    // Its part of the map has not come yet.
-    expect(described(row())).toBe('The tide comes this far up the river.');
-    click('Turn the tide');
-    expect(turnTide).not.toHaveBeenCalled();
-    skyChanged({ tide: 'falling' });
-    expect(described(row())).toBe('The tide is going out, and the river runs fast.');
-    click('See the boats');
+  it('tells whoever has the menu closed that it rises, until it is in sight', async () => {
+    await mount(PHONE, wet);
+    skyChanged({ rain: 'raining' });
+    expect(status()).toBeUndefined();
+    skyChanged({ rain: 'rising' });
+    expect(status()).toBe(RISING);
+    focus(button('See the river'));
+    click('See the river');
     expect(flyTo).toHaveBeenLastCalledWith(river.view);
-    click('Turn the tide');
-    expect(turnTide).toHaveBeenCalledOnce();
-    expect(flyTo).toHaveBeenCalledTimes(2);
-    skyChanged({ tide: 'turned' });
-    expect(described(row())).toBe('The tide has turned the river round: it runs back up.');
-    // Whoever is there already stays where they are.
-    act(() => useAtlasStore.setState({ camera: { lat: 3.5, lng: 4.5, zoom: 19 } }));
-    click('Turn the tide');
-    expect(turnTide).toHaveBeenCalledTimes(2);
-    expect(flyTo).toHaveBeenCalledTimes(2);
-  });
-  it('is left out for a city without one', async () => {
-    await mount(DESKTOP);
-    expect(row()).toBeNull();
+    // It goes once the river is in sight, and comes back away from it.
+    const look = (camera: CameraState) => act(() => useAtlasStore.getState().initCamera(camera));
+    look({ ...river.view, lat: river.view.lat + 0.0005 });
+    expect(status()).toBeUndefined();
+    look({ ...river.view, zoom: 14 });
+    expect(status()).toBe(RISING);
+    look({ ...river.view, lat: river.view.lat + 0.01 });
+    expect(status()).toBe(RISING);
+    focus(button('See the river'));
+    skyChanged({ rain: 'high' });
+    expect(status()).toBeUndefined();
+    expect(document.activeElement).toBe(map);
   });
 });
 
-describe('the mountain', () => {
-  const row = () => {
-    lookFor('Go there');
-    return container.querySelector('[role=group][aria-label="Mount Sample"]');
-  };
-  const FEW = 'Only a few clouds around the top. Most come at about 12:00.';
-  /** The time in the city, eight hours ahead of Greenwich. */
-  const cityTime = (hour: number, month = 6) =>
-    vi.setSystemTime(Date.UTC(2026, month - 1, 15, hour - 8));
-  beforeEach(() => void vi.useFakeTimers({ toFake: ['Date', 'setInterval', 'clearInterval'] }));
-  afterEach(() => void vi.useRealTimers());
-
-  it('says what its clouds do at the hour shown, and follows the clock while that is live', async () => {
-    cityTime(7);
-    await mount(DESKTOP, { mountain });
-    expect(row()!.textContent).toContain('Mount Sample');
-    expect(described(row())).toBe(FEW);
-    cityTime(10);
-    act(() => void vi.advanceTimersByTime(60_000));
-    expect(described(row())).toBe('Clouds are gathering on its slopes.');
-    cityTime(23);
-    act(() => void vi.advanceTimersByTime(60_000));
-    expect(described(row())).toBe('The clouds are thinning out.');
-    pick('Time', '15:00');
-    expect(described(row())).toBe('In the clouds.');
-    pick('Time', '08:00');
-    expect(described(row())).toBe(FEW);
-    // An event being played sets the time, and a storm closes the sky at any hour.
-    act(() => useUiStore.setState({ procession: run() }));
-    expect(described(row())).toBe('In the clouds.');
-    act(() => useUiStore.setState({ procession: null }));
-    pick('Rain', 'Storm');
-    expect(described(row())).toBe('In the clouds.');
-    // So does all rain but the one in sunshine.
-    pick('Wind', 'Live');
-    for (const falls of ['steady', undefined, 'drizzle', 'sunshower'] as const) {
-      skyChanged({ falls });
-      expect(described(row())).toBe(falls && falls !== 'sunshower' ? 'In the clouds.' : FEW);
-    }
+it('sets things off in Explore, which is left out in the years before the map', async () => {
+  const tabs = () => [...container.querySelectorAll('[role=tab]')].map((tab) => tab.textContent);
+  await mount(DESKTOP, { mountain });
+  lookFor('Road repair');
+  const part = container.querySelector('[role=tabpanel]')!;
+  expect([...part.children].map((line) => line.firstElementChild!.textContent)).toEqual(['Set off']); // prettier-ignore
+  act(() => {
+    timelineControls.configure('test', true);
+    useTimelineStore.setState({ history: historyFixture, status: 'ready' });
   });
-
-  it('says that they pour over its ridge while the wind drives them there', async () => {
-    cityTime(7);
-    const pours = { over: 900, hours: [[7, 1], [12, 0], [20, 0]] as [number, number][], months: Array<number>(12).fill(1), source: 'Synthetic' }; // prettier-ignore
-    await mount(DESKTOP, { mountain: { ...mountain, pours } });
-    pick('Wind', 'Breeze');
-    expect(described(row())).toBe('Clouds pour over its ridge.');
-    pick('Wind', 'Calm');
-    expect(described(row())).toBe(FEW);
-    pick('Wind', 'Breeze');
-    pick('Time', '15:00');
-    expect(described(row())).toBe('In the clouds.');
-  });
-
-  it('keeps to the month it is, whatever month the trees and the rivers show', async () => {
-    cityTime(15);
-    await mount(DESKTOP, { mountain });
-    pick('Month', 'Jan');
-    expect(described(row())).toBe('In the clouds.');
-    cityTime(15, 1);
-    act(() => void vi.advanceTimersByTime(60_000));
-    expect(described(row())).toBe('Only a few clouds around the top.');
-  });
-
-  it('is one click away, also from phones, whose menu makes way for it', async () => {
-    await mount(DESKTOP, { mountain });
-    click('Go there');
-    expect(flyTo).toHaveBeenCalledExactlyOnceWith({ lat: 1.5, lng: 2.5, zoom: 15 });
-    expect(shown()).toBe(true);
-    await mount(PHONE, { mountain });
-    click('Menu');
-    click('Go there');
-    expect(flyTo).toHaveBeenCalledTimes(2);
-    expect(shown()).toBe(false);
-  });
-
-  describe('with rain on its slopes', () => {
-    const river = { name: { en: 'Sample River' }, view: { lat: 3.5, lng: 4.5, zoom: 17 } };
-    const wet = { mountain: { ...mountain, rain: { river, source: 'Synthetic' } } };
-    const RISING = 'The Sample River is rising in the city.';
-    const status = () => container.querySelector('p[role=status]')?.textContent;
-
-    it('has it rain, tells how it goes on, and from then on shows the river', async () => {
-      cityTime(12);
-      await mount(DESKTOP, wet);
-      expect(described(row())).toBe('In the clouds.');
-      focus(button('Let it rain'));
-      click('Let it rain');
-      expect(rainOnMountain).toHaveBeenCalledOnce();
-      expect(flyTo).toHaveBeenLastCalledWith({ lat: 1.5, lng: 2.5, zoom: 15 });
-
-      skyChanged({ rain: 'darkening' });
-      expect(described(row())).toBe('The clouds are getting dark.');
-      expect(button('Let it rain').title).toBe('It is about to rain there.');
-      click('Let it rain');
-      expect(rainOnMountain).toHaveBeenCalledOnce();
-      expect(flyTo).toHaveBeenCalledOnce();
-      // One button that is always the next thing to do, so whoever is at it stays there.
-      const next = button('Let it rain');
-      for (const [rain, note] of [
-        ['raining', 'It rains on the slopes. The river in the city rises in a minute.'],
-        ['rising', RISING],
-        ['high', 'The Sample River stands high, brown with mud.'],
-        ['sinking', 'The Sample River is going down again.'],
-      ] as const) {
-        skyChanged({ rain });
-        expect(described(row())).toBe(note);
-        expect(button('See the river')).toBe(next);
-        expect(document.activeElement).toBe(next);
-        click('See the river');
-        expect(flyTo).toHaveBeenLastCalledWith(river.view);
-      }
-      expect(flyTo).toHaveBeenCalledTimes(5);
-      skyChanged({ rain: null });
-      expect(described(row())).toBe('In the clouds.');
-      click('Let it rain');
-      expect(rainOnMountain).toHaveBeenCalledTimes(2);
-    });
-
-    it('says why it cannot rain: in a storm, with reduced motion and before its clouds come', async () => {
-      await mount(DESKTOP, wet);
-      pick('Rain', 'Storm');
-      const rains = () => {
-        click('Let it rain');
-        return button('Let it rain').ariaDisabled === 'false';
-      };
-      expect(rains()).toBe(false);
-      expect(button('Let it rain').title).toBe('The storm brings rain by itself.');
-      pick('Wind', 'Live');
-      mediaChanged({ reduced: true });
-      expect(rains()).toBe(false);
-      const STILL = 'No rain while your system asks for reduced motion.';
-      expect(button('Let it rain').title).toBe(STILL);
-      expect(described(row())).toContain(STILL);
-      mediaChanged({ reduced: false });
-      const { schedule } = eventFixtures[0]!;
-      const [title, route] = [{ en: 'Boats' }, [[0, 0], [1, 0]] as [number, number][]]; // prettier-ignore
-      const onRiver = { id: 'boats', kind: 'fluvial', status: 'draft', title, route, length_m: 100, schedule } as const; // prettier-ignore
-      const boats = { ...run(), id: 'boats' };
-      act(() => useUiStore.setState({ processions: [onRiver], procession: boats }));
-      expect(rains()).toBe(false);
-      expect(described(row())).toContain('No rain while the procession is on the river.');
-      act(() => useUiStore.setState({ procession: null }));
-      skyChanged({ clouds: false });
-      expect(rains()).toBe(false);
-      expect(button('Let it rain').title).toBe('Its clouds have not loaded.');
-      expect(rainOnMountain).not.toHaveBeenCalled();
-      skyChanged({ clouds: true });
-      expect(rains()).toBe(true);
-    });
-
-    it('tells whoever has the menu closed that the river rises, as on phones', async () => {
-      await mount(PHONE, wet);
-      click('Menu');
-      click('Let it rain');
-      expect(shown()).toBe(false);
-      skyChanged({ rain: 'raining' });
-      expect(status()).toBeUndefined();
-      skyChanged({ rain: 'rising' });
-      expect(status()).toBe(RISING);
-      focus(button('See the river'));
-      click('See the river');
-      expect(flyTo).toHaveBeenLastCalledWith(river.view);
-      // It goes once the river is in sight, and comes back away from it.
-      const look = (camera: CameraState) => act(() => useAtlasStore.getState().initCamera(camera));
-      look({ ...river.view, lat: river.view.lat + 0.0005 });
-      expect(status()).toBeUndefined();
-      look({ ...river.view, zoom: 14 });
-      expect(status()).toBe(RISING);
-      look({ ...river.view, lat: river.view.lat + 0.01 });
-      expect(status()).toBe(RISING);
-      // The open menu says it itself.
-      click('Menu');
-      expect(status()).toBeUndefined();
-      expect(described(row())).toBe(RISING);
-      click('See the river');
-      expect(shown()).toBe(false);
-      focus(button('See the river'));
-      skyChanged({ rain: 'high' });
-      expect(status()).toBeUndefined();
-      expect(document.activeElement).toBe(map);
-    });
-
-    it('shows where the brown river runs into a clear one, while it is brown', async () => {
-      const meets = { name: { en: 'Clear River' }, view: { lat: 3, lng: 4, zoom: 17 } };
-      const rain = { ...wet.mountain.rain, meets };
-      await mount(DESKTOP, { mountain: { ...mountain, rain } });
-      for (const now of [null, 'raining'] as const) {
-        skyChanged({ rain: now });
-        expect(has('See the rivers mix')).toBe(false);
-      }
-      for (const now of ['rising', 'high', 'sinking'] as const) {
-        skyChanged({ rain: now });
-        click('See the rivers mix');
-        expect(flyTo).toHaveBeenLastCalledWith(meets.view);
-      }
-    });
-
-    it('is left out for a mountain without it', async () => {
-      await mount(DESKTOP, { mountain });
-      expect(has('Go there')).toBe(true);
-      expect(has('Let it rain')).toBe(false);
-    });
-  });
-
-  it('shows its falls, by name if there is more than one', async () => {
-    const fall = (name: string, lat: number): MountainFall => ({
-      name: { en: name },
-      lip: [2.5, lat],
-      pool: [2.5, lat],
-      out: [2.5, lat],
-      half: [5, 5],
-      view: { lat, lng: 2.5, zoom: 20 },
-      source: 'Synthetic',
-    });
-    const [one, two] = [fall('Upper Falls', 1.4), fall('Lower Falls', 1.3)];
-    await mount(PHONE, { mountain: { ...mountain, falls: [one] } });
-    click('Menu');
-    click('See the falls');
-    expect(flyTo).toHaveBeenLastCalledWith(one.view);
-    expect(shown()).toBe(false);
-    await mount(DESKTOP, { mountain: { ...mountain, falls: [one, two] } });
-    expect(has('See Upper Falls')).toBe(true);
-    click('See Lower Falls');
-    expect(flyTo).toHaveBeenLastCalledWith(two.view);
-  });
-
-  it('has no line in a city without one, nor in the years before the map', async () => {
-    await mount(DESKTOP);
-    expect(has('Go there')).toBe(false);
-    await mount(DESKTOP, { mountain });
-    expect(has('Go there')).toBe(true);
-    act(() => {
-      timelineControls.configure('test', true);
-      useTimelineStore.setState({ history: historyFixture, status: 'ready' });
-    });
-    act(() => timelineControls.toStop(1));
-    expect(has('Go there')).toBe(false);
-  });
+  expect(tabs()).toContain('Explore');
+  act(() => timelineControls.toStop(1));
+  expect(tabs()).not.toContain('Explore');
 });
 
 it('asks for the coordinates, and copies a link to the view on screen', async () => {

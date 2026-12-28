@@ -272,6 +272,19 @@ describe('how it burns', () => {
     expect(alone).toBeLessThan(200);
   });
 
+  it("is put out by a visitor's cloud right over it, and not by one beside it", () => {
+    const { burn, run, now } = city([houseAt(8)]);
+    const blaze = burn(FIRES.smokes + 25);
+    const cloud = { id: 1, at: blaze.house.at, radiusM: 14, rain: 1, wet: 1 };
+    const [lng, lat] = blaze.house.at;
+    now.bursts = [{ ...cloud, at: [lng, lat + 30 / 111_320] }];
+    const { heat } = blaze;
+    run(5);
+    expect(blaze.heat).toBeGreaterThanOrEqual(heat);
+    now.bursts = [cloud];
+    expect(run(400, () => blaze.out !== undefined)).toBeLessThan(40);
+  });
+
   it('eats up the roof and goes out by itself where nobody comes', () => {
     const { burn, run } = city();
     const blaze = burn(30);

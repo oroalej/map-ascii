@@ -1016,12 +1016,13 @@ export class JunctionTable {
   /**
    * Where two junctions are close together some may hold one and wait for the other, each for the
    * next, and nobody moves any more. A line truck gets out of that, as whoever has not set off yet
-   * leaves it the way.
+   * leaves it the way. So does a truck that a visitor has called: something that long never finds the
+   * room it needs beyond a busy corner, as ever new motorcycles take it.
    */
   private wave(groups: ReadonlyMap<string, readonly Hold[]>): void {
     this.waved.clear();
     for (const [m, records] of this.records) {
-      if (m.vehicle !== 'linetruck') continue;
+      if (m.vehicle !== 'linetruck' && !m.service?.goes) continue;
       const holds = [...records.values()];
       if (!holds.some((r) => r.atLine === true && this.over(r))) continue;
       this.waved.add(m);

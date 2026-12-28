@@ -7,7 +7,6 @@ const CITY = [123.18, 13.62] as const;
 const TIDE: TideConfig = {
   lag: 7,
   reach: { at: [...CITY], full: 4000, none: 7500 },
-  river: { name: { en: 'River' }, view: { lat: 13.62, lng: 123.18, zoom: 19 } },
   source: 'Synthetic',
 };
 const HOUR = 3_600_000;
@@ -72,7 +71,6 @@ describe('the city’s currents', () => {
   it('has no tide in a city without one', () => {
     const them = new Currents();
     after(them, out, 1);
-    them.turn();
     expect(them.tide).toBeUndefined();
     expect(them.at(CITY)).toBe(RUNS.river);
   });
@@ -87,52 +85,19 @@ describe('the city’s currents', () => {
     expect(far).toBeCloseTo(0);
     expect(new Currents().stands(CITY)).toBeCloseTo(0);
   });
-  it('is turned by the visitor within half a minute, and back again', () => {
-    const them = new Currents(TIDE);
+  it('takes a while to come to another hour, and none with reduced motion', () => {
+    const [them, still] = [new Currents(TIDE), new Currents(TIDE)];
     after(them, out, 1);
-    expect(them.tide).toBe('falling');
-    expect(them.at(CITY)).toBeGreaterThan(RUNS.river);
-    them.turn();
-    after(them, out, 1, 1);
+    still.update({ clock: 1, moment: out, year }, true);
+    expect([them.tide, still.tide]).toEqual(['falling', 'falling']);
+    const comesIn = new Date(+out + 6.21 * HOUR);
+    after(them, comesIn, 1, 1);
+    still.update({ clock: 2, moment: comesIn, year }, true);
     // Not all at once.
-    expect(them.at(CITY)).toBeGreaterThan(0.2);
-    after(them, out, 32, 2);
-    expect(them.tide).toBe('turned');
-    expect(them.at(CITY)).toBeLessThan(-0.2);
+    expect(them.at(CITY)).toBeGreaterThan(still.at(CITY) + 0.2);
+    after(them, comesIn, 32, 2);
+    expect(them.at(CITY)).toBeCloseTo(still.at(CITY), 1);
     // Upstream of where it gets to, nothing of that is felt.
     expect(them.at([CITY[0], CITY[1] + 0.1])).toBe(RUNS.river);
-    them.turn();
-    after(them, out, 32, 34);
-    expect(them.tide).toBe('falling');
-  });
-  it('turns the river round at any hour, but not against rain from the mountain', () => {
-    for (let hour = 0; hour < 12.4; hour += 0.5)
-      for (const level of [-1, 0, 1]) {
-        const them = new Currents(TIDE);
-        const moment = new Date(HIGH + hour * HOUR);
-        const scene = { clock: 0, moment, year: { river: level } };
-        them.update(scene, true);
-        const before = Math.sign(them.at(CITY));
-        them.turn();
-        them.update(scene, true);
-        expect(Math.sign(them.at(CITY))).toBe(-before);
-        them.update({ ...scene, rush: 1 }, true);
-        expect(them.tide).toBe('washed');
-        them.turn();
-        them.update({ ...scene, rush: 1 }, true);
-        expect(them.at(CITY)).toBeGreaterThan(0);
-      }
-  });
-  it('is the moon’s again at another hour, and at once with reduced motion', () => {
-    const them = new Currents(TIDE);
-    after(them, out, 1);
-    them.turn();
-    after(them, out, 32, 1);
-    const later = new Date(+out + 1.5 * HOUR);
-    after(them, later, 32, 33);
-    expect(them.tide).toBe('falling');
-    them.turn();
-    them.update({ clock: 65, moment: later, year }, true);
-    expect(them.tide).toBe('turned');
   });
 });

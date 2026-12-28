@@ -39,8 +39,6 @@ beforeEach(() => {
       getRain: () => undefined,
       isDark: () => true,
       getMountainRain: () => null,
-      canRainOnMountain: () => true,
-      getTide: () => 'washed',
     } as unknown as Atlas,
   });
   useLifeStore.setState({ enabled: true, time: 'live', wind: 'live', rain: 'live', season: 'auto', month: undefined }); // prettier-ignore

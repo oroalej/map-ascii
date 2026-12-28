@@ -6,7 +6,9 @@ import type { DialogueWork, EmojiMood } from '@atlas/shared';
 import type { Towing, Wreck } from './crash-look';
 import type { CrashStreet, Drive, Spot, Stand } from './crash-street';
 import { sirenBeacon, type Beacon } from './emergency';
+import { LookOut } from './in-the-way';
 import { hazard } from './lamps';
+import type { PedestrianView } from './pedestrians';
 import { walkFlap, type PersonLook, type PersonPose } from './people';
 import { drawSeedOf, sample } from './random';
 import type { Mover, VisibleAgent } from './simulate';
@@ -62,6 +64,15 @@ export class Car {
   get tail() {
     return this.stand.along - (this.way * this.long) / 2;
   }
+  /** How far it can go on, m, until somebody is before it. */
+  room(dt: number, street: CrashStreet, people: PedestrianView): number {
+    const { drive, long, wide } = this;
+    if (!drive) return Infinity;
+    const { speed, left, ahead } = drive;
+    const bumper = (by: number) => street.bumper(drive.stand(long, by), long, ahead);
+    return this.looks.room(dt, street.place.life, people, bumper, { long, wide, speed, left });
+  }
+  private readonly looks = new LookOut();
   step(dt: number, room: number): void {
     const { drive } = this;
     if (!drive) return;

@@ -1,14 +1,15 @@
 /**
  * The visitor's little rain cloud (SPEC.md §4 "Holds"). It grows where the ground is held, follows
  * the pointer from then on, and rains on whatever is under it until a click sends it off. The ground
- * it has rained on stays wet behind it, and dries.
+ * it has rained on stays wet behind it, and dries. Others are parked with a click (§4 "Set off"): each
+ * rains over its own place until a click sends it off.
  */
 import { characterMeters } from './ink';
 import { ramp } from '../characters';
 import { MOST_BURSTS, type Cloudburst } from '../life/cloudburst';
 import { clamp } from '../math';
 import type { WindNow } from '../life/wind';
-import { CLEARS, type CloudLook, drawCloud, drawDrops } from './cloud-art';
+import { CLEARS, type CloudLook, coversPlace, drawCloud, drawDrops } from './cloud-art';
 import type { LiveTouch } from './touches';
 
 type Place = readonly [number, number];
@@ -18,6 +19,8 @@ const LITTLE_CLOUD = {
   /** How far round the pointer it rains: so many characters, within so many meters. */
   characters: 11,
   meters: [6, 28],
+  /** One that is parked rains on a whole house, at least. */
+  parked: 14,
   /** From the first drops to the full rain, and how long that takes to stop. */
   starts: [0.35, 0.9],
   stops: 0.6,
@@ -42,8 +45,13 @@ const LITTLE_CLOUD = {
   step: 0.25,
 } as const;
 
+/** So many can be parked: the drawings know the round of each, the one at the pointer and its wet ground. */
+export const MOST_PARKED = MOST_BURSTS - 2;
+
 type Cloud = {
   id: number;
+  /** Whether it stays where it is. */
+  parked?: true;
   at: Place;
   radiusM: number;
   age: number;
@@ -83,8 +91,9 @@ function radiusAt([lng, lat]: Place, zoom: number) {
   return clamp(LITTLE_CLOUD.characters * characterMeters({ at: [lng, lat] }, { zoom })[0], least, most); // prettier-ignore
 }
 
-const rainOf = ({ age, gone = 0, there }: Cloud) =>
-  there * ramp(age, LITTLE_CLOUD.starts) * (1 - ramp(gone, [0, LITTLE_CLOUD.stops]));
+/** The one at the pointer rains only where it shows; one that is parked goes on without anybody near. */
+const rainOf = ({ age, gone = 0, there, parked }: Cloud) =>
+  (parked ? 1 : there) * ramp(age, LITTLE_CLOUD.starts) * (1 - ramp(gone, [0, LITTLE_CLOUD.stops]));
 
 const NONE: readonly Cloudburst[] = [];
 
@@ -98,7 +107,7 @@ export class LittleClouds {
   private wind: WindNow | undefined;
 
   private get out(): Cloud | undefined {
-    return this.clouds.find(({ gone }) => gone === undefined);
+    return this.clouds.find(({ gone, parked }) => gone === undefined && !parked);
   }
   /** Whether one is out, wherever the map shows it or not. */
   get isOut() {
@@ -118,6 +127,45 @@ export class LittleClouds {
     if (this.out) return;
     const id = ++this.serial;
     this.clouds.push({ id, at, radiusM: radiusAt(at, zoom), age: 0, gone: undefined, there: 1, goes: [0, 0], rains: ++this.serial, known: 0 }); // prettier-ignore
+  }
+
+  /** One that stays over a place: `full` where there are as many as there may be. */
+  park(at: Place, zoom: number): 'parked' | 'full' {
+    if (this.parked.length >= MOST_PARKED) return 'full';
+    const radiusM = Math.max(LITTLE_CLOUD.parked, radiusAt(at, zoom));
+    this.clouds.push({ id: ++this.serial, parked: true, at, radiusM, age: 0, gone: undefined, there: 1, goes: [0, 0], rains: ++this.serial, known: 0 }); // prettier-ignore
+    return 'parked';
+  }
+  private get parked() {
+    return this.clouds.filter(({ gone, parked }) => parked && gone === undefined);
+  }
+  /** The parked one over a place, or raining on it: the last to come, where there are more. */
+  private parkedOver(at: Place) {
+    return [...this.parked].reverse().find((cloud) => {
+      const [east, south] = between(cloud.at, at).map((far) => far / cloud.radiusM) as [
+        number,
+        number,
+      ];
+      return Math.hypot(east, south) <= 1 || coversPlace({ ...cloud, rain: 0 }, east, south);
+    });
+  }
+  /** Whether one is parked there, to be seen. */
+  isParked(at: Place) {
+    return (this.parkedOver(at)?.there ?? 0) > 0;
+  }
+  /** Sends off the one that is parked over a place. Where it was, or undefined where there is none. */
+  unpark(at: Place): Place | undefined {
+    const cloud = this.parkedOver(at);
+    if (cloud) cloud.gone = 0;
+    return cloud?.at;
+  }
+  /** Sends off all that are parked. */
+  unparkAll() {
+    for (const cloud of this.parked) cloud.gone = 0;
+  }
+  /** Without a trace: the one at the pointer, but none that is parked. */
+  drop() {
+    this.clouds = this.clouds.filter((cloud) => cloud !== this.out);
   }
 
   /** Sends off the one that is out. Where it was, or undefined where none is to be seen. */
@@ -142,13 +190,14 @@ export class LittleClouds {
       cloud.known += dt;
       if (cloud.gone !== undefined) cloud.gone += dt;
       const fade = dt / LITTLE_CLOUD.hides;
-      const target = shows ? aim : undefined;
+      const stays = cloud.parked && cloud.gone === undefined,
+        target = shows && !stays ? aim : undefined;
       // Out of sight it is wherever it will show again.
       const jumps = cloud.gone === undefined && !cloud.there && target;
       if (jumps) cloud.at = jumps;
       cloud.there = clamp(cloud.there + (shows ? fade : -fade), 0, 1);
       const share = 1 - Math.exp(-dt / LITTLE_CLOUD.follows);
-      if (cloud.gone === undefined) cloud.radiusM += (radiusAt(cloud.at, zoom) - cloud.radiusM) * share; // prettier-ignore
+      if (cloud.gone === undefined && !stays) cloud.radiusM += (radiusAt(cloud.at, zoom) - cloud.radiusM) * share; // prettier-ignore
       const blown = LITTLE_CLOUD.drift * wind.strength * cloud.radiusM * dt;
       const goes: [number, number] =
         cloud.gone !== undefined
@@ -156,7 +205,7 @@ export class LittleClouds {
           : target && !jumps
             ? (between(cloud.at, target).map((far) => far * share) as [number, number])
             : [0, 0];
-      cloud.at = moved(cloud.at, goes);
+      if (!stays) cloud.at = moved(cloud.at, goes);
       if (dt)
         cloud.goes = cloud.goes.map(
           (was, i) => was + (goes[i]! / cloud.radiusM / dt - was) * Math.min(1, 2 * share),
@@ -172,7 +221,8 @@ export class LittleClouds {
     const rain = rainOf(cloud);
     if (rain <= 0) return;
     const { radiusM } = cloud;
-    const near = LITTLE_CLOUD.apart * radiusM;
+    // One that is parked has a round to itself (`bursts`).
+    const near = cloud.parked ? 0.01 : LITTLE_CLOUD.apart * radiusM;
     let [round, closest]: [Wet | undefined, number] = [undefined, near];
     for (const one of this.ground) {
       // After a zoom it rains on more ground than that, or on less.
@@ -181,6 +231,8 @@ export class LittleClouds {
       if (far < closest) [round, closest] = [one, far];
     }
     if (!round || cloud.known > LITTLE_CLOUD.again) [cloud.rains, cloud.known] = [++this.serial, 0];
+    if (!round && cloud.parked)
+      this.ground.push((round = { id: ++this.serial, at: cloud.at, radiusM, wet: 0 }));
     if (!round) {
       // One it has only brushed goes along with it: there is nothing to see of that yet.
       round = this.ground.find(({ wet }) => wet < LITTLE_CLOUD.brushed);
@@ -227,12 +279,19 @@ export class LittleClouds {
   bursts(): readonly Cloudburst[] {
     if (!this.clouds.length && !this.ground.length) return NONE;
     const falls = this.clouds.map((cloud) => {
-      const { rains: id, at, radiusM } = cloud;
-      return { id, at, radiusM, rain: rainOf(cloud), wet: 0 };
+      const { rains: id, at, radiusM } = cloud,
+        // What falls from one that is parked and what lies under it are one round.
+        under = cloud.parked && this.ground.find((round) => round.at === at);
+      return { id, at, radiusM, rain: rainOf(cloud), wet: under ? under.wet : 0, under };
     });
     const raining = falls.filter(({ rain }) => rain > 0).slice(-MOST_BURSTS);
-    const wet = this.ground.map((round) => ({ ...round, rain: 0 }));
-    return [...raining, ...wet.slice(Math.max(0, wet.length + raining.length - MOST_BURSTS))];
+    const wet = this.ground
+      .filter((round) => !raining.some(({ under }) => under === round))
+      .map((round) => ({ ...round, rain: 0 }));
+    return [
+      ...raining.map(({ under: _, ...falls }) => falls),
+      ...wet.slice(Math.max(0, wet.length + raining.length - MOST_BURSTS)),
+    ];
   }
 
   clear() {

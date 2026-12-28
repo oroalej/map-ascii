@@ -326,9 +326,9 @@ export class TileLife {
     return from < VEHICLES[m.vehicle!].length / 2 + EMERGENCY.outOfCornerM;
   }
   aside?: StepAside;
-  /** Someone standing about at a place steps aside for a while, or for good. */
-  shoo(g: Gatherer, returns = true) {
-    (this.aside ??= new StepAside()).ask(g, this.time, returns);
+  /** Someone standing about at a place steps aside for a while, or for good, `around` what stands there. */
+  shoo(g: Gatherer, returns = true, around?: Body) {
+    (this.aside ??= new StepAside()).ask(g, this.time, returns, around);
   }
   emergencyRouter?: EmergencyRouter;
   /** Projection is local to this owner; geographic state survives seams and zoom changes. */
@@ -1165,6 +1165,8 @@ export class TileLife {
 
   /** Its potholes, where the pack has them and it is known where they are (potholes.ts). */
   holes?: HoleLanes | undefined;
+  /** Who runs into whom, as they brake too late (life/crash-pair.ts). */
+  rams?: ReadonlyMap<Mover, Mover> | undefined;
   /** Its speed humps, if it has any (humps.ts). */
   readonly humps?: Humps;
 

@@ -219,6 +219,9 @@ const curbClearance = (person: Mover): number =>
     }),
   );
 
+/** Where somebody waits for a ride. */
+const RIDES: ReadonlySet<Site['kind']> = new Set(['curb', 'stop', 'terminal']);
+
 const curbSite = (spot: CurbSpot, capacity: number, facing?: Site['facing']): Site => ({
   ...spot,
   kind: 'curb',
@@ -1384,6 +1387,9 @@ export class LocalScenes {
   ) {
     if (visit.blocked >= RECOVERY.visitReturnSeconds && visit.state !== 'return') {
       if (!visit.returnPending) this.requestReturn(m, visit);
+      // On a crossing it waits until they are over it. Up against a vehicle that stands there for
+      // them they never would be: then they turn round where they are.
+      else if (visit.blocked >= 2 * RECOVERY.visitReturnSeconds) this.returning(m, visit);
     } else if (
       visit.blocked >= (visit.retryAt ?? RECOVERY.returnReplanSeconds) &&
       visit.state === 'return'
@@ -2898,6 +2904,11 @@ export class LocalScenes {
     return (
       !!stop && this.fromStop(m, stop.site) <= Math.min(this.curbReach(m), stop.from ?? Infinity)
     );
+  }
+  /** Those who stand at the curb for a ride, unless one is pulling over for them. */
+  *atCurb(): Generator<Mover> {
+    for (const [m, { state, site }] of this.visits)
+      if (state === 'wait' && RIDES.has(site.kind) && !this.bound(site)) yield m;
   }
   hidden(m: Mover): boolean {
     const state = this.visits.get(m)?.state;

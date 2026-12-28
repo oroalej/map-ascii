@@ -88,6 +88,7 @@ export function createInlineHost(
           hold: undefined,
           repair: undefined,
           fires: undefined,
+          orders: undefined,
           tapFrame: undefined,
           throngRun: undefined,
         };

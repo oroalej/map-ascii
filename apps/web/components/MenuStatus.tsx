@@ -5,11 +5,10 @@ import { mapCanvas, useFocusReturn } from '@/lib/focus';
 import { useLifeStore } from '@/state/life';
 import { usePastShown } from '@/state/timeline';
 import { useUiStore } from '@/state/ui';
-import { useMountainRain } from '@/state/weather';
 import { EventStatus } from './EventStatus';
 import { useChanged, type ChangedProps } from './menu-changes';
+import { RiverStatus } from './RiverStatus';
 import { ToolStatus } from './ToolStatus';
-import { goToWater, RAINS, useAtRiver, type River } from './MountainRow';
 import styles from './MapMenu.module.css';
 
 /** What the menu was left at that isn't the city now, and the way back. */
@@ -28,25 +27,6 @@ function BackToLive({ labels, onLive }: { labels: readonly string[]; onLive: () 
       <p>Showing {labels.join(' · ')}</p>
       <button type="button" className={styles.button} onClick={onLive}>
         Back to live
-      </button>
-    </div>
-  );
-}
-
-/** The river that rises in the city, a minute after it rained on the mountain, until it is in sight. */
-function RiverStatus({ river }: { river: River }) {
-  const rises = useMountainRain() === 'rising';
-  return useAtRiver(river) || !rises ? null : <RisingRiver river={river} />;
-}
-
-function RisingRiver({ river }: { river: River }) {
-  const ref = useRef<HTMLDivElement>(null);
-  useFocusReturn(ref, mapCanvas);
-  return (
-    <div className={styles.status} ref={ref}>
-      <p role="status">{RAINS.rising(river.name.en!)}</p>
-      <button type="button" className={styles.button} onClick={() => goToWater(river)}>
-        See the river
       </button>
     </div>
   );
