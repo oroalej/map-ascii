@@ -59,6 +59,7 @@ import { ScreensState } from './screens';
 import { ClicksState } from './clicks';
 import { HoldsState } from './holds';
 import { JumpState } from './jump';
+import { PartingState } from './parting';
 import { OrdersState } from './orders';
 import { StrikesState } from './strike-state';
 import { ToolsState } from './tools';
@@ -128,6 +129,8 @@ export class AtlasState {
   readonly clicks: ClicksState;
   /** A press that stays put: petting, lifting, a brownout or a little cloud. */
   readonly holds: HoldsState;
+  /** The trees whose leaves are aside for the mouse. */
+  readonly parting = new PartingState();
   /** What a click sets off, once the visitor has chosen that. */
   readonly tools: ToolsState;
   readonly orders: OrdersState;

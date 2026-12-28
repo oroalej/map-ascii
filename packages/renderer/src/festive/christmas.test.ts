@@ -119,6 +119,19 @@ it('has bulbs round the roofs of some houses, by night and with power', () => {
   expect(drawn(christmas(), night({ tiles: houses, dark: () => true }), wide).count('*o')).toBe(0);
 });
 
+it('puts the bulbs inside a tree aside with its leaves, but not those at its rim', () => {
+  const record = { kind: 'decorated-canopy', at: place(100, 50), radius_m: 12, seed: 5 };
+  const tree = { kind: 'season-installation', record } as unknown as StreetFixture;
+  const bulbs = (...parted: NonNullable<FestiveFrame['parted']>) =>
+    drawn(christmas(), night({ tiles: [], fixtures: [tree], parted }), wide).count('*+o.');
+  const all = bulbs();
+  const half = bulbs({ at: place(100, 50), share: 0.5 });
+  const rim = bulbs({ at: place(100, 50), share: 1 });
+  expect([all > half, half > rim, rim > 0]).toEqual([true, true, true]);
+  // The tree beside it is another one.
+  expect(bulbs({ at: place(104, 50), share: 1 })).toBe(all);
+});
+
 it('keeps those bulbs on roofs that lean', () => {
   const life = new LifeBuilder();
   for (let i = 0; i < 24; i++) life.roof(`house/${i}`, [box(96, 60, 8, 8)], at(100 + i / 9, 64), 6);

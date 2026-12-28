@@ -158,6 +158,7 @@ export const stepFestive = (atlas: AtlasState, wind: WindNow) => {
     tiles: people.lifeInputs,
     homes: atlas.street.fireworkSites,
     dark: atlas.mains.isDark,
+    parted: atlas.parting.trees?.all,
   });
 };
 

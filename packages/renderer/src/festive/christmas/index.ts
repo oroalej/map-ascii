@@ -79,6 +79,13 @@ const HUNG: ReadonlySet<string> = new Set(['christmas-tree', 'light-string']);
 /** A number for a lamp's lantern, of the few meters it hangs in: lamps have only some 30 seeds. */
 const keyOf = ([lng, lat]: LngLat) => Math.round(lng * 2e4) * 1e7 + Math.round(lat * 2e4);
 
+/** How far the leaves of a tree are aside for the mouse, 0-1. */
+const asideAt = (stage: Stage, { parted }: FestiveFrame, x: number, y: number) =>
+  parted?.find(({ at, wood }) => {
+    const [east, south] = stage.spot([...at]);
+    return !wood && Math.hypot(east - x, south - y) < 1;
+  })?.share ?? 0;
+
 type Wave = { at: LngLat; since: number };
 /** What a click may be on, as it was last drawn: m on the stage. What is `inner` to a ring isn't on it. */
 type Target = {
@@ -281,7 +288,7 @@ class Christmas implements Festivity {
         } else if (record.kind === 'decorated-canopy') {
           const [x, y] = stage.spot([...record.at]);
           const swing = weather.cover ? swung(frame, time, record.seed & 31, 1.6) : undefined;
-          canopy(stage, x, y, record.radius_m, { night, own: record.seed & 31, out, shows: shows(x, y), swing, fails: 0.45 * weather.gale }); // prettier-ignore
+          canopy(stage, x, y, record.radius_m, { night, own: record.seed & 31, out, shows: shows(x, y), swing, fails: 0.45 * weather.gale, open: asideAt(stage, frame, x, y) }); // prettier-ignore
           this.shown.add('christmas-lights');
         } else if (record.kind === 'christmas-tree') {
           const [x, y] = stage.spot([...record.at]);

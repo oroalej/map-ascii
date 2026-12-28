@@ -18,6 +18,7 @@ import { tiltOf } from '../tilt';
 import { fanning } from './fire';
 import { readTapped } from './clicks';
 import { reportOutage, streetsAround } from './mains';
+import { openTreeAt, orItsTree, seenAt } from './parting';
 import type * as TouchModule from '../touch';
 import type { AtlasState } from './state';
 import { STRIKE, type Target } from './strike-state';
@@ -85,7 +86,9 @@ export function callStrike(
   const { modules, picture, cells, year, camera } = atlas;
   const { targets } = picture;
   if (!modules.touch || !targets || !cells.placement) return;
-  const seen = modules.tiltRead?.at([point[0], point[1]]);
+  // The leaves are aside under the mouse, and it is the tree all the same.
+  const open = openTreeAt(atlas, point);
+  const seen = seenAt(atlas, point, open);
   const at = groundAt(atlas, seen?.foot ?? point);
   const reach =
     STRIKES.beside[pointerType === 'mouse' ? 'mouse' : 'touch'] * characterMeters(camera);
@@ -101,14 +104,20 @@ export function callStrike(
   const look = ([aside, ...others]: readonly (readonly [number, number])[]) => {
     if (!aside) return say('none');
     const here = from([aside[0] * reach, aside[1] * reach]);
-    readTapped(atlas, here, targets, (ground) => {
+    readTapped(atlas, here, targets, (found, there) => {
       if (atlas.tools.on !== 'lightning') return;
-      // A crown hides what is under it.
-      if (pole && ground?.kind !== 'crown')
+      const { over, clicked: ground } = orItsTree(atlas, open, here, found, there);
+      // A crown hides what is under it, unless its leaves are aside.
+      if (pole && (over || ground?.kind !== 'crown'))
         waits({ at: pole, does: (now) => hitPole(atlas, pole, now) });
       else if (ground?.kind === 'crown') {
-        const there = modules.surfaces?.treeAt(cells.crownTiles, here, species(atlas), year.nature);
-        const tree = there && modules.touch!.treeOf(ground, there);
+        const stands = modules.surfaces?.treeAt(
+          cells.crownTiles,
+          here,
+          species(atlas),
+          year.nature,
+        );
+        const tree = stands && modules.touch!.treeOf(ground, stands);
         waits({
           at: tree?.at ?? here,
           does(now) {

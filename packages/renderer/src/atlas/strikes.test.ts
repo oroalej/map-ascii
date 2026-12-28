@@ -2,15 +2,21 @@ import { beforeEach, expect, it, vi } from 'vitest';
 import { normalizeFocus } from '../focus';
 import type { AtlasState } from './state';
 import { StrikesState } from './strike-state';
-import { STRIKES, stepStrikes } from './strikes';
+import { callStrike, STRIKES, stepStrikes } from './strikes';
+import { readTapped } from './clicks';
 
 const storm = vi.hoisted(() => ({ strike: undefined as { since: number } | undefined }));
 vi.mock('./weather', () => ({ stormStrike: () => storm.strike, worldWind: () => undefined }));
+const parted = vi.hoisted((): { open: unknown } => ({ open: undefined }));
+vi.mock('./parting', async (original) => ({
+  ...(await original<object>()),
+  ...{ openTreeAt: () => parted.open, seenAt: () => undefined },
+}));
 vi.mock('./clicks', () => ({ readTapped: vi.fn() }));
 vi.mock('./mains', () => ({ reportOutage: vi.fn(), streetsAround: () => [] }));
 vi.mock('./fire', () => ({ fanning: () => undefined }));
 vi.mock('./year', () => ({ species: vi.fn() }));
-vi.mock('./view', () => ({ cssSize: () => ({ width: 800, height: 600 }), groundAt: vi.fn(), view: vi.fn() })); // prettier-ignore
+vi.mock('./view', () => ({ cssSize: () => ({ width: 800, height: 600 }), groundAt: () => [123.2, 13.6], view: vi.fn() })); // prettier-ignore
 
 const AT = [123.2, 13.6] as const;
 function map(calm = 0, { arcs = 0, starts = (_now: number): boolean => false } = {}) {
@@ -139,4 +145,32 @@ it('has no storm’s strike light up halfway through once a visitor’s is over'
   // One that began while this one was on is never seen, and one before or after it is.
   const seen = (struck: number) => !strikes.hides(struck);
   expect([900, 1000, 4000, 4999, 5000].map(seen)).toEqual([true, false, false, false, true]);
+});
+
+it('hits the tree whose leaves are aside under the mouse, and not what is seen under it', () => {
+  const crownGround = vi.fn(() => ({ kind: 'crown' })),
+    treeOf = vi.fn(() => ({ at: [1, 2] }));
+  const click = (there: { kind: string } | undefined, feature: object | null = null) => {
+    vi.mocked(readTapped).mockImplementation((_atlas, _at, _targets, done) =>
+      (done as (...of: unknown[]) => void)(there, feature),
+    );
+    const { atlas, say } = map();
+    Object.assign(atlas, {
+      ...{ tools: { on: 'lightning' }, picture: { targets: {} }, cells: { placement: {} } },
+      ...{ street: { fixtureInputs: [], fixtures: [] }, options: {}, year: {} },
+      interactive: () => false,
+      modules: { touch: { crownGround, treeOf }, surfaces: { treeAt: () => ({}) } },
+    });
+    callStrike(atlas, [400, 300], 'mouse', say);
+    return atlas.strikes.waits.map(({ at }) => at);
+  };
+  const tree = [[1, 2]];
+  expect(click({ kind: 'crown' })).toEqual(tree);
+  expect(click({ kind: 'grass' })).toEqual([]);
+  parted.open = { tree: { high: 9 }, foot: [400, 300] };
+  expect(click({ kind: 'grass' })).toEqual(tree);
+  expect(click(undefined)).toEqual(tree);
+  // A roof that is higher than the tree is over it.
+  expect(click({ kind: 'building' }, { class: 'building', height: 12 })).toEqual([AT]);
+  parted.open = undefined;
 });

@@ -17,6 +17,7 @@ import {
   type TileDraw,
   type View,
   type Weather,
+  metersPerCssPx,
 } from './passes';
 import * as programInfo from './program-info';
 import { classId, classVisibility, groundFlags } from './classes';
@@ -29,6 +30,7 @@ import { themes } from './theme';
 import { themeUniforms } from './theme-uniforms';
 import { normalizeFocus } from './focus';
 import { SHADOW } from './glyphs/select';
+import { PARTED } from './shaders/cell';
 
 it('dims map cells for folklore-only focus and restores the ordinary glyph program on clear', () => {
   const setters = {
@@ -363,6 +365,46 @@ it('uploads the complete ground array to both base and crown draws', () => {
       expect(ground[classId('building_station')]).toBe(1);
       expect(ground[classId('road_major')]).toBe(0);
     }
+  } finally {
+    uniforms.mockRestore();
+  }
+});
+
+it('tells the crowns which trees are open: where in the grid, how exactly, and which', () => {
+  const uniforms = vi.spyOn(programInfo, 'setUniforms').mockImplementation(() => {});
+  const names = ['enable', 'disable', 'depthFunc', 'useProgram', 'bindFramebuffer', 'viewport'];
+  names.push('bindVertexArray', 'readBuffer', 'drawBuffers', 'blitFramebuffer', 'clearBufferfi');
+  const gl = Object.fromEntries(names.map((name) => [name, vi.fn()])) as unknown as GL;
+  const raster = { fbo: {}, width: 83, height: 37 };
+  const targets = { cols: 83, rows: 37, base: raster, subBase: raster, sub: raster } as CellTargets;
+  const programs = { cell: { program: {} } } as unknown as Programs;
+  const placement = placeGrid(view, view.cellDev, 83, 37);
+  const { lng, lat } = view.camera;
+  const open = {
+    at: [lng, lat] as const,
+    share: 0.2,
+    radius: 4,
+    high: 9,
+    raised: 3,
+    tree: 77,
+    key: 'a',
+  };
+  const told = (...parted: (typeof open)[]) => {
+    crownPass(gl, programs, targets, view, placement, [], 0, { from: 0, strength: 0, dir: [1, 0] }, undefined, undefined, parted); // prettier-ignore
+    return uniforms.mock.calls
+      .map(([, { u_parted }]) => u_parted as number[])
+      .filter(Boolean)
+      .at(-1)!;
+  };
+  try {
+    const [col, row, off, tree, ...none] = told(open);
+    expect([col, row]).toEqual(placement.toCell(lng, lat));
+    // Within a meter, by whole characters; the other places are nobody's.
+    expect(off).toBeCloseTo(view.dpr / (metersPerCssPx(view.camera) * view.cellDev.w), 6);
+    expect(tree).toBe(77);
+    expect(none).toEqual(Array.from({ length: PARTED.trees - 1 }, () => [0, 0, 0, -1]).flat());
+    // With none at all the shader doesn't look.
+    expect(told()[2]).toBe(0);
   } finally {
     uniforms.mockRestore();
   }
