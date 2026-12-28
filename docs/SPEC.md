@@ -937,7 +937,7 @@ A "Sound" toggle in the menu, off until the visitor turns it on and remembered i
 - A click on the place's **name** always opens its facts, whoever stands under it. So they are in reach however crowded it is, and so are those of an eatery that is only a name on the map.
 - A building or a statue with facts is what was clicked, not the lamp beside it (but with Tilt the head of one that is seen in front of it is the lamp's), the flags over it or the crowd that fills the street in front of it. In a plaza or on a campus those come first.
 - The mouse shows it beforehand: on somebody, on a lit lamp or on a cloud the place is not lit up and its name doesn't show, and on the rest of it they do. Trees, ponds and what a season has put there don't show it.
-- Under a tree whose leaves are aside (§4 "What is under a tree"), people, animals, vehicles, a lit streetlight and a traffic light take a click on them. Everywhere else inside its outline the tree does, as if it were closed: a place under it neither lights up nor opens its facts, unless its name was clicked.
+- Under a tree whose leaves are aside (§4 "What is under a tree"), people, animals, vehicles, a lit streetlight and a traffic light take a click on them. Everywhere else inside its outline the tree does, as if it were closed: a place under it neither lights up nor opens its facts, unless its name was clicked. A roof higher than the tree, a statue with facts, a billboard and a screen answer for themselves there.
 - Brownout, Fire and the rain cloud take every click before all of this.
 
 **Search**
