@@ -17,6 +17,8 @@ const STANDS = {
   // The ring, as a stamp: from above it is what one sees of the basket.
   ring: ['p', '', ".-.\n( )\n'-'", '()', 'o'],
   bench: ['w', '', '======', '====', '='],
+  // A lamp under the roof.
+  lamp: ['L', '', '(o)', 'o', 'o'],
   // A gas station: a pump from its front and its back, and the curb it stands on.
   pump: ['p', '8y[k]k:k', '+--+\n|88|\n|::|\n|[]|\n+--+', '+--+\n|88|\n+--+', '88'],
   curb: ['s', '/y', '==/=/=', '=/=', '='],

@@ -110,7 +110,6 @@ import { WIND_PRESETS, WIND_VARIATION } from '../life/wind';
 import {
   CROSSING_WALK_PAST_M,
   DEFAULT_ROAD_WIDTH_M,
-  FLOOD,
   SHOP,
   ROAD_SPLIT_CLEARANCE_M,
   LIFE_TILE_MIN_ZOOM,
@@ -1849,9 +1848,6 @@ export function buildTileGeometry(
             }
             if (marker || landmark) addMarkers(p);
             else if (!Number.isFinite(Number(feature.properties.seat_bearing))) addPoint(p, cls);
-            if (landmark && !isRegion && unitMeters && inTileAt(p)) {
-              life.flood(p, FLOOD.pointRadius / 2 / unitMeters);
-            }
             const lit =
               !isRegion && litBy(className, String(feature.properties.kind), !!shopPosition, 0);
             if (lit && lit[0] !== Lit.home) glow?.place(lit, p, 0, hashString(featureId));
@@ -2185,8 +2181,12 @@ export function buildTileGeometry(
         const colored = !!roofColors && !!landmark && !past && !!tile && isRoofBuilding(className) && height > 0; // prettier-ignore
         const tracedAs = tracedColor(feature.properties.roof_color);
         const tagged = !!feature.properties.variant;
-        const open = finest && !isRegion && !past ? openRoof(className, feature.properties, height) : undefined; // prettier-ignore
-        if (open !== undefined) flags |= Flags.open;
+        // One that has no walls has no window, shop's front or home either, nor their light: only a gas
+        // station has lamps.
+        const columned = openRoof(className, feature.properties, height);
+        const shed = columned !== undefined && columned !== Raised.fuel;
+        const open = finest && !isRegion && !past ? columned : undefined;
+        if (columned !== undefined && !past) flags |= Flags.open;
         for (const { polygon, points, triangles, pieces: mapped } of polygons) {
           const outline = polygon[0]!;
           if (open !== undefined)
@@ -2226,7 +2226,7 @@ export function buildTileGeometry(
           if (!isRegion && finest && own && feature.properties.kind === FUEL)
             addForecourt(forecourt(outline, unitMeters!));
           if (ribbons && !isRegion && isBuilding(className) && height > 0)
-            for (const n of wallRecords(polygon, height, EXTENT, frontage >= 0, ownSeed >>> 5)) walls.push(n); // prettier-ignore
+            for (const n of wallRecords(polygon, height, EXTENT, frontage >= 0 && !shed, ownSeed >>> 5)) walls.push(n); // prettier-ignore
           if (
             fireworks &&
             !isRegion &&
@@ -2440,12 +2440,17 @@ export function buildTileGeometry(
           if (isBuilding(className)) addPoint(center, cls);
           // `signedArea` is twice the area.
           const area = (largest.area / 2) * (unitMeters ?? 0) ** 2;
-          if (!isRegion && inTileAt(center) && isHome(className, height, area)) {
+          if (
+            !isRegion &&
+            columned === undefined &&
+            inTileAt(center) &&
+            isHome(className, height, area)
+          ) {
             const own = hashString(featureId) & 0xffffff;
             const empty = overgrowth && !!quarters && !past && isEmpty(own, quarterAt(quarters, ...tileToLngLat(tile!, center)).quarter); // prettier-ignore
             homes.push(id, center.x, center.y, empty ? -own : own, ...wallBox(largest.ring));
           }
-          const lit = !isRegion && height > 0 && litBy(className, String(feature.properties.kind), frontage >= 0, area); // prettier-ignore
+          const lit = !isRegion && height > 0 && !shed && litBy(className, String(feature.properties.kind), frontage >= 0, area); // prettier-ignore
           if (lit) glow?.place(lit, center, area, hashString(featureId), largest.polygon);
           // One mark to a building, on its roof: where its name or its shop is, in the tile that holds
           // that, or else in the middle of its first piece, if neighboring tiles have others.
@@ -2474,15 +2479,8 @@ export function buildTileGeometry(
               // A cross is on a church, not in its grounds.
               isRegion || height > 0,
             );
-          // A landmark is floodlit at night, over its whole footprint (life/lights.ts).
-          if (!isRegion && landmark && inTileAt(center)) {
-            const reach = Math.max(
-              ...largest.ring.map((q) => Math.hypot(q.x - center.x, q.y - center.y)),
-            );
-            life.flood(center, reach);
-          }
           // A shop or market glows while it is open (life/lights.ts), from its tile.
-          if (!isRegion && (className === 'building_market' || frontage >= 0)) {
+          if (!isRegion && (className === 'building_market' || (frontage >= 0 && !shed))) {
             const reach = Math.max(
               ...largest.ring.map((q) => Math.hypot(q.x - center.x, q.y - center.y)),
             );

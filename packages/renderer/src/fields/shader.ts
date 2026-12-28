@@ -16,8 +16,9 @@ import { Front, frontGlsl } from './fronts';
 import { Look } from './farms';
 import { HUT, LAND } from './land';
 import { layGlsl } from './lay-glsl';
-import { HEDGE_TEXEL, hedgeGlsl } from './hedges';
+import { HEDGE_KIND, HEDGE_TEXEL, hedgeGlsl } from './hedges';
 import { mirrorGlsl } from './mirror';
+import { nightGlsl } from './night';
 import { PATCH, STRIP_BITS } from './plots';
 
 /** Half the width of a dike, m: between two plots, and between two farms, where people walk. */
@@ -58,7 +59,7 @@ uniform sampler2D u_plots;
 ${cellHashGlsl}
 ${skyNoiseGlsl}
 ${gustGlsl}
-${mirrorGlsl}
+${mirrorGlsl}${nightGlsl('farms')}
 ${frontGlsl}
 ${rainFrontGlsl}
 ${layGlsl}
@@ -459,6 +460,8 @@ ${rowsGlsl}    vec3 leaf = cane ? mix(vec3(0.6, 0.95, 0.42), vec3(0.42, 0.78, 0.
     color *= mix(earth ? vec3(0.8, 0.66, 0.78) : vec3(0.72, 0.78, 0.8), vec3(1.34, 1.14, 0.82), plot);
   }
 
+  color *= nightOf(look, tone, lampOn(light));
+
   if (${dikesNear}) {
 ${dikesGlsl}    if (path || side || bank || shelf || seam || rim) {
       bool cross_ = (path || bank) && (side || shelf), only = rim && !path && !side && !bank && !shelf && !seam;
@@ -476,7 +479,7 @@ ${dikesGlsl}    if (path || side || bank || shelf || seam || rim) {
   // A hedge stands over the dike it is planted on.
   int leaf_;
   vec3 tint;
-  if (lies.seam > 1.5 && hedgeAt(lies, bytes(patch_ + ivec2(${HEDGE_TEXEL}, 0)).rg, cell, grain, speck, leaf_, tint)) { glyph = leaf_; color = tint; }
+  if (lies.seam > 1.5 && hedgeAt(lies, bytes(patch_ + ivec2(${HEDGE_TEXEL}, 0)).rg, cell, grain, speck, leaf_, tint)) { glyph = leaf_; color = tint * nightOf(${HEDGE_KIND}, 1.0, lampOn(light)); }
   if (behind > -1.0 && u_heat > 0.0) {
     // Tongues of flame along the front, higher here and lower there, and embers in the ash behind it.
     // Each character has a beat of its own, and turns from one brightness to the next without a jump.

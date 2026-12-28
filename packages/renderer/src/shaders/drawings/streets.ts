@@ -156,8 +156,12 @@ int stroke(float off, vec2 n) {
 }
 `;
 
-/** So much brighter quiet ground is right under a lamp, and from how much light of the scene on, to where it is all of that. */
-const QUIET = { lamps: 0.9, lit: [0.38, 0.75] } as const;
+/**
+ * So much brighter quiet ground is right under a lamp, and from how much light of the scene on, to
+ * where it is all of that; and by night, how bright it is at most where no lamp shines, and how many
+ * times the scene's light where one does.
+ */
+const QUIET = { lamps: 0.9, lit: [0.38, 0.75], most: 0.45, gain: 5 } as const;
 
 /** What both, and the fog's (fog.ts), read of the ground, and how they light what they draw. */
 export const placeGlsl = /* glsl */ `
@@ -203,7 +207,11 @@ void look(vec2 at) {
 }
 // Quiet ground, which the moon lights too, and what stands out on it, in the light of the scene. Near a
 // lamp it is brighter still, or its light would look the same from right under it to where it ends.
-vec3 quiet(vec3 ink, float gain) { return moonlit(ink * (clamp(light * gain, 0.35, 1.2) + ${float(QUIET.lamps)} * u_lamps * smoothstep(${QUIET.lit.map(float).join()}, light)), light); }
+vec3 quiet(vec3 ink, float gain) {
+  // What is to stand out by day has no more of the light than the rest of the ground by night.
+  float level = min(clamp(light * gain, 0.35, 1.2), mix(1.2, max(${float(QUIET.most)}, light * ${float(QUIET.gain)}), u_lamps));
+  return moonlit(ink * (level + ${float(QUIET.lamps)} * u_lamps * smoothstep(${QUIET.lit.map(float).join()}, light)), light);
+}
 vec3 clear(vec3 ink) { return ink * clamp(0.35 + light * 1.8, 0.45, 1.1); }
 `;
 
@@ -610,7 +618,9 @@ void main() {
       glyph = concretePart(at, wear, dice, patchy);
       // What nobody has driven on yet is pale all over.
       if (small && glyph == ':') glyph = ((at.x + at.y) & 1) == 0 ? (wear < 0.03 ? ':' : '.') : wear < 0.03 ? '.' : ' ';
-      ink = moonlit(concreteInk(wear) * (wear < 0.03 ? 1.3 : 1.0) * (0.6 + 0.3 * lit) * (0.84 + 0.16 * patchy), light);
+      // By night it is as dark as the rest, but where a lamp shines on it.
+      float shown = mix(0.6 + 0.3 * lit, clamp(0.6 * lit, 0.3, 1.26), u_lamps);
+      ink = moonlit(concreteInk(wear) * (wear < 0.03 ? 1.3 : 1.0) * shown * (0.84 + 0.16 * patchy), light);
     }
     // Under water the grain is gone, but for a glint; where the tires have dried it, it is all there.
     if (damp > 0.0) glyph = slabs && dice < 0.75 ? '.' : dice < 0.3 ? '.' : dice > 0.96 ? ''' : ' ';

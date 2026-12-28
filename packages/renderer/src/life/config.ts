@@ -1735,12 +1735,8 @@ export const TORCH = [
   { ahead: 6.5, radius: 3, strength: 0.4 },
 ] as const;
 
-/**
- * Floodlit landmarks (life/lights.ts): the light washes `spill` m past a landmark's footprint,
- * counted at most `maxRadius` m from its center (a big campus is lit around its heart, not
- * whole), `strength` at its brightest; a point landmark counts as `pointRadius` m across.
- */
-export const FLOOD = { spill: 6, maxRadius: 30, pointRadius: 6, strength: 0.55 } as const;
+/** How bright a wide light that comes from everywhere is at most (life/lights.ts `LampState.flood`). */
+export const FLOOD = { strength: 0.55 } as const;
 
 /**
  * Lit shops and markets (life/lights.ts), while open (shared rhythm.ts `shopHours`); a point shop counts

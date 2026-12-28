@@ -122,7 +122,8 @@ function placeLamps(lamps: readonly VisibleLamp[]): Placed {
     }
     at[i++] = x;
     at[i++] = y;
-    // How far a floodlit wall's light goes. And that of an arc, by which it is as strong as it is.
+    // How far a wide light goes that comes from everywhere. And that of an arc, by which it is as
+    // strong as it is.
     const reach = (lngLatToTile(tile, ...east).x - x) * unit;
     at[i++] = reach;
     at[i++] = by ? (reach / reachOf(SOURCES[by], SEEN.from)) ** 3 : level;

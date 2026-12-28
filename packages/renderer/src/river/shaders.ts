@@ -20,6 +20,7 @@ import { Ground, placeGlsl } from '../shaders/drawings/streets';
 import { drawingGlsl, letters } from '../shaders/drawings';
 import { float } from '../shaders/float';
 import { cellHashGlsl } from '../shaders/hash';
+import { openGlsl } from '../shaders/tilt';
 import { SWELL, swellGlsl } from './swell';
 
 /**
@@ -86,6 +87,7 @@ uniform vec2 u_meterStep;
 uniform vec2 u_slots;
 const vec3 WARM = vec3(1.0, 0.7, 0.3), SCREEN = vec3(0.35, 0.6, 1.0), COOL = vec3(0.82, 0.93, 1.0);
 ${shoreGlsl}
+${openGlsl}
 // The light of a window that is drawn there, on the wall that a house shows to the south and the east.
 vec3 paneAt(ivec2 at) {
   vec4 pick = texelFetch(u_ground, at, 0);
@@ -95,12 +97,12 @@ vec3 paneAt(ivec2 at) {
     : pick.r > ${float(PANES.warm[0])} * pick.b && pick.r > ${float(PANES.warm[1])} * pick.g ? WARM * most : vec3(0.0);
 }
 // The same of the walls it doesn't show, to the north and the west: the rooms behind them are lit by
-// the same bedtimes (shaders/drawings/roofs.ts lampAt).
+// the same bedtimes (shaders/drawings/roofs.ts lampAt). A roof on columns has none.
 vec3 roomAt(vec2 at) {
   vec2 cells = (at + u_shift) / u_cell;
   ivec2 sub = clamp(ivec2(cells * vec2(${SUB.cols}.0, ${SUB.rows}.0)), ivec2(0), textureSize(u_subAttr, 0) - 1);
   vec2 lit = u_lit[int(texelFetch(u_subClass, sub, 0).r * 255.0 + 0.5)];
-  if (lit.x == 0.0 || texelFetch(u_subAttr, sub, 0).r * 255.0 < ${GLEAM.high}) return vec3(-1.0);
+  if (lit.x == 0.0 || texelFetch(u_subAttr, sub, 0).r * 255.0 < ${GLEAM.high} || openAt(sub)) return vec3(-1.0);
   uvec4 id = uvec4(texelFetch(u_subId, sub, 0) * 255.0 + 0.5);
   ivec2 place = ivec2(mod(u_meterOrigin + cells * u_meterStep, ${SKY.wrap}.0) / ${ROOM.size});
   uint room = cellHash(place + ivec2((int(id.a) & ${PAINT_MASK}) * 4096, 0));

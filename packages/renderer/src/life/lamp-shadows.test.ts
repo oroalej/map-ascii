@@ -177,7 +177,7 @@ describe('whose shadows there are', () => {
     const lantern = lamp('lantern');
     expect(shades(4, 0, [lantern], 5)).toEqual([]);
     expect(shades(4, 0, [lantern], 1)).toHaveLength(1);
-    // What floodlit walls give makes the others' fainter all the same.
+    // What comes from everywhere makes the others' fainter all the same.
     const weak = lamp('window', { x: 2.5 });
     expect(shades(0, 0, [weak])).toHaveLength(1);
     expect(shades(0, 0, [weak, { ...flood, candela: 20 }])).toEqual([]);

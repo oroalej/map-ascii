@@ -28,7 +28,7 @@ export const Form = {
   line: 3,
   /** Out of the walls of a house, all round. */
   house: 4,
-  /** What floodlit walls throw back: from everywhere, so nobody has a shadow of it. */
+  /** What comes from everywhere, as a whole installation's light does, so nobody has a shadow of it. */
   soft: 5,
   /** The moon: so far away that all shadows lie the same way. Only for shadows. */
   moon: 6,

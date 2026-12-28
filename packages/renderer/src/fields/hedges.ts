@@ -90,5 +90,7 @@ bool hedgeAt(Lies lies, ivec2 dice_, vec2 cell, float grain, float speck, out in
   return true;
 }
 `;
+/** What stands on the farmland and isn't a crop: named as those are, by a number of its own. */
+export const HEDGE_KIND = 200;
 /** Where a block's texels have its hedges' dice (plots.ts `packBlock`). */
 export const HEDGE_TEXEL = 3 * PATCH.plot + 1;

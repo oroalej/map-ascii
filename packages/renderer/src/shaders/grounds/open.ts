@@ -9,6 +9,7 @@ import { SHADOW } from '../../glyphs/select';
 import { Look } from '../../fields/farms';
 import { CUTS } from '../../grounds/open/harvest';
 import { BENDS, tallGlsl } from '../../fields/stand/heights';
+import { nightGlsl } from '../../fields/night';
 import { gustGlsl } from '../../life/gusts';
 import { strawGlsl } from '../../life/year';
 import { letters } from '../drawings';
@@ -114,7 +115,8 @@ const waveGlsl = /* glsl */ `    vec2 press = pressAt(mid, meters);
     wave = clamp(wave + (speck - 0.5) * 0.25 * wave, 0.0, 1.0) * (corn ? 0.65 : 1.0);
 `;
 
-export const openFragment = letters(/* glsl */ `${fieldGlsl}${soilGlsl}${strawGlsl}
+export const openFragment =
+  letters(/* glsl */ `${fieldGlsl}${soilGlsl}${strawGlsl}${nightGlsl('open')}
 uniform float u_shows;         // a field, a track or a gully
 uniform float u_half;          // half the width of a track, or of a gully with its trees, m
 uniform float u_bed;           // half the width of its bed, m
@@ -196,7 +198,7 @@ ${litGlsl}  float speck = diceOf(hash, 16), other = diceOf(hash, 24);
     put(glyph, mix(quiet(hue, gain), hue * ${float(OPEN_LOOK.sunny)}, sun) * tone * damp, seen);
     return;
   }
-${lookGlsl}  float stain = 0.84 + 0.32 * patchy, dries = 0.0;
+${lookGlsl}  float stain = 0.84 + 0.32 * patchy, dries = 0.0, dark = 1.0;
   if (${EDGE} && !(${is('pale')})) {
     // Nobody mows its edge, which tells it from the field beside it.
     glyph = dice < 0.45 ? '"' : dice < 0.8 ? ',' : ';';
@@ -222,7 +224,8 @@ ${lookGlsl}  float stain = 0.84 + 0.32 * patchy, dries = 0.0;
     glyph = dice < 0.4 ? ':' : dice < 0.8 ? '.' : dice < 0.9 ? ''' : ' ';
     hue = pale * damp;
   } else {
-${waveGlsl}    vec2 bent = length(press) > 0.05 ? press : u_windDir;
+${waveGlsl}    dark = nightOf(look, aged, lampOn(6.2 * light));
+    vec2 bent = length(press) > 0.05 ? press : u_windDir;
     if (${is('lush', 'ripe')}) {
       // Blades beside blades; where a wave goes through they lie over, and show their light side.
       int leans = lies(bent, '~', '|');
@@ -272,7 +275,7 @@ ${waveGlsl}    vec2 bent = length(press) > 0.05 ? press : u_windDir;
       dries = dry ? 0.0 : 0.8;
     }
   }
-  vec3 ink = strawed(mix(quiet(hue, gain), hue * ${float(OPEN_LOOK.sunny)}, sun) * tone * stain, dries * u_straw);
+  vec3 ink = strawed(mix(quiet(hue, gain) * dark, hue * ${float(OPEN_LOOK.sunny)}, sun) * tone * stain, dries * u_straw);
   put(glyph, ink, seen);
 }
 `);
