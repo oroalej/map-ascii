@@ -172,7 +172,12 @@ export class Emerging {
   private room(dt: number, street: CrashStreet, people: PedestrianView, speed: number): number {
     const { long, wide } = this.car;
     const bumper = (by: number) => street.bumper(this.stand(by), long);
-    return this.looks.room(dt, street.place.life, people, bumper, { wide, speed, left: Infinity });
+    return this.looks.room(dt, street.place.life, people, bumper, {
+      long,
+      wide,
+      speed,
+      left: Infinity,
+    });
   }
   /**
    * Goes on for `dt` s, unless somebody drives by and it isn't out yet, or somebody on foot is before

@@ -106,6 +106,15 @@ describe('an accident that somebody calls for', () => {
     expect([crash!.any, crash!.paces.size]).toEqual([false, 0]);
     expect(t.until(() => t.world.service.idle, 90, 0.1)).toBeLessThan(90);
   });
+  it('is over once its cars have gone, and a click works again after as many as there may be', () => {
+    const places = [[220, 300], [380, 300], [220, 460], [380, 460]] as const; // prettier-ignore
+    const states = () => places.map(([x, y]) => call('accident', x, y)?.state);
+    expect(states()).toEqual(['comes', 'comes', 'comes', 'full']);
+    const left = () => (t.world.crash as unknown as { called: unknown[] }).called.length;
+    expect(left()).toBe(3);
+    expect(t.until(() => !left(), 400, 0.1)).toBeLessThan(300);
+    expect(call('accident', 220, 300)).toMatchObject({ state: 'comes' });
+  });
   it('is answered where none can be: no street, or as many as there may be', () => {
     expect(call('accident', 220, 220)).toMatchObject({ state: 'none' });
     call('accident', 220, 300);

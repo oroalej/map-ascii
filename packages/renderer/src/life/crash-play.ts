@@ -188,6 +188,8 @@ export abstract class CrashPlay {
   }
 
   protected leaves(one: Someone) {
+    // Whatever sent them somewhere is done with them too.
+    one.way = [];
     this.people = this.people.filter((other) => other !== one);
   }
 
@@ -361,7 +363,7 @@ export abstract class CrashPlay {
     if (second) this.run(this.boards(second, truck, side));
     yield* this.goes(crew, { along: this.door(truck, 1).along - 0.9, right: side }, this.door(truck, 1)); // prettier-ignore
     this.leaves(crew);
-    yield* this.until(() => !second || !this.people.includes(second), 12);
+    yield* this.until(() => !second || !this.people.includes(second), 20);
     if (second) this.leaves(second);
     yield* this.wait(0.6);
     this.cars.splice(this.cars.indexOf(rear), 1);

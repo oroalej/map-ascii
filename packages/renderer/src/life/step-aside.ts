@@ -4,6 +4,8 @@
  * simulate.ts walks them there like anywhere else, past the same checks.
  */
 import { traitShare } from './gatherer-motion';
+import { dist } from '../math';
+import { ADULT_BODY, bodiesOverlap, type Body } from './occupancy';
 import { POKED } from './pokes';
 import type { Gatherer } from './simulate';
 
@@ -25,6 +27,19 @@ const WAYS = [4, -4, 5, -5, 6, -6, 7, -7, 8, 3, -3, 2, -2, 1, -1, 0].map((n) => 
 /** Whether someone fits where they are put, with a space `minimum` m wide off the road. */
 type Fits = (before: Gatherer, minimum: number) => boolean;
 
+/** Whether the way from one place to another, in tile units, is clear of a body, m. */
+function goesAround(from: Place, to: Place, perMeter: number, body: Body): boolean {
+  const steps = Math.ceil(dist(from, to) / perMeter / 0.2);
+  for (let i = 1; i <= steps; i++) {
+    const [x, y] = (['x', 'y'] as const).map(
+      (k) => (from[k] + ((to[k] - from[k]) * i) / steps) / perMeter,
+    ) as [number, number];
+    if (bodiesOverlap({ ...ADULT_BODY, x, y, hx: to.hx, hy: to.hy }, body)) return false;
+  }
+  return true;
+}
+type Place = Pick<Gatherer, 'x' | 'y' | 'hx' | 'hy'>;
+
 type Shooed = {
   /** Where they stood, and how briskly they walked. */
   x: number;
@@ -36,14 +51,19 @@ type Shooed = {
   asked: boolean;
   /** Whether they come back. */
   returns: boolean;
+  /** What stands there that nothing else keeps them out of. */
+  around?: Body | undefined;
 };
 
 export class StepAside {
   private readonly shooed = new WeakMap<Gatherer, Shooed>();
-  /** Has someone step aside, or further aside, from their next step on; for good without `returns`. */
-  ask(g: Gatherer, clock: number, returns = true) {
+  /**
+   * Has someone step aside, or further aside, from their next step on; for good without `returns`,
+   * and `around` whatever else stands there, in their tile, m.
+   */
+  ask(g: Gatherer, clock: number, returns = true, around?: Body) {
     const { x, y, drive } = this.shooed.get(g) ?? g;
-    this.shooed.set(g, { x, y, drive, back: clock + ASIDE.stay, asked: true, returns });
+    this.shooed.set(g, { x, y, drive, back: clock + ASIDE.stay, asked: true, returns, around });
   }
   /** Whether they are on their way aside just now, and in a hurry. */
   hurries(g: Gatherer): boolean {
@@ -56,7 +76,7 @@ export class StepAside {
     if (own.asked) {
       own.asked = false;
       g.drive = own.drive;
-      own.to = this.spot(g, perMeter, fits);
+      own.to = this.spot(g, perMeter, fits, own.around);
       if (own.to) {
         // They turn on their heel: there may be no room for it bit by bit.
         [g.hx, g.hy] = [own.to.hx, own.to.hy];
@@ -88,7 +108,7 @@ export class StepAside {
     }
   }
   /** Free ground beside someone, on one hand for some and on the other for others. */
-  private spot(g: Gatherer, perMeter: number, fits: Fits): Shooed['to'] {
+  private spot(g: Gatherer, perMeter: number, fits: Fits, around?: Body): Shooed['to'] {
     const before = { ...g };
     const hand = traitShare(g.rank, 6) < 0.5 ? 1 : -1;
     for (const reach of ASIDE.reach)
@@ -106,7 +126,8 @@ export class StepAside {
           turns &&
           fits(turned, POKED.roadM) &&
           // Clear of the walls they stand around, too, or they would walk along them forever.
-          Math.hypot(x - g.cx, y - g.cy) >= g.inner;
+          Math.hypot(x - g.cx, y - g.cy) >= g.inner &&
+          (!around || goesAround(before, g, perMeter, around));
         Object.assign(g, before);
         if (free) return { x, y, hx, hy };
       }
