@@ -428,7 +428,7 @@ type Target = {
   shown: boolean;
   /** Every light of the frame, a row each. */
   lights: WebGLTexture;
-  /** The rows of those that are the same in every frame, and of the moon; and how often they or `still` were others. */
+  /** The rows of those that are the same in every frame, and how often they or `still` were others. */
   rows: Float32Array;
   made: number;
   /** Whether more shines in this frame than those. */
@@ -452,7 +452,7 @@ export function forgetField(programs: Programs) {
 /**
  * What a frame knows of its light: how much there is, a texel a character, and all that shines. And how much
  * of it is of what stands, `still`, which is the same as long as `made` is, and so are the first `same` of
- * those lights and the moon. Nothing else shines unless `moves`.
+ * those lights. Nothing else shines unless `moves`.
  */
 export type Field = {
   field: WebGLTexture;
@@ -529,7 +529,7 @@ export function lightField(
     setChangedUniforms(info, { ...uniforms, u_first: first }, programs.fullUniforms);
     gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, count);
   };
-  // A screen may come on, a lamp's color change, or the moon, while the ground stays as it is.
+  // A screen may come on, or a lamp's color change, while the ground stays as it is.
   const known = target.kept && target.lamps === frame.lamps && target.stays === stays;
   if (!keepRows(target) || !known) target.made++;
   if (!known) {
@@ -554,17 +554,16 @@ export function lightField(
 const CANDELA = 8;
 /** At dusk all lamps come on a little more in every frame. By less than such a share of it nobody can tell. */
 const LITTLE = 0.004;
-/** Whether the rows of the lights that are the same in every frame, and of the moon, still are; remembers them. */
+/** Whether the rows of the lights that are the same in every frame still are; remembers them. */
 function keepRows(target: Target): boolean {
   const count = same * WIDE;
-  let [known, was] = [target.rows.length === count + WIDE, target.rows];
-  const now = (i: number) => list[i < count ? i : MOON_AT * WIDE + i - count]!;
+  let [known, was] = [target.rows.length === count, target.rows];
   for (let i = 0; known && i < was.length; i++)
     known =
-      i % WIDE === CANDELA ? Math.abs(now(i) - was[i]!) <= LITTLE * was[i]! : now(i) === was[i];
+      i % WIDE === CANDELA ? Math.abs(list[i]! - was[i]!) <= LITTLE * was[i]! : list[i]! === was[i];
   if (known) return true;
-  if (was.length !== count + WIDE) was = target.rows = new Float32Array(count + WIDE);
-  for (let i = 0; i < was.length; i++) was[i] = now(i);
+  if (was.length !== count) was = target.rows = new Float32Array(count);
+  was.set(list.subarray(0, count));
   return false;
 }
 const DARKNESS = [0, 0, 0, 0] as const;

@@ -129,7 +129,7 @@ export function stepGatherers(
     }
     const before = guard && { ...g };
     const { x, y } = g;
-    delete g.momentFacing;
+    g.momentFacing = undefined;
     const wanted = steerGatherer(g, dt, life.perMeter, life.aside?.hurries(g));
     const dist = Math.hypot(g.tx - x, g.ty - y);
     life.crossingTarget.x = x + g.hx * life.perMeter;

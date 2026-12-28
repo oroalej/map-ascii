@@ -249,7 +249,7 @@ export class LandfillWork {
       v = (mover.v ?? 0) / life.perMeter;
     // Its run is over by itself once it is off the street, and whoever follows it with the camera stays with it.
     world.takeOver(life, mover);
-    delete mover.service;
+    mover.service = undefined;
     // Nobody comes for it once it has driven off.
     Object.assign(mover, { extra: true, speed: LANDFILL.pace * life.perMeter });
     this.run = undefined;

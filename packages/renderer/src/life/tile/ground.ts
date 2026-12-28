@@ -7,8 +7,9 @@ import { animalSize, type Body, BODY_KIND, memberSize } from '../occupancy';
 import { SHIRT_PAINTS, UMBRELLA_PAINTS } from '../people';
 import { Paint, VEHICLES } from '../vehicles';
 import { homeOffset } from '../walking';
-import type { GroundAgent, GroundGuard, Mover, Stall } from './actors';
+import type { GroundAgent, GroundGuard, Stall } from './actors';
 import { lastVertex } from './lines';
+import { newMover } from './new-mover';
 import { placeInDistrict } from './spawn';
 import type { TileLife } from './tile-life';
 
@@ -258,7 +259,7 @@ export function* admitCommerceSteps(
         )
           break;
         const dir = rng() < 0.5 ? 1 : -1;
-        const m: Mover = {
+        const m = newMover({
           kind: 'person',
           line,
           from: dir === 1 ? life.first(line) : lastVertex(life, line),
@@ -274,7 +275,7 @@ export function* admitCommerceSteps(
           hx: 1,
           hy: 0,
           walked: rng() * 2 * PEOPLE.stride,
-        };
+        });
         const position = life.populationPiece(line, end, rng() * length, dir);
         m.line = position.line;
         m.from = dir === 1 ? life.first(position.line) : lastVertex(life, position.line);

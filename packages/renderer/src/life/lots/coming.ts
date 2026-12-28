@@ -192,7 +192,7 @@ export class Coming extends Errand {
   /** It drives on like anyone. */
   private drop() {
     this.close();
-    if (this.owner.offRoad) delete this.owner.offRoad;
+    if (this.owner.offRoad) this.owner.offRoad = undefined;
   }
   end() {
     if (this.turn && this.yard.life.movers.includes(this.owner)) this.park();

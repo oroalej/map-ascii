@@ -200,11 +200,11 @@ export class MomentHost {
     this.heldPoses.length = 0;
     this.sceneHost.clear();
     this.moments.clear((actor) => {
-      delete actor.owner.momentFacing;
+      actor.owner.momentFacing = undefined;
     });
-    for (const owner of this.tile.movers) delete owner.momentFacing;
-    for (const owner of this.tile.gatherers) delete owner.momentFacing;
-    for (const owner of this.turns.keys()) delete owner.momentFacing;
+    for (const owner of this.tile.movers) owner.momentFacing = undefined;
+    for (const owner of this.tile.gatherers) owner.momentFacing = undefined;
+    for (const owner of this.turns.keys()) owner.momentFacing = undefined;
     this.turns.clear();
     this.actors = new WeakMap();
     this.candidates.length = 0;
@@ -275,7 +275,7 @@ export class MomentHost {
         if (left === undefined) done = true;
         else if (Math.abs(left) <= SOCIAL_TURN.setOff) {
           // The same facing, as what is left of a bend: they walk on and it eases out.
-          delete owner.momentFacing;
+          owner.momentFacing = undefined;
           owner.bend = left;
           owner.roadYaw = undefined;
           done = true;
@@ -290,13 +290,13 @@ export class MomentHost {
     const before = { ...owner };
     if (next) owner.momentFacing = next;
     else {
-      delete owner.momentFacing;
+      owner.momentFacing = undefined;
       if ('kind' in owner && owner.bend) owner.bend = undefined;
     }
     const fits = this.tile.canIdle(owner) && (!guard || guard(owner, before, keep));
     if (!fits || !keep) {
       if (before.momentFacing) owner.momentFacing = before.momentFacing;
-      else delete owner.momentFacing;
+      else owner.momentFacing = undefined;
       if ('kind' in owner && owner.bend === undefined) owner.bend = (before as Mover).bend;
     }
     return fits;

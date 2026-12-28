@@ -5,6 +5,7 @@ import { LifeBuilder } from './geometry';
 import { random } from './random';
 import { TileLife, type Mover } from './simulate';
 import { continuityMover, continuityTile, left } from './testing/continuity';
+import { makeTown } from './testing/town';
 import { movementOrder } from './tile/following';
 import { newMover } from './tile/new-mover';
 import { tileToLngLat } from '../raster/geometry';
@@ -17,6 +18,14 @@ it('makes every mover with the same keys in the same order', () => {
   expect(Object.keys(late)).toEqual(Object.keys(plain));
   expect(late).toMatchObject({ kind: 'vehicle', waiting: 3, siren: 'on' });
   expect(newMover(late)).toEqual(late);
+});
+
+it('leaves a town’s movers with those keys as they walk, talk, turn and drive on', () => {
+  const { life, step } = makeTown(3, 2, { person: 40, vehicle: 14 });
+  const keys = Object.keys(newMover(mover({}))).join();
+  for (let i = 0; i < 300; i++) step();
+  expect(life.movers.length).toBeGreaterThan(20);
+  for (const m of life.movers) expect(Object.keys(m).join()).toBe(keys);
 });
 
 it('makes every tile of the simulation with the same keys, whatever parts it came with', () => {

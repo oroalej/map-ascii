@@ -8,10 +8,12 @@
  * (headlights.ts), which is drawn after it.
  *
  * Most of them never move: what stands, in a light that stands. Those are kept in a target of their own
- * until the ground, those lights or the moon are others, and only what moves is drawn in every frame.
+ * until the ground or those lights are others, and only what moves is drawn in every frame, and what the
+ * moon makes.
  */
 import { createTexture, setChangedUniforms, type GL } from '../gpu';
 import type { Programs } from '../gpu-context';
+import { AROUND } from '../life/light-sources';
 import { Form, LAMP_SHADE, shadesOf, type TellShade } from '../life/lamp-shadows';
 import { optionalProgram, type AheadLink } from '../optional-programs';
 import type { ProgramInfo } from '../program-info';
@@ -84,8 +86,8 @@ const nothingKept = (): Kept => ({
 
 /**
  * Packs the shadows of all `casters` and of what stands in the lights that are found into `out`; returns how
- * many. `still` are only those of what stands in a light that stands, of which it tells `kept`, and `moving`
- * all others.
+ * many. `still` are only those of what stands in a lamp that stands, of which it tells `kept`, and `moving`
+ * all others. The moon's are among these: its light isn't in the field, so they can't be made fainter by that.
  */
 export function packLampShadows(
   out: Float32Array,
@@ -100,8 +102,13 @@ export function packLampShadows(
   const moon = moonLight(frame) > 0;
   const { lights, count: found, still: standing, same } = lightsFound();
   const lamps = strength > 0 ? (rests ? same : found) : 0;
-  if (!moves) kept.given = 0;
-  if (!lamps && !moon) return 0;
+  if (!moves) {
+    kept.given = 0;
+    // Without a light that stands there is only what is always there.
+    if (kept.sums.length < stands.count) kept.sums = new Float64Array(stands.count);
+    kept.sums.fill(AROUND);
+  }
+  if (!lamps && (rests || !moon)) return 0;
   const { list: all, count } = casters.now();
   const [right, bottom] = [view.width * metersPerPx + OFF, view.height * metersPerPx + OFF];
   let from: Float32Array = all,
@@ -161,8 +168,7 @@ export function packLampShadows(
     } else if (moves) {
       if (lamps > same) shadesOf(x, y, low, lights, lamps, tellPost, wide, same, kept.sums[still]); // prettier-ignore
     } else {
-      const sum = lamps ? shadesOf(x, y, low, lights, lamps, tellPost, wide) : 0;
-      kept.sums[still] = sum;
+      kept.sums[still] = lamps ? shadesOf(x, y, low, lights, lamps, tellPost, wide) : AROUND;
     }
     // The moon's lies over all of them.
     if (moonlit) put(LAMP_SHADE.each, MOON_AT);
@@ -171,11 +177,10 @@ export function packLampShadows(
   if (!rests) for (let i = 0; i < count; i++) if (all[(at = i * CASTER) + 8] !== DIMS) cast(moon);
   from = stands.list;
   // What the moon makes of the trees is on the ground already (clouds.ts).
-  if (!moves && kept.sums.length < stands.count) kept.sums = new Float64Array(stands.count);
   for (let i = 0; i < stands.count; i++) {
     at = i * CASTER;
     board = i < stands.boards;
-    cast(moon && !moves && i < stands.posts, i);
+    cast(moon && !rests && i < stands.posts, i);
   }
   if (moves) for (let i = 0; i < kept.given; i++) colored.asked[kept.order[i]!] = Asks.nobody;
   giveColors(lights, lamps, moves ? kept.given : 0);
@@ -206,7 +211,7 @@ type Target = {
   /** The shadows of the frame, and those among them that don't move, as they lie in the light that doesn't. */
   all: Sheet;
   still: Sheet;
-  /** What `still` is of: that light and how much of the lamps' and the moon's shadows there is, and what stands. */
+  /** What `still` is of: that light and how much of the lamps' shadows there is, and what stands. */
   made: string;
   stands: Float32Array;
   of: Kept;
@@ -268,7 +273,7 @@ export const drawLampShadows: Drawing = (gl, programs, targets, frame) => {
 
   const stands = standingNow(frame);
   // Finer than that nothing in the target is.
-  const made = [light.made, ...[lampLight(frame), moonLight(frame)].map((all) => Math.round(all * 255))].join(); // prettier-ignore
+  const made = [light.made, Math.round(lampLight(frame) * 255)].join();
   if (!sameStands(target, stands) || target.made !== made) {
     target.made = made;
     const many = packLampShadows(list, frame, 'still', target.of, stands);

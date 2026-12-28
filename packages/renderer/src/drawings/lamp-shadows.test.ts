@@ -312,8 +312,8 @@ it('tells the shadows that never move from all others, and leaves out none', () 
   const all = rows('all'),
     still = rows('still'),
     moving = rows('moving');
-  // The post's by two lamps and the moon; its one by the vendor's bulb, and somebody's by all of them.
-  expect([still.length, moving.length]).toEqual([3, 5]);
+  // The post's by two lamps; its own by the vendor's bulb and the moon, and somebody's by all of them.
+  expect([still.length, moving.length]).toEqual([2, 6]);
   expect([...still, ...moving].sort()).toEqual([...all].sort());
 });
 
@@ -354,11 +354,27 @@ it('draws all of them in one go, keeps off crowns and what stands, and leaves th
   expect(nightly.cast).toBeUndefined();
 });
 
-it('draws what never moves again only once its light, the moon or the ground is another', () => {
-  let list = new Float32Array(COLORED);
+it('has a post throw its shadow in a faint light that comes by, once the lamps are out', () => {
+  // So far off that beside the lamps nobody could see it.
+  const fires = [{ at: [30, 20], reach: 20, strength: 0.025 }];
+  const kept = { sums: new Float64Array(0), of: new Int8Array(MOON_AT + 1), order: new Int16Array(MOON_AT + 1), given: 0, many: 0 }; // prettier-ignore
+  const thrown = (lamps: VisibleLamp[]) => {
+    const now = frame({ ...post, lamps, fires });
+    findLights(now, place);
+    const still = packLampShadows(out, now, 'still', kept);
+    return [still, packLampShadows(out, now, 'moving', kept)];
+  };
+  expect(thrown(post.lamps)).toEqual([2, 0]);
+  expect(thrown([])).toEqual([0, 1]);
+});
+
+it('draws what never moves again only once it, its light or the ground is another', () => {
+  let list = new Float32Array(COLORED),
+    fixtures = post.fixtures;
   const now = () =>
     draw({
       ...post,
+      fixtures,
       moonCast: null,
       colored: () => ({ list, stride: COLORED, count: 1 }),
       agents: [vendorBy],
@@ -380,6 +396,10 @@ it('draws what never moves again only once its light, the moon or the ground is 
   expect(thrown()).toEqual([1, 2, 1]);
   forgetField(programs);
   expect(thrown()).toEqual([2, 1, 2, 1]);
+  // A second post.
+  fixtures = [...post.fixtures, { ...post.fixtures[0]!, base: [41, 20], tip: [41, 20] }];
+  expect(thrown()).toEqual([1, 4, 2]);
+  expect(thrown()).toEqual([1, 2]);
 });
 
 it('copies nothing as long as nothing moves', () => {

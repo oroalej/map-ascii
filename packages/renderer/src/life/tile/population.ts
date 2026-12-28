@@ -331,7 +331,9 @@ export function* prepare(life: TileLife): Generator<void, TileLife, void> {
     life.perMeter,
     (owner, minimum, natural, cursor) =>
       life.groundBodies(
-        natural && 'crossingWait' in owner ? { ...owner, crossingWait: undefined } : owner,
+        natural && 'crossingWait' in owner && owner.crossingWait !== undefined
+          ? { ...owner, crossingWait: undefined }
+          : owner,
         minimum,
         undefined,
         owner,

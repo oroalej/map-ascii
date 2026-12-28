@@ -27,7 +27,15 @@ At night 70 to 100 % of the shadows in the lights are of what never moves, and a
 | Rotonda, the light there is | 3.5 | 1.0 |
 | Plaza, z19, shadows | 7.6 | 3.2 |
 
-FPSTABLE
+Whole pictures at night, 1280×720, `high`, pictures a second, seven runs of each in turns (`9f6f982c` against the branch; four of them before its last fixes, which cost nothing that shows):
+
+| | Before | After |
+| --- | --- | --- |
+| Rotonda, z19.6 | 12.3 (10.1 to 13.1) | 13.9 (10.4 to 15.1) |
+| Plaza, z19 | 17.2 (15.9 to 17.5) | 18.6 (16.9 to 20.5) |
+
+Downtown at z17, where there are no such shadows, nothing changed that could be told from two runs. The ground is drawn anew about twice a second, as before, and what is kept with it.
+
 Not measured: a real graphics card, and a phone.
 
 ## The first zoom in from afar, on a real PC (2026-12-27)

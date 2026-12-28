@@ -1508,7 +1508,7 @@ export class TileLife {
         if (!g.seasonal) continue;
         remove(g);
         if (this.inspected === g) this.inspected = undefined;
-        delete g.momentFacing;
+        g.momentFacing = undefined;
         owners.splice(i, 1);
       }
     };

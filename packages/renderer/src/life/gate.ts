@@ -190,7 +190,7 @@ export function turnsOff(
   const v = (mover.v ?? 0) / life.perMeter;
   // Its run is over by itself once it is off the street, and whoever follows it with the camera stays with it.
   world.takeOver(life, mover);
-  delete mover.service;
+  mover.service = undefined;
   Object.assign(mover, { extra: true, speed: GATE.pace * life.perMeter });
   return { pose, v };
 }
