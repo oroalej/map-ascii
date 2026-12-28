@@ -94,7 +94,7 @@ const LASTS: Partial<Record<Tool, number>> = {
   repair: 25,
   train: 40,
   letout: 20,
-  farm: 20,
+  farm: 45,
 };
 /** What a click has the farmers do. */
 const WORK: Partial<Record<NonNullable<ToolChange['of']>, string>> = {
