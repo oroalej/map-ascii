@@ -3,7 +3,7 @@ import { act, createElement, Fragment } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { SMALL_SCREEN } from '@/lib/screen';
-import { lifeSettings, useLifeStore } from '@/state/life';
+import { lifeSettings, setMoment, useLifeStore } from '@/state/life';
 import { useMenuStore } from '@/state/menu';
 import { useAtlasInstance } from '@/state/store';
 import { cloudChanged, toolChanged, useToolStore } from '@/state/tools';
@@ -195,6 +195,21 @@ it('jumps to when a school lets out, says so, and goes back once it is off', () 
   stop();
   const back = lifeSettings(useLifeStore.getState());
   expect([back.time, back.day, back.month]).toEqual([22 * 60, undefined, undefined]);
+});
+
+it('no longer says that school is out where another month was picked before it was', () => {
+  useLifeStore.setState({ time: 'night', month: undefined, jump: undefined });
+  show();
+  const moment = { day: 20_822, minutes: 990, month: 1 };
+  tell({ on: 'letout', said: 'jump', moment, of: 'school' });
+  act(() => useLifeStore.setState((prefs) => setMoment(prefs, false, { month: 4 })));
+  tell({ on: 'letout', said: 'dropped' });
+  expect(status()).toMatch(/^Click a school or a church/);
+  expect(lifeSettings(useLifeStore.getState())).toMatchObject({ time: 22 * 60, month: 4 });
+  // Once they have come out, the hour stays in another month as well.
+  tell({ on: 'letout', said: 'jump', moment, of: 'school' });
+  act(() => useLifeStore.setState((prefs) => setMoment(prefs, false, { month: 5 })));
+  expect(lifeSettings(useLifeStore.getState())).toMatchObject({ time: 990, month: 5 });
 });
 
 it('says that the garbage truck is on its way until it is there or gave up', () => {

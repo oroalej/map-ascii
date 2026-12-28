@@ -30,6 +30,7 @@ export const LET_OUT = {
 export const FREED_LABEL = 'Student let out of school (simulated)';
 
 type Run = {
+  id: number;
   kind: LetOutKind;
   at: Point;
   goal?: Goal | undefined;
@@ -41,7 +42,7 @@ type Run = {
   sent: number;
 };
 /** One that is on, as others want to know: where its gate is once that is known, or that nobody gets out. */
-export type LettingOut = Pick<Run, 'kind' | 'age'> & { gate?: Point; none?: boolean };
+export type LettingOut = Pick<Run, 'id' | 'kind' | 'age'> & { gate?: Point; none?: boolean };
 
 export class LetOut {
   private runs: Run[] = [];
@@ -60,7 +61,7 @@ export class LetOut {
     );
     if (on) return () => this.stateOf(on);
     const rng = random(hashString(`let-out/${++this.count}`) >>> 0);
-    const run: Run = { kind, at, streams: [], rng, tries: 0, age: 0, sent: 0 };
+    const run: Run = { id: this.count, kind, at, streams: [], rng, tries: 0, age: 0, sent: 0 };
     this.runs.push(run);
     return () => this.stateOf(run);
   }
@@ -69,9 +70,15 @@ export class LetOut {
     return this.runs.map((run) => this.stateOf(run));
   }
   private stateOf(run: Run): LettingOut {
-    const { kind, age } = run,
+    const { id, kind, age } = run,
       gate = run.streams[0]?.out[0];
-    return { kind, age, ...(gate && { gate }), ...(!this.runs.includes(run) && { none: true }) };
+    return {
+      id,
+      kind,
+      age,
+      ...(gate && { gate }),
+      ...(!this.runs.includes(run) && { none: true }),
+    };
   }
 
   step(dt: number, net: CrowdNet, view: View) {

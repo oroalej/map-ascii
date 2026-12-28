@@ -152,12 +152,12 @@ export class Crowds {
   letOut(kind: LetOutKind, at: readonly [number, number]): (() => LettingOut) | undefined {
     return this.net && this.out.call(kind, onPlan(this.net.plan, at));
   }
-  /** The schools that have just been let out, by their gates, [lng, lat], and how long ago, s. */
-  get freed(): { at: [number, number]; age: number }[] {
+  /** The schools that have just been let out, the first of them first, by their gates, [lng, lat], and how long ago, s. */
+  get freed(): { id: number; at: [number, number]; age: number }[] {
     const { net, out } = this;
     if (!net) return [];
-    return out.on.flatMap(({ kind, gate, age }) =>
-      kind === 'school' && gate ? [{ at: net.plan.lngLat(gate), age }] : [],
+    return out.on.flatMap(({ id, kind, gate, age }) =>
+      kind === 'school' && gate ? [{ id, at: net.plan.lngLat(gate), age }] : [],
     );
   }
   /** Where that is, [lng, lat]. */

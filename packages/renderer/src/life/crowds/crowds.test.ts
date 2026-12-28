@@ -209,6 +209,36 @@ describe('a school or a church that is let out', () => {
     t.until(() => !t.crowds().freed.length, 120, 0.1);
     expect(tricycles()).toEqual([]);
   });
+  it('has more tricycles come for a second click, once those of the first have left', () => {
+    const t = crowdTown(NOON);
+    t.until(() => false, 2);
+    const click = () => t.crowds().letOut('school', at(PLACES.school));
+    const { plan } = t.parts().net;
+    let [most, leaps, came] = [0, 0, 0],
+      before = new Map<number, Point>();
+    const watch = (seconds: number, every: number) => {
+      for (let time = 0; time < seconds; time += every) {
+        t.until(() => false, every - 0.01, 0.1);
+        const now = new Map<number, Point>();
+        for (const { fieldLabel, drawSeed, lng, lat } of t.sees())
+          if (fieldLabel === TRICYCLE_LABEL)
+            now.set(drawSeed!, plan.from(home, lngLatToTile(home, lng, lat)));
+        most = Math.max(most, now.size);
+        for (const [id, p] of now) {
+          came += +!before.has(id);
+          leaps += +(dist(p, before.get(id) ?? p) > 12 * every);
+        }
+        before = now;
+      }
+    };
+    click();
+    watch(73, 1);
+    const first = came;
+    expect(first).toBeGreaterThan(1);
+    click();
+    watch(22, 0.3);
+    expect([came, most, leaps]).toEqual([2 * first, first, 0]);
+  });
   it('has families leave a church', () => {
     const t = crowdTown(NOON, 0);
     t.until(() => false, 2);

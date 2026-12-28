@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { metersPerUnit } from '../raster/geometry';
 import { bodiesOf, CALLED_TRICYCLES, onWay, type Other } from './called-tricycles';
 import { DISMISSAL_LIFE, dismissalLife } from './dismissal';
+import { LET_OUT } from './crowds/let-out';
 import { LifeBuilder, LifeLine } from './geometry';
 import { bodiesOverlap } from './occupancy';
 
@@ -27,11 +28,17 @@ const vehicle = (east: number, south: number, more: Partial<Other> = {}): Other 
 type Around = (age: number) => Other[];
 const STEP = 0.25;
 /** Those that come for the bell of the school, from one step to the next, and who else is about. */
-function* bell(around: Around = () => [], { width = 8, east = 0, from = 0, to = 115 } = {}) {
+function* bell(
+  around: Around = () => [],
+  { width = 8, east = 0, from = 0, to = 115, again = [] as number[] } = {},
+) {
+  // As crowds/let-out.ts has them: each is told of for so long.
+  const runs = (age: number) =>
+    [0, ...again].flatMap((at, id) => (age >= at && age < at + LET_OUT.waits ? [{ id, age: age - at }] : [])); // prettier-ignore
   const tiles = [{ tile, geo: town(width, east) }];
   for (let age = from; age < to; age += STEP) {
     const others = around(age);
-    const agents = dismissalLife({ ...{ tiles, others, after: 0, time: 0, center: place(0, 0), crowd: 1 }, called: [{ at: place(east, 0), age }] }); // prettier-ignore
+    const agents = dismissalLife({ ...{ tiles, others, after: 0, time: 0, center: place(0, 0), crowd: 1 }, called: runs(age).map(({ id, age }) => ({ id, at: place(east, 0), age })) }); // prettier-ignore
     yield { age, agents, bodies: bodiesOf(agents, tile, pm), others: bodiesOf(others, tile, pm) };
   }
 }
@@ -40,16 +47,18 @@ function watch(...args: Parameters<typeof bell>) {
   const seen = new Set<number>();
   let own = 0,
     hits = 0,
+    most = 0,
     last = 0;
   for (const { age, agents, bodies, others } of bell(...args)) {
     for (const { drawSeed } of agents) seen.add(drawSeed!);
+    most = Math.max(most, agents.length);
     if (agents.length) last = age;
     bodies.forEach((one, i) => {
       own += +bodies.slice(i + 1).some((other) => bodiesOverlap(one, other, 0));
       hits += +others.some((other) => bodiesOverlap(one, other, 0));
     });
   }
-  return { came: seen.size, own, hits, last };
+  return { came: seen.size, own, hits, most, last };
 }
 const [FEW, MANY] = DISMISSAL_LIFE.tricycles;
 
@@ -64,6 +73,34 @@ describe('the tricycles that a visitor’s bell calls', () => {
       expect(last).toBeGreaterThan(CALLED_TRICYCLES.leaves);
       expect(last).toBeLessThan(CALLED_TRICYCLES.latest + 10);
     }
+  });
+  it('come once more for the next bell, once those of the first have left', () => {
+    for (const next of [71, 74, 82, 90, 105, 109])
+      for (const east of [0, 5, 10, 15, 20, 25]) {
+        const first = watch(undefined, { east }),
+          both = watch(undefined, { east, again: [next], to: next + 115 });
+        expect([both.own, both.most], `${next}, ${east}`).toEqual([0, first.came]);
+        const last = new Map<number, { x: number; y: number; parked: boolean }>();
+        let came = 0;
+        for (const { age, agents, bodies } of bell(undefined, {
+          east,
+          again: [next],
+          to: next + 115,
+        })) {
+          // prettier-ignore
+          const seen = new Map(agents.map(({ drawSeed }, i) => [drawSeed!, bodies[i]!]));
+          for (const [id, { x, y, parked }] of last) {
+            const now = seen.get(id);
+            // Nobody leaps, and whoever stands there drives off first.
+            if (now) expect(Math.hypot(now.x - x, now.y - y), `${next}, ${age}`).toBeLessThan(4);
+            else expect(parked, `${next}, ${age}`).toBe(false);
+          }
+          for (const id of seen.keys()) came += +!last.has(id);
+          last.clear();
+          for (const [id, body] of seen) last.set(id, body);
+        }
+        expect(came, `${next}, ${east}`).toBe(2 * first.came);
+      }
   });
   it('stand where nobody is parked, and drive past those who are, in a narrow street as well', () => {
     // Cars at both curbs, or at one where there is no room for more, with a gap here and there.

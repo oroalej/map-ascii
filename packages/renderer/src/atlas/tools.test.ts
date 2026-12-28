@@ -1,6 +1,6 @@
 import { beforeEach, expect, it, vi } from 'vitest';
 import * as calls from './calls';
-import { JUMP, JumpState, stepJump } from './jump';
+import { jump, JUMP, JumpState, stepJump } from './jump';
 import { OrdersState } from './orders';
 import type { AtlasState } from './state';
 import { useTool } from './tools';
@@ -185,7 +185,7 @@ it('tells of a click that missed that the one before is still to come true, and 
   expect(lost).toHaveBeenCalledOnce();
 });
 
-it('forgets what a click asked for once another hour is picked, and says nothing of it', () => {
+it('drops what a click asked for once another hour or month is picked, and says that once', () => {
   const { atlas, click } = map('kites', 22 * 60);
   const lost = vi.fn();
   click();
@@ -195,5 +195,14 @@ it('forgets what a click asked for once another hour is picked, and says nothing
   stepJump(atlas, 1200, lost);
   expect(atlas.jumps.waits).toBeUndefined();
   stepJump(atlas, 1000 + 1000 * (JUMP.patience + 1), lost);
-  expect(lost).not.toHaveBeenCalled();
+  expect(lost).toHaveBeenCalledExactlyOnceWith('dropped');
+  // In another month the hour stays, but not the day that a school had been out on.
+  const does = vi.fn();
+  jump(atlas, { minutes: 990, day: 20_822 }, 1000, does);
+  Object.assign(atlas.life, { time: 990, day: 20_822 });
+  stepJump(atlas, 1100, lost);
+  Object.assign(atlas.life, { day: undefined });
+  stepJump(atlas, 1200, lost);
+  expect(lost.mock.calls).toEqual([['dropped'], ['dropped']]);
+  expect(does).not.toHaveBeenCalled();
 });

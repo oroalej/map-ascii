@@ -43,8 +43,13 @@ export function jump(atlas: AtlasState, to: Moment, now: number, does: (now: num
   atlas.jumps.waits = { to, since: now, does };
 }
 
-/** Has what waits happen once the map is there, and says so where it never gets there. */
-export function stepJump(atlas: AtlasState, now: number, lost?: () => void) {
+/** Has what waits happen once the map is there, and says so where it never gets there, or the visitor goes elsewhere. */
+export function stepJump(
+  atlas: AtlasState,
+  now: number,
+  lost?: (said: 'none' | 'dropped') => void,
+) {
+  // prettier-ignore
   const { jumps } = atlas;
   if (jumps.later.length) {
     const due = jumps.later.filter(({ from }) => from <= now);
@@ -53,13 +58,16 @@ export function stepJump(atlas: AtlasState, now: number, lost?: () => void) {
   }
   const { waits } = jumps;
   if (!waits) return;
-  // Whoever picks another hour or day meanwhile wants that, and not what they clicked before.
+  // Whoever picks another hour or month meanwhile wants that, and not what they clicked before.
   if (asksFor(atlas, waits.to)) waits.asked = true;
-  else if (waits.asked) return void (jumps.waits = undefined);
+  else if (waits.asked) {
+    jumps.waits = undefined;
+    return lost?.('dropped');
+  }
   if (!isThere(atlas, waits.to)) {
     if (now - waits.since <= 1000 * JUMP.patience) return;
     jumps.waits = undefined;
-    return lost?.();
+    return lost?.('none');
   }
   waits.there ??= now;
   if (now - waits.there < 1000 * JUMP.settles) return;

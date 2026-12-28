@@ -17,16 +17,22 @@ export const useToolStore = create<{
 
 export const cloudChanged = (cloud: boolean) => useToolStore.setState({ cloud });
 /**
- * A jump in time is for as long as the tool is on that asked for it, unless nothing came of it. A click
+ * A jump in time is for as long as the tool is on that asked for it, unless nothing came of it, or the
+ * visitor picked another time before it could: then that shows, and the line is as before the click. A click
  * that missed meanwhile leaves it to the one before.
  */
-export const toolChanged = ({ on, said, place, moment, of, waits }: ToolChange) => {
+export const toolChanged = ({ on, said: told, place, moment, of, waits }: ToolChange) => {
   const { on: before, of: last, came: did } = useToolStore.getState(),
     same = on === before,
+    dropped = told === 'dropped',
+    said = dropped ? undefined : told,
     came =
       (same && did) || said === 'comes' || said === 'wet' || (on === 'farm' && said === 'storm');
   useToolStore.setState({ on, said, place, came, of: of ?? (same ? last : undefined) });
   if (moment) useLifeStore.setState({ jump: moment });
-  else if ((!same || (said === 'none' && !came && !waits)) && useLifeStore.getState().jump)
+  else if (
+    (!same || dropped || (said === 'none' && !came && !waits)) &&
+    useLifeStore.getState().jump
+  )
     useLifeStore.setState({ jump: undefined });
 };

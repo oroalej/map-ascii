@@ -42,7 +42,7 @@ export type Other = Pick<VisibleAgent, 'lng' | 'lat' | 'ahead' | 'vehicle' | 'pa
 type Road = { at: OnRoad; curb: number; lane: number };
 type Ride = { place: number; came?: number; left?: number };
 /** `age`: since the bell, s. */
-export type CalledPlan = { age: number; road: Road; rides: Ride[] };
+export type CalledPlan = { id: number; age: number; road: Road; rides: Ride[] };
 
 const { from, drives, over } = CALLED_TRICYCLES;
 const { length, width } = VEHICLES.tricycle;
@@ -112,7 +112,7 @@ function placesBy(road: Road, count: number, every: number, others: Bodies): num
  */
 export function planRides(
   { at, width }: { at: OnRoad; width: number },
-  { count, every, age }: { count: number; every: number; age: number },
+  { id, count, every, age }: { id: number; count: number; every: number; age: number },
   others: Bodies,
 ): CalledPlan {
   const curb = Math.max(0, (width - VEHICLES.tricycle.width) / 2 - ROAD_MARGIN_M);
@@ -125,10 +125,11 @@ export function planRides(
     }
   const { road, places } = best!;
   const rides: Ride[] = places.map((place) => ({ place }));
-  if (age <= CALLED_TRICYCLES.missed) return { age, road, rides };
+  if (age <= CALLED_TRICYCLES.missed) return { id, age, road, rides };
   // They have been there for a while, as the map was somewhere else.
   const there = age < CALLED_TRICYCLES.leaves ? rides : [];
   return {
+    id,
     age,
     road,
     rides: there
@@ -137,8 +138,14 @@ export function planRides(
   };
 }
 
-/** Has each set off once it is its turn and the way is free. */
-export function stepRides(plan: CalledPlan, age: number, others: () => Bodies) {
+/** Whether any of them is there, or may still come. */
+export const isOn = ({ age, rides }: CalledPlan) =>
+  rides.some(({ came, left }) =>
+    came === undefined ? age <= CALLED_TRICYCLES.until : left === undefined || age - left < drives,
+  );
+
+/** Has each set off once it is its turn and the way is free; and none comes while those of the bell before are `on`. */
+export function stepRides(plan: CalledPlan, age: number, others: () => Bodies, on = false) {
   const { rides, road } = plan;
   plan.age = age;
   const { comes, every, until, leaves, apart, latest } = CALLED_TRICYCLES;
@@ -146,7 +153,8 @@ export function stepRides(plan: CalledPlan, age: number, others: () => Bodies) {
   for (const [i, ride] of rides.entries()) {
     if (ride.came === undefined) {
       // Nobody passes the one before.
-      if (age > until || age < came + every || !isFree(road, ride.place, comesBy, others())) return;
+      if (on || age > until || age < came + every || !isFree(road, ride.place, comesBy, others()))
+        return;
       ride.came = age;
     }
     came = ride.came;

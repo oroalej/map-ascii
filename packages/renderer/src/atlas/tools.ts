@@ -104,7 +104,7 @@ export const stepTools = (atlas: AtlasState) => {
     atlas.jumps.clear();
   }
   const now = performance.now();
-  stepJump(atlas, now, () => say(atlas, 'none'));
+  stepJump(atlas, now, (said) => say(atlas, said));
   stepOrders(atlas, now, (said, place) => say(atlas, said, place));
   const { tools } = atlas;
   tools.calls?.stepStrikes(atlas, now, (said) => tools.on === 'lightning' && say(atlas, said));

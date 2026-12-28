@@ -18,6 +18,7 @@ import type { TilePoint } from '../raster/geometry';
 import { ROAD_MARGIN_M } from './config';
 import {
   bodiesOf,
+  isOn,
   onWay,
   pastOf,
   planRides,
@@ -209,8 +210,8 @@ export type DismissalInput = {
   bounds?: readonly [number, number, number, number] | undefined;
   crowd: number;
   owns?: (tile: DismissalTile, p: TilePoint) => boolean;
-  /** Schools that a visitor has let out, by their gates, and how long ago, s; and the vehicles that are about. */
-  called?: readonly { at: readonly [number, number]; age: number }[];
+  /** Schools that a visitor has let out, the first of them first, by their gates, and how long ago, s; and the vehicles that are about. */
+  called?: readonly { id: number; at: readonly [number, number]; age: number }[];
   others?: readonly Other[];
 };
 
@@ -343,14 +344,14 @@ function showTricycle(
   });
 }
 
-/** What the tricycles are at that came to a gate for a visitor's bell, until it rings again. */
-const plans = new WeakMap<SchoolGate, CalledPlan>();
+/** What the tricycles are at that came to a gate for a visitor's bell, and for the next one while the first are still there. */
+const plans = new WeakMap<SchoolGate, CalledPlan[]>();
 /** Those of a school that a visitor let out `age` s ago (called-tricycles.ts). */
 function calledTricycles(
   input: DismissalInput,
   entry: DismissalTile,
   gate: SchoolGate,
-  age: number,
+  { id, age }: { id: number; age: number },
   out: VisibleAgent[],
 ) {
   const { seed, width, ways } = gate,
@@ -365,15 +366,22 @@ function calledTricycles(
   };
   let known: ReturnType<typeof bodiesOf> | undefined;
   const others = () => (known ??= bodiesOf(input.others ?? [], entry.tile, perMeter));
-  let plan = plans.get(gate);
+  const all =
+    plans.get(gate)?.filter((one) => input.called!.some((run) => run.id === one.id)) ?? [];
+  let plan = all.find((one) => one.id === id);
   if (!plan || plan.age > age) {
     const [few, many] = DISMISSAL_LIFE.tricycles,
       count = few + Math.floor((many - few + 1) * sample(seed, 0, 11)),
       every = (length + DISMISSAL_LIFE.tricycleGap) * (sample(seed, 0, 12) < 0.5 ? 1 : -1);
-    plan = planRides({ at, width }, { count, every, age }, others());
-    plans.set(gate, plan);
+    plan = planRides({ at, width }, { id, count, every, age }, others());
+    plans.set(gate, [...all.filter((one) => one.id !== id), plan]);
   }
-  stepRides(plan, age, others);
+  stepRides(
+    plan,
+    age,
+    others,
+    all.some((one) => one.id < id && isOn(one)),
+  );
   for (const [t, ride] of plan.rides.entries()) {
     const past = pastOf(ride, age),
       here = past !== undefined && onWay(plan.road, ride.place, past);
@@ -404,15 +412,22 @@ export function dismissalLife(input: DismissalInput): VisibleAgent[] {
     .sort((a, b) => a.d - b.d || a.gate.seed - b.gate.seed);
   if (input.called) {
     // Only those by their gates: the students are of the crowd (crowds/let-out.ts).
-    for (const { at, age } of input.called) {
+    const shown = new Map<SchoolGate, VisibleAgent[]>();
+    for (const { at, ...run } of input.called) {
       const { to } = localMetricProjection(at);
       const [first] = gates
         .map((item) => ({ ...item, off: Math.hypot(...to([item.gate.lng, item.gate.lat])) }))
         .filter(({ off }) => off < DISMISSAL_LIFE.calledNear)
         .sort((a, b) => a.off - b.off);
-      if (first) calledTricycles(input, first.entry, first.gate, age, out);
+      if (!first) continue;
+      const { entry, gate } = first;
+      // Those of a school next to it are in the way like anybody else.
+      const beside = [...shown].flatMap(([one, agents]) => (one === gate ? [] : agents));
+      const mine = shown.get(gate) ?? [];
+      shown.set(gate, mine);
+      calledTricycles({ ...input, others: [...(input.others ?? []), ...beside] }, entry, gate, run, mine); // prettier-ignore
     }
-    return out;
+    return [...shown.values()].flat();
   }
   for (const { entry, gate } of gates) {
     if (out.length >= DISMISSAL_LIFE.maxOnScreen) break;
