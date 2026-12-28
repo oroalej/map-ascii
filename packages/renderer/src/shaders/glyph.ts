@@ -994,11 +994,7 @@ void main() {
       color = mix(color, LAMP, lamps() * 0.4 * (1.0 - u_lampShow));
     }
     color = lampLit(color, pool + refl);
-    // A floodlit landmark glows itself, from early dusk (life/lights.ts floods).
-    float floodOn = smoothstep(0.2, 0.3, 1.0 - u_lampDay) * u_lampShow;
-    if (floodOn > 0.0 && !cut && cls != u_crownClass && (int(attr.g * 255.0 + 0.5) & ${Flags.landmark}) != 0)
-      color = mix(color, LAMP_WHITE, 0.3 * floodOn);
-    if ((bits & ${CellBit.window}) != 0 && night > 0.0 && !cut) {
+    if ((bits & ${CellBit.window}) != 0 && night > 0.0 && !cut && (int(attr.g * 255.0 + 0.5) & ${Flags.open}) == 0) {
       // More windows light up as the night deepens; each flickers a little on its own beat. The
       // world cell's hash picks them, so they stay put as the map pans.
       if (float((worldHash >> 4u) & 255u) / 255.0 < night * windowShare(cls)) {

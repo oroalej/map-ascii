@@ -6,7 +6,6 @@ import { localMetricProjection, placeLampSupports, type LitLine } from '@atlas/s
  *   the roadside, evenly spaced on a world lattice. Placed in the tile worker (`placeTileLamps`)
  *   and put on the cell grid as pools of light and lamp heads (`packLights`). Some are out and
  *   some flicker.
- * - floodlights on landmarks (`packLights`, no head);
  * - moving vehicles' headlight beams (`packBeams`) and the candles, flashlights and lit wands people
  *   carry (`packCandles`, `packTorches`, `packWands`).
  * Pure, so it can be unit-tested.
@@ -25,8 +24,8 @@ import { BEACON_LIGHT } from '../power/mark';
 
 /**
  * What lights a cell: a streetlight lit, out, or flickering; a vehicle's headlight `beam`, a
- * `candle`, or a vendor cart's `bulb`, lit with the vehicles' own lamps; a landmark's
- * `flood`light; or an open `shop`.
+ * `candle`, or a vendor cart's `bulb`, lit with the vehicles' own lamps; a wide
+ * `flood` of light, as of what a season puts up; or an open `shop`.
  */
 export const LampState = {
   working: 0,
@@ -65,9 +64,6 @@ export const tinted = ({ state, seed }: Pick<VisibleLamp, 'state' | 'seed'>) =>
 export const lightByte = (state: LampState, seed: number) => (state & 7) | ((seed & 31) << 3);
 
 export { LAMP_STRIDE, LAMP_STYLES } from './geometry';
-
-/** Floats per floodlight in a tile's `floods`: its center x, y and radius (tile units). */
-export const FLOOD_STRIDE = 3;
 
 /** Floats per shop in a tile's `shops`: center x, y, radius (tile units), 1 if it opens early, and its `WallBox`. */
 export const SHOP_STRIDE = 9;
@@ -168,8 +164,8 @@ const MAX_POOL_CELLS = 180_000;
 
 /**
  * A pool of light centered at (`cx`, `cy`) (cells), `rx` by `ry` cells across, `strength` at its
- * brightest (0–1), over `out`, for what is no lamp: floodlit walls, and flames and flashlights, which the
- * eye sees farther than a lamp's light where it is dark. It takes a cell where it is brighter than what is there, and
+ * brightest (0–1), over `out`, for what is no lamp: a season's installations, and flames and
+ * flashlights, which the eye sees farther than a lamp's light where it is dark. It takes a cell where it is brighter than what is there, and
  * claims the ring just outside it (A) if nothing else has, so the filtered pool's rim takes its
  * light's state. Lamp heads keep theirs.
  */
@@ -364,7 +360,7 @@ export function packLights(
   // Lamps add up, however many shine on a cell, and the strongest of them has it.
   const sum = cleanSums(out);
   let shines = false;
-  /** Puts what is added up so far into the texels, for a floodlit wall and a candle to be seen beside it. */
+  /** Puts what is added up so far into the texels, for a wide light and a candle to be seen beside it. */
   const settle = () => {
     if (!shines) return;
     shines = false;

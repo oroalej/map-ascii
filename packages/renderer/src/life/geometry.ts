@@ -358,8 +358,6 @@ export type LifeGeometry = {
   lampStreets?: Uint32Array;
   /** Authored flags: x, y in tile units, design code (1 = PH). */
   flagpoles?: Float32Array;
-  /** Floodlit landmarks: center x, y and radius (tile units; life/lights.ts `FLOOD_STRIDE`). */
-  floods: Float32Array;
   /** Shops and markets, lit while open: center x, y, radius, early flag and `WallBox` (`SHOP_STRIDE`). */
   shops: Float32Array;
   /**
@@ -709,7 +707,6 @@ export class LifeBuilder {
   private lampSites: number[] = [];
   private lampStyles: number[] = [];
   private lampStreets: number[] = [];
-  private floods: number[] = [];
   private shops = new Map<string, number[]>();
   private places: number[] = [];
   private seatBearings: number[] = [];
@@ -1037,11 +1034,6 @@ export class LifeBuilder {
       this.lampStyles.push(LAMP_STYLES.indexOf(style));
   }
 
-  /** A floodlit landmark centered at `p`, `radius` tile units across. */
-  flood(p: TilePoint, radius: number) {
-    this.floods.push(p.x, p.y, radius);
-  }
-
   /**
    * A shop or market centered at `p`, `radius` tile units across, lit while it is open; `early`
    * for one that keeps early hours, a bakery's (`shopHours`). Without a `box` of its own it stands
@@ -1122,7 +1114,6 @@ export class LifeBuilder {
       lampSites: Uint8Array.from(this.lampSites),
       lampStyles: Uint8Array.from(this.lampStyles),
       lampStreets: Uint32Array.from(this.lampStreets),
-      floods: Float32Array.from(this.floods),
       shops: shopValues(this.shops),
       places: Float32Array.from(this.places),
       seatBearings: Float32Array.from(this.seatBearings),
@@ -1203,7 +1194,6 @@ export const lifeTransferables = (g: LifeGeometry): ArrayBuffer[] => [
   g.stations.buffer as ArrayBuffer,
   g.markets.buffer as ArrayBuffer,
   g.lamps.buffer as ArrayBuffer,
-  g.floods.buffer as ArrayBuffer,
   g.shops.buffer as ArrayBuffer,
   g.places.buffer as ArrayBuffer,
 ];

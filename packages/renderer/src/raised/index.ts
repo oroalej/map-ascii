@@ -15,7 +15,16 @@ import type { TileId } from '../tiles';
 import type { WildCue } from '../wildlife/scene';
 import { raiseBarrier } from './fences';
 import { layoutOf, type Barrier, type Layout, type Roof } from './layout';
-import { atPumps, type Bay, baysAt, type Extra, Games, type Hour, onFloors } from './people';
+import {
+  atPumps,
+  type Bay,
+  baysAt,
+  type Extra,
+  Games,
+  type Hour,
+  lightUnder,
+  onFloors,
+} from './people';
 import { STAND_PICTURES, type StandPicture } from './pictures';
 import { raiseHose, raiseRoof } from './roofs';
 import { raiseSite } from './sites';
@@ -102,14 +111,25 @@ export class RaisedThings {
     this.agents = out;
 
     const vines = overgrown === undefined ? undefined : Math.round(overgrown * 8) / 8;
-    const key = `${this.from.length && this.stamp}/${vines}/${this.unlit}`;
+    const light = [Raised.fuel, Raised.court].map((kind) =>
+      lightUnder(kind, { minutes, powered: true }),
+    );
+    const key = `${this.from.length && this.stamp}/${vines}/${this.unlit}/${light.join()}`;
     const [west, south, east, north] = bounds;
     const middle = { lng: (west + east) / 2, lat: (south + north) / 2 };
     if (key !== this.keys.stands) {
       this.keys.stands = key;
       for (const list of [this.stands, this.lies]) list.begin(tileAround(middle));
-      for (const roof of this.layout.roofs)
-        raiseRoof(this.stands, this.lies, roof, !unlit.has(roof.own));
+      for (const roof of this.layout.roofs) {
+        const powered = !unlit.has(roof.own);
+        raiseRoof(
+          this.stands,
+          this.lies,
+          roof,
+          powered,
+          lightUnder(roof.kind, { minutes, powered }),
+        );
+      }
       for (const barrier of this.layout.barriers) raiseBarrier(this.stands, barrier, vines);
       for (const list of [this.stands, this.lies]) if (list.length) list.sort();
     }

@@ -505,7 +505,8 @@ ${layWallGlsl}
       ink = color * max(light, 0.8 * u_night) * (named > 0 ? 0.95 : 0.6);
     } else if (shop && named == 0 && (line == ${Row.head} || low) && awned(foot, n, of, lies, glyph, ink)) ink *= paint.a;
   } else if (shop && named == 0 && !corner && low && awned(foot, n, of, lies, glyph, ink)) ink *= paint.a;
-  // Posters on the wall over them, each level and in a color of its own, and lit by night.
+  // Posters on the wall over them, each level and in a color of its own. They have no lamp: by night
+  // only what falls on the wall shows them.
   if (trades && bare && ground == 0 && level == 1 && storey > 2 && !corner && abs(slope) < 0.3) {
     int place = columnOn(storeyOf + storey / 2, here[a] - first, aside), which = place / 14, x = place % 14 - 2;
     int y = int(floor((here[b] - from[b] - slope * (float(which * 14) + 7.0)) * way)) - storeyOf - 1, most = min(storey - 2, 5);
@@ -514,7 +515,7 @@ ${layWallGlsl}
     if (place >= 0 && x >= 0 && x < 10 && which * 14 + 12 < length_ && y >= 0 && y < most && clear_ && (what & 3u) != 0u) {
       uint word = POSTERS[int(what >> 2u & 7u)];
       int letters_ = lettersOf(word), k = x - (10 - letters_) / 2;
-      ink = PLASTER[int(what >> 5u & 7u)] * max(light, u_cut ? 0.0 : 0.9 * u_night);
+      ink = PLASTER[int(what >> 5u & 7u)] * light;
       if (y == most / 2 && k >= 0 && k < letters_ && whole(slot_ - k * right, letters_, a)) glyph = LETTERS[int(word >> (5 * k) & 31u) - 1];
       else {
         glyph = x == 0 || x == 9 ? (lies ? '|' : '-') : y == most / 2 ? ' ' : lies ? '=' : '|';

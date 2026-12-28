@@ -940,8 +940,6 @@ describe('buildTileGeometry', () => {
     expect(heritage.fills).toEqual(ordinary.fills);
     expect(heritage.labels).toEqual(ordinary.labels);
     expect(heritage.labels[0]).toMatchObject({ text: 'Historic House', rank: LabelRank.landmark });
-    expect(heritage.life.floods).toEqual(ordinary.life.floods);
-    expect(heritage.life.floods).toHaveLength(3);
   });
 
   it('turns POI points into markers', () => {
@@ -1261,6 +1259,7 @@ describe('buildTileGeometry', () => {
       house('shed', 1500, 2),
       house('school', 1800, 9, { class: 'building_school' }),
       house('ground', 2100, 9, { height: 0 }),
+      house('open', 2400, 9, { kind: 'building=roof' }),
       house('next', 4095, 9),
     ]);
     const half = side(9) / 2;
@@ -1469,6 +1468,12 @@ describe('buildTileGeometry', () => {
     expect(new Set(shops(house.walls)).size).toBe(1);
     const shop = build({ class: 'building', height: 7.4, frontage: 'food' });
     expect(shops(shop.walls)).toEqual(shops(house.walls).map((of) => of | 1));
+    // One without walls has no shop's front, no home and no light of either; a gas station has its lamps.
+    const roof = { class: 'building', height: 7.4, frontage: 'food', kind: 'building=roof' };
+    const shed = build(roof);
+    expect(shops(shed.walls).map((of) => of & 1)).toEqual([0, 0, 0, 0]);
+    expect([shop, shed].map(({ life }) => life.shops.length > 0)).toEqual([true, false]);
+    expect(build({ ...roof, kind: 'amenity=fuel' }).life.shops.length).toBeGreaterThan(0);
     expect(build({ class: 'building_school', height: 0 }).walls).toBeUndefined();
     expect(build({ class: 'grass' }).walls).toBeUndefined();
     expect(build({ class: 'building', height: 7 }, 12).walls).toBeUndefined();
@@ -2244,31 +2249,6 @@ describe('buildTileGeometry life', () => {
     const point = shops.slice(SHOP_STRIDE);
     expect(point.slice(0, 2)).toEqual([3000, 3000]);
     expect(point[3]).toBe(0);
-  });
-
-  it('floodlights landmarks over their footprint, in the tile that holds them', () => {
-    const g = buildTileGeometry(
-      {
-        buildings: layer([
-          feature(3, { class: 'building_religious', id: 'c', landmark: true }, [
-            square(1000, 1000, 200),
-          ]),
-          feature(3, { class: 'building', id: 'b' }, [square(2000, 2000, 200)]),
-          // In the neighbor's buffer: that tile floodlights it.
-          feature(3, { class: 'building_religious', id: 'x', landmark: true }, [
-            square(-400, 1000, 200),
-          ]),
-        ]),
-      },
-      createIdRegistry(),
-      tile,
-    );
-    const floods = Array.from(g.life.floods);
-    expect(floods).toHaveLength(3);
-    expect(floods[0]).toBeCloseTo(1100);
-    expect(floods[1]).toBeCloseTo(1100);
-    // Out to its corners.
-    expect(floods[2]).toBeCloseTo(Math.hypot(100, 100));
   });
 
   it('marks markets, as areas or points, where street vendors gather', () => {
