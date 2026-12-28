@@ -526,8 +526,10 @@ describe('pipelined Life host', () => {
     host.sync(s.tiles);
     await flush();
     const marked = { kind: 'person' as const, lng: 123, lat: 13, flap: 0, mappedPersonMover: true };
+    const orders = [{ id: 1, state: 'comes' as const, at: [123, 13] as const }];
     const accepted: FrameResult = {
       ...result(1),
+      orders,
       agents: [marked],
       folklore: {
         sprites: [
@@ -551,6 +553,7 @@ describe('pipelined Life host', () => {
     await flush();
     expect(host.latest()?.agents).toEqual([marked]);
     expect(host.latest()?.folklore).toEqual(accepted.folklore);
+    expect(host.latest()?.orders).toEqual(orders);
     const saved = structuredClone(host.latest()?.agents);
     let resolve!: (reply: FrameResult) => void;
     mock.frame.mockImplementationOnce(

@@ -5,8 +5,17 @@ export const EMOJI_ZOOM = SPEECH_ZOOM;
 /** A sign over something that has gone wrong shows from farther out. */
 export const SIGN_ZOOM = 17;
 export const EMOJI_EVENING = { start: 16 * 60, end: 6 * 60 } as const;
-/** `cloud`: one on the pack's mountain that was blown open. `water`: its falls, a muddy river, and one that the tide turns. */
-export const EMOJI_SUBJECTS = ['person', 'driver', 'dog', 'cat', 'bird', 'cloud', 'water'] as const;
+/** `cloud`: one on the pack's mountain that was blown open. `water`: its falls, a muddy river, and one that the tide turns. `spot`: where something that a visitor called for will be. */
+export const EMOJI_SUBJECTS = [
+  'person',
+  'driver',
+  'dog',
+  'cat',
+  'bird',
+  'cloud',
+  'water',
+  'spot',
+] as const;
 export type EmojiSubject = (typeof EMOJI_SUBJECTS)[number];
 export const EMOJI_MOODS = [
   'impatient',
@@ -148,12 +157,17 @@ export const EMOJI_MOODS = [
   'found',
   'sapling',
   'guided',
+  'watch',
+  'roadwork',
+  'train',
+  'garbage',
 ] as const;
 export type EmojiMood = (typeof EMOJI_MOODS)[number];
 /** What is nobody has words of its own, and only these moods. */
 export const THINGS_MOODS: Readonly<Partial<Record<EmojiSubject, readonly EmojiMood[]>>> = {
   cloud: ['cloudy', 'raining'],
   water: ['trickling', 'splashing', 'roaring', 'muddy', 'turning'],
+  spot: ['watch', 'roadwork', 'train', 'garbage'],
 };
 export const DRINKING_MOODS = ['cheers', 'beer'] as const;
 export type SeasonEmojiEntry = {
@@ -306,6 +320,10 @@ export const MOOD_GLYPHS: Readonly<Record<EmojiMood, string>> = {
   found: '🎉',
   sapling: '🌱',
   guided: '🛣️',
+  watch: '👀',
+  roadwork: '🚧',
+  train: '🚂',
+  garbage: '🚛',
 };
 export const SUBJECT_GLYPHS: Readonly<Record<EmojiSubject, Partial<Record<EmojiMood, string>>>> = {
   person: {},
@@ -315,6 +333,7 @@ export const SUBJECT_GLYPHS: Readonly<Record<EmojiSubject, Partial<Record<EmojiM
   cat: { angry: '😾', happy: '😺', hot: '💦', scared: '🙀', hungry: '🐟', playful: '🧶' },
   cloud: { cloudy: '💨' },
   water: {},
+  spot: {},
 };
 export const emojiGlyph = (subject: EmojiSubject, mood: EmojiMood): string =>
   SUBJECT_GLYPHS[subject][mood] ?? MOOD_GLYPHS[mood];

@@ -14,11 +14,11 @@ import { billboardAt } from './billboards';
 import { raisedAt } from './raised';
 import { screenAt } from './screens';
 import { cloudAt } from './slopes';
-import { sendCloudOff } from './little-cloud';
+import { sendCloudOff, unparkCloud } from './little-cloud';
 import { type AtlasState, lifeRunning } from './state';
 import { applyCamera, byUser, endRide } from './travel';
 import { useTool } from './tools';
-import { cssSize } from './view';
+import { cssSize, groundAt } from './view';
 
 /** The visitor's hands on the map: mouse, touch and keys. */
 export const listen = (atlas: AtlasState) => {
@@ -77,6 +77,7 @@ export const listen = (atlas: AtlasState) => {
     },
     poking: (point, pointerType) =>
       !!atlas.tools.on ||
+      !!atlas.answers.clouds?.isParked(groundAt(atlas, point)) ||
       poking(atlas, point, performance.now()) ||
       cloudAt(atlas, point) ||
       screenAt(atlas, point, pointerType) ||
@@ -101,7 +102,9 @@ export const listen = (atlas: AtlasState) => {
       return (holds.hold = new modules.touch.Hold(point, pointerType, holds.holdMap));
     },
     tap: (point, pointerType, clicked) =>
-      sendCloudOff(atlas) || tapAt(atlas, point, pointerType, clicked),
+      sendCloudOff(atlas) ||
+      (!atlas.tools.on && unparkCloud(atlas, groundAt(atlas, point))) ||
+      tapAt(atlas, point, pointerType, clicked),
     enter: () => {
       if (!atlas.tools.on) return false;
       const { width, height } = cssSize(atlas);

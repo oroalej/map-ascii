@@ -31,6 +31,7 @@ import type { FolklorePacket } from './folklore';
 import { isEmergencyCraft } from './emergency';
 import type { HoldReceipt } from './hold';
 import type { FireReceipt } from './fire-call';
+import type { OrderReceipt } from './orders';
 import type { RepairReceipt } from './line-repair';
 import type { TapReceipt } from './tap';
 import type { SignalOffsets } from './signals';
@@ -109,6 +110,7 @@ export type FrameView = {
   hold?: HoldReceipt;
   repair?: RepairReceipt;
   fires?: readonly FireReceipt[];
+  orders?: readonly OrderReceipt[] | undefined;
   cellGuard: LifeWorld['groundCellGuard'];
   /** Where the repair crews work, as they have left it. */
   asphalt?: CrewAsphalt | undefined;
@@ -378,6 +380,7 @@ export function createWorkerHost(
           hold: undefined,
           repair: undefined,
           fires: undefined,
+          orders: undefined,
           tapFrame: undefined,
           throngRun: undefined,
         };
@@ -494,6 +497,7 @@ export function createWorkerHost(
                 hold: result.hold,
                 repair: result.repair,
                 fires: result.fires,
+                orders: result.orders,
                 cellGuard: (toCell, terrainOnly) =>
                   cellTerrain &&
                   makeCellGuard(
@@ -544,6 +548,7 @@ export function createWorkerHost(
             hold: result.hold,
             repair: result.repair,
             fires: result.fires,
+            orders: result.orders,
             cellGuard: (toCell, terrainOnly) =>
               cellTerrain &&
               makeCellGuard(

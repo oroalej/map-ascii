@@ -347,8 +347,11 @@ export const MEET = {
   dawdle: 3,
   through: 10,
   next: 4,
-  /** Whoever waited in vain for so long goes on anyway for a while. */
+  /** Whoever waited in vain for so long goes on anyway for a while; a truck that a visitor has called
+   * sooner, above all while it stands in a corner. */
   enough: 60,
+  called: 15,
+  corner: 8,
   rest: 20,
   /** So near each other, m, one who comes through thanks whoever waited. */
   thanks: 20,
@@ -754,6 +757,11 @@ export const TRAIN = {
    * crossing or two by then (life/train-horns.ts).
    */
   approach: [20, 40] as const,
+  /**
+   * One that somebody asks for with a click so near a track, m, sets off nearer, s; and they are told
+   * that none comes after so long, s. One that is to run so near to that place, m, is the one.
+   */
+  called: { reach: 45, approach: [2, 9], picky: 1.5, patience: 6, by: 12 } as const,
   coaches: [2, 4] as const,
   coupling: 1,
   /** How far from either end of a car it stands on the track, as a share of its length. */

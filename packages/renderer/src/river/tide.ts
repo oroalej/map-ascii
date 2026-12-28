@@ -82,9 +82,8 @@ type Said = {
 /** The currents of the city's rivers, as they are now. */
 export class Currents {
   private now: RiverNow = {};
-  /** Where the tide is shown on its round, and how far the visitor has taken it from the moon's. */
+  /** Where the tide is shown on its round, and where the moon has it. */
   private phase: number | undefined;
-  private ahead = 0;
   private moon = 0;
   private strong = 1;
   private asked: Date | undefined;
@@ -107,11 +106,10 @@ export class Currents {
     this.tide = undefined;
     if (!config || !moment) return;
     if (moment !== this.asked) this.ask(moment, config);
-    const goal = this.moon + this.ahead;
-    if (this.phase === undefined || still) this.phase = goal;
+    if (this.phase === undefined || still) this.phase = this.moon;
     else {
       // The nearer way round, but for a half turn: that is a tide which comes in or goes out.
-      const left = turnTo(0, goal - this.phase - 0.2) + 0.2;
+      const left = turnTo(0, this.moon - this.phase - 0.2) + 0.2;
       const most = (Math.PI / CURRENT.turns) * passed;
       this.phase += Math.max(-most, Math.min(most, left));
     }
@@ -120,20 +118,12 @@ export class Currents {
   }
   /** Asks the moon, whenever the map comes to another moment. */
   private ask(moment: Date, config: TideConfig) {
-    // Another hour has the moon's own tide again.
-    if (this.asked && Math.abs(+moment - +this.asked) > 600_000) this.ahead = 0;
     this.asked = moment;
     this.moon = tidePhase(moment, config.reach.at[0], config.lag);
     const moonlit = 2 * moonIllumination(moment) - 1;
     this.strong = 1 + CURRENT.springs * (2 * moonlit * moonlit - 1);
   }
 
-  /** The visitor turns it: a river that runs down, or is about to, up with the tide at its fastest. */
-  turn() {
-    const goal = this.moon + this.ahead;
-    const back = speedOf({ ...this.now, tide: this.tideAt(goal) }, 1) < 0;
-    this.ahead = turnTo(0, (back ? 1 : -1) * (Math.PI / 2) - this.moon);
-  }
   private tideAt(phase: number): Tide {
     return { height: this.strong * Math.cos(phase), rate: -this.strong * Math.sin(phase) };
   }

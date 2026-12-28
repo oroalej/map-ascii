@@ -142,6 +142,37 @@ describe('two lanes that run into one', () => {
     expect(life.zipper.leads(held, goes)).toBe(false);
   });
 
+  it('pass whoever may go into the junction but stands behind the one who waits', () => {
+    const { life } = merge();
+    const at = (lane: keyof typeof LANE, vehicle: CraftType) =>
+      inLane({ life } as Street, lane, -6, vehicle, { speed: 0, v: 0, next: 2 });
+    const [car, rider] = [at('left', 'car'), at('right', 'motorcycle')];
+    life.movers.push(car, rider);
+    life.prepareTraffic(() => true);
+    // The rider's nose is over the line, but it isn't through yet, and the junction lets both go.
+    // The car had its turn before that one rolled up beside it.
+    let nose = 2.5;
+    const table = {
+      holds: (m: Mover) => {
+        const ahead = (m === car ? 2 : nose) * life.perMeter;
+        return [{ carried: false, movement: { key: 'x', line: 0, dir: 1, ahead } }];
+      },
+      canEnter: () => true,
+    } as unknown as JunctionTable;
+    life.zipper.prepare(table, 0.1);
+    nose = -0.3;
+    const wait = (seconds: number) => {
+      for (let time = 0; time < seconds; time += 0.1) life.zipper.prepare(table, 0.1);
+    };
+    wait(ZIPPER.patience - 0.5);
+    expect(life.zipper.leads(car, rider)).toBe(true);
+    wait(1);
+    expect(life.zipper.leads(rider, car)).toBe(true);
+    // And that one keeps the turn until the car moves again.
+    wait(3 * ZIPPER.patience);
+    expect(life.zipper.leads(rider, car)).toBe(true);
+  });
+
   it('leave out whoever comes with a siren, or is held by the visitor', () => {
     const street = merge();
     const siren = inLane(street, 'right', -20, 'truck', {

@@ -1,24 +1,29 @@
 /**
  * What the visitor sets off with a click (SPEC.md §4 "Set off"): while the menu's Brownout is on, a click
- * takes the power of a block or brings it back, and while Fire is on, it sets a building alight. Until
- * then clicks do what they always do, and only one of them is on at a time.
+ * takes the power of a block or brings it back, while Fire is on, it sets a building alight, while Rain
+ * is, it parks a cloud or sends it off, and the others call for something in the streets (atlas/orders.ts).
+ * Until then clicks do what they always do, and only one of them is on at a time.
  */
 import { characterMeters } from '../characters';
 import { fanning } from './fire';
 import { feelAt } from './answers';
 import { dropHold } from './holds';
-import { sendCloudOff } from './little-cloud';
+import { parkCloud, sendCloudOff } from './little-cloud';
 import { reportOutage, streetsAround } from './mains';
+import { isOrder, stepOrders } from './orders';
 import { type AtlasState, lifeActive } from './state';
 import { stormsHere } from './storm';
 import { flyTo } from './travel';
-import type { Tool, ToolSaid } from './types';
+import type { Tool, ToolChange, ToolSaid } from './types';
 import { footOf, groundAt } from './view';
 
 export const TOOL_CURSOR = 'crosshair';
 const TOOLS = {
   /** From farther out than that a click goes nearer first: nobody could tell a block, or a house, from the next one. */
-  zoom: { brownout: 15.5, fire: 16.5 },
+  zoom: {
+    ...{ brownout: 15.5, fire: 16.5, rain: 17 },
+    ...{ accident: 16.5, repair: 16.5, train: 15.5, garbage: 16.5 },
+  } satisfies Record<Tool, number>,
   /** And so near. */
   near: 17.6,
   /** A house is still clicked so many characters beside it, and with a finger. */
@@ -31,12 +36,16 @@ export class ToolsState {
   on: Tool | null = null;
 }
 
-/** Whether a click could set that off now: in today's city, with no story on; and a fire only where life goes on. */
+/** Whether a click could set that off now: in today's city, with no story on; and most only where life goes on. */
 const works = (atlas: AtlasState, tool: Tool) =>
-  stormsHere(atlas) && (tool === 'fire' ? lifeActive(atlas) : atlas.life.enabled);
+  stormsHere(atlas) && (tool === 'brownout' ? atlas.life.enabled : lifeActive(atlas));
 
-const say = (atlas: AtlasState, said?: ToolSaid) =>
-  atlas.emit('toolchange', { on: atlas.tools.on, ...(said && { said }) });
+const say = (atlas: AtlasState, said?: ToolSaid, place?: ToolChange['place']) =>
+  atlas.emit('toolchange', {
+    on: atlas.tools.on,
+    ...(said && { said }),
+    ...(place && { place }),
+  });
 
 export const setTool = (atlas: AtlasState, tool: Tool | null) => {
   const { tools, mains, canvas, pointer } = atlas;
@@ -47,7 +56,7 @@ export const setTool = (atlas: AtlasState, tool: Tool | null) => {
   tools.on = tool;
   dropHold(atlas);
   // A click means one thing at a time, and the little cloud would have the first.
-  if (tool && !sendCloudOff(atlas)) atlas.answers.clouds?.clear();
+  if (tool && !sendCloudOff(atlas)) atlas.answers.clouds?.drop();
   canvas.style.cursor = pointer.hoverCursor = tool ? TOOL_CURSOR : '';
   say(atlas);
 };
@@ -56,6 +65,8 @@ export const setTool = (atlas: AtlasState, tool: Tool | null) => {
 export const stepTools = (atlas: AtlasState) => {
   const { on } = atlas.tools;
   if (on && !works(atlas, on)) setTool(atlas, null);
+  if (!lifeActive(atlas) || !stormsHere(atlas)) atlas.orders.waiting = [];
+  stepOrders(atlas, performance.now(), (said, place) => say(atlas, said, place));
 };
 
 /** A click, or a tap, while one of them is on. */
@@ -81,6 +92,11 @@ export const useTool = (
     const dark = outage.back === undefined;
     reportOutage(atlas, dark, outage);
     return say(atlas, dark ? 'dark' : 'lit');
+  }
+  if (on === 'rain') return say(atlas, parkCloud(atlas, [lng, lat]));
+  if (isOrder(on)) {
+    atlas.orders.add(on, [lng, lat], now);
+    return say(atlas);
   }
   const reach = TOOLS.beside[pointerType === 'mouse' ? 'mouse' : 'touch'];
   const did = fire.fires?.light([lng, lat], reach * characterMeters(camera), {

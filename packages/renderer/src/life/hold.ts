@@ -5,6 +5,7 @@ import type { LifeLight } from './dazzle';
 import type { FireCall } from './fire-call';
 import type { RepairCall } from './line-repair';
 import type { Noise } from './noise';
+import type { Order } from './orders';
 import type { VisibleAgent } from './simulate';
 
 export type HoldAct = 'pet' | 'lift';
@@ -43,6 +44,8 @@ export type VisitorActs = {
   repair?: RepairCall;
   /** Nor these: houses are on fire (fire/), each somewhere else. */
   fires?: readonly FireCall[];
+  /** What they set off in the streets with a click, until it is answered (life/orders.ts). */
+  orders?: readonly Order[];
   /** And the traffic lights that have no power for that. */
   unlit?: readonly { seed: number; midBlock: boolean }[];
   /** What boats and bamboo let be heard at the banks since the last step (life/bystander.ts). */

@@ -157,6 +157,10 @@ export const EMOJI_VARIANTS: Record<EmojiMood, string[]> = split({
   found: '🎉 🎉😄 🙌 🏆 🌿🎉 😄🙌 👏',
   sapling: '🌱 🌱💧 🌱😊 🌳 💧 🌱💚 🌱🌳',
   guided: '🛣️ 🛣️👀 💡👍 ✨ 🛣️😌 💡😮',
+  watch: '👀 👀👇 👀❗',
+  roadwork: '🚧 🚧👷 🚜',
+  train: '🚂 🚂💨 🛤️🚂',
+  garbage: '🚛 🚛🔔 🗑️🚛',
 });
 
 /** What an animal or whoever is at the wheel shows in place of those. */

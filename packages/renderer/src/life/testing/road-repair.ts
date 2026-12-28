@@ -81,6 +81,7 @@ export class Lanes {
       placed: this.placed,
       turn: this.turn,
       fits: true,
+      may: true,
       shared: true,
       waiting: [0, 0],
       inside: [0, 0],

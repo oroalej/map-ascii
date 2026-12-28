@@ -107,6 +107,11 @@ export class CrashStreet {
       y: middle.y / life.perMeter + y + hx * spot.right,
     };
   }
+  /** Where the end is that goes ahead, of one that is so `long` and stands there, in that tile, m. */
+  bumper({ along, right, turn }: Stand, long: number, way: 1 | -1 = 1): Point {
+    const by = (way * long) / 2;
+    return this.inTile({ along: along + by * Math.cos(turn), right: right + by * Math.sin(turn) });
+  }
   /** Where on it a point in that tile is, in its units, and how a way there is turned. */
   of(p: Point & { hx: number; hy: number }): Stand {
     const { life } = this.place,
@@ -219,6 +224,10 @@ export class Drive {
   get left() {
     return Math.abs(this.path.to - this.at);
   }
+  /** Whether it goes the way it faces. */
+  get ahead(): 1 | -1 {
+    return this.against ? (this.way === 1 ? -1 : 1) : this.way;
+  }
   /** Goes on for `dt` s, but no farther than `room` m. Whether it is there. */
   step(dt: number, room = Infinity): boolean {
     const { most, picksUp, slows, ends = 0, bend } = this.pace;
@@ -238,9 +247,10 @@ export class Drive {
     this.at = this.path.to;
     return true;
   }
-  /** Where its middle is by now, for a vehicle so long. */
-  stand(length: number): Stand {
-    const { path, at } = this,
+  /** Where its middle is by now, for a vehicle so long, or once it has gone on for `more` m. */
+  stand(length: number, more = 0): Stand {
+    const { path } = this,
+      at = this.at + more * this.way,
       by = 0.05;
     const slope = Math.atan2(path.right(at + by) - path.right(at - by), 2 * by),
       turn = slope + (this.against ? Math.PI : 0);

@@ -405,7 +405,7 @@ export function visible(
         world.crash?.dress(m, agent, inspection?.clock(m, world.clock) ?? world.clock);
         push(m, agent);
         // Those who wait behind an accident have something to say as well.
-        if (world.crash?.scene) owners?.set(m, agent);
+        if (world.crash?.any) owners?.set(m, agent);
       } else if (m.group) {
         const clock = inspection?.clock(m, world.clock) ?? world.clock;
         const wading = life.wading?.pace(m, inspection?.owner === m || world.still.has(m));
