@@ -35,6 +35,9 @@ import { WIND_PRESETS, WIND_VARIATION } from '../life/wind';
 export const CROWN_WIND_MAX =
   Math.max(...Object.values(WIND_PRESETS)) * (1 + WIND_VARIATION.breathe);
 
+/** How many trees can be open at once (touch/parting.ts): mapped ones, and with them places in a wood. */
+export const PARTED = { trees: 4, all: 6 } as const;
+
 /** What the satellites' map (raster/greens.ts) is made of. */
 const WILD = ['trees', 'grass', 'farmland'];
 
@@ -55,6 +58,7 @@ uniform int u_ground[${MAX_CLASSES}]; // classes.ts groundClasses
 uniform float u_groundDepth; // their height-less features' depth
 uniform int u_crownClass;   // tree crowns, which sway in the wind
 uniform vec4 u_bare[${MOST_TREE_SPECIES}];  // which of them are too bare to hide anyone (species.ts)
+uniform vec4 u_parted[${PARTED.trees}];   // and those whose leaves are aside (touch/parting.ts): the trunk's cell, how far off that may be, and the tree
 uniform float u_time;       // seconds
 uniform float u_wind;       // 1, or 0 with reduced motion
 uniform vec2 u_grid;        // the cell grid's columns and rows
@@ -90,6 +94,14 @@ void main() {
       gl_Position = vec4(0.0, 0.0, 2.0, 1.0);
       return;
     }
+  if (crown && u_parted[0].z > 0.0) {
+    vec2 trunk = ((u_matrix * vec4(shorts(a_pos.xyxy).xy - a_surface.xy * ridge, 0.0, 1.0)).xy * 0.5 + 0.5) * u_grid;
+    for (int i = 0; i < ${PARTED.trees}; i++)
+      if ((tree >> 2) == int(u_parted[i].w) && distance(trunk, u_parted[i].xy) < u_parted[i].z) {
+        gl_Position = vec4(0.0, 0.0, 2.0, 1.0);
+        return;
+      }
+  }
   vec4 clip = u_matrix * vec4(shorts(a_pos.xyxy).xy, 0.0, 1.0);
   // Branches swing in the wind (glyphs/select.ts swayOffset): each vertex by the gust where it
   // is and its reach from the trunk (ridge, tile units), so the tips swing most and the lobes

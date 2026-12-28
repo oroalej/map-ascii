@@ -42,6 +42,8 @@ export type Bulbs = {
   reach?: number;
   /** How far the wind has swung its middle, m east and south (shelter.ts). */
   swing?: readonly [number, number] | undefined;
+  /** How far its leaves are aside (touch/parting.ts), and its bulbs with them, 0-1. */
+  open?: number;
   /** How many of the bulbs of a crown the storm has put out, 0-1. */
   fails?: number;
 };
@@ -139,13 +141,15 @@ export function round(
 }
 
 const GOLDEN = 2.399963;
+/** Those farther out stay with the outline of a tree whose leaves are aside, crown radii. */
+const RIM = 0.85;
 /** A crown of a plaza's tree with some bulbs in it, which twinkle. */
 export function canopy(
   stage: Stage,
   x: number,
   y: number,
   radius: number,
-  { night, own, out, shows = 0, swing = [0, 0], fails = 0 }: Bulbs,
+  { night, own, out, shows = 0, swing = [0, 0], fails = 0, open = 0 }: Bulbs,
 ) {
   if (!stage.sees(x, y, radius + 6)) return;
   const { wide, tall, time } = stage;
@@ -159,6 +163,7 @@ export function canopy(
     const far = Math.sqrt((i + 0.5) / count) * radius * 0.97;
     const turn = i * GOLDEN + own;
     if (fails && stage.dice(own * 128 + i, 138) < fails) continue;
+    if (far < RIM * radius && stage.dice(own * 128 + i, 139) < open) continue;
     const twinkle = stage.dice(own * 128 + i, Math.floor(time * 0.9 + stage.dice(i, 14)));
     const bright = shows > 0.3 ? 3 : twinkle < 0.3 ? 0 : twinkle < 0.75 ? 2 : 3;
     const color = out ? DARK : lit ? RUNS[make]![i & 3]![bright]! : MAKES[make]![i & 3]!;

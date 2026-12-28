@@ -10,6 +10,7 @@ import { MAX_HIGHLIGHT, Picker, type PickResult } from '../picking';
 import { awaitClaim, namedAt, placeLeft } from './claims';
 import { handsOn } from './holds';
 import { lampAt, leftToPlace, signalAt } from './mains';
+import { openTreeAt } from './parting';
 import { cellDev } from './picture';
 import { cloudAt } from './slopes';
 import { type AtlasState, lifeActive } from './state';
@@ -96,8 +97,10 @@ export class PointerState {
     this.picker = new Picker(
       atlas.readback,
       () => atlas.picture.targetsGeneration,
-      ({ point, foot, click, index: hit, camera: at, size }: PickResult) => {
+      ({ point, foot, click, index, camera: at, size }: PickResult) => {
         // A feature that isn't interactive counts as a miss: no highlight, and no feature reported.
+        // A tree whose leaves are aside is still what is there, and not the place that shows under it.
+        const hit = openTreeAt(atlas, point) ? 0 : index;
         const placeOf = (index: number) => {
           const picked = atlas.source.feature(index);
           const found = picked?.parentId ? atlas.source.featureById(picked.parentId) : picked;

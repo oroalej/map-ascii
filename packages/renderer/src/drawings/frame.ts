@@ -30,6 +30,7 @@ import type { Beacon } from '../power/beacon';
 import type { Stand } from './stand';
 import type { Beam } from '../touch/flashlight';
 import type { NightLight } from '../nightlife';
+import type { Parted } from '../touch/parting';
 import type { LiveTouch } from '../touch/touches';
 import type { GlowScene } from './glow';
 import type { Post } from '../river/ways';
@@ -112,6 +113,8 @@ export type DrawingFrame = PickGrid & {
   puffs?: ArrayLike<number> | undefined;
   /** What answers the visitor's clicks (touch.ts). */
   touches?: readonly LiveTouch[] | undefined;
+  /** The trees whose leaves are aside, as the mouse is over them (touch/parting.ts). */
+  parted?: readonly Parted[] | undefined;
   /** The visitor's flashlight, while it shines (touch/flashlight.ts): animals' eyes shine in it. */
   light?: Beam | undefined;
   /** Whom the visitor carries: drawn from this, and not where the simulation has them. */

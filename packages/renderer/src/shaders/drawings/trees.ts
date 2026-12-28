@@ -28,6 +28,7 @@ import { dyeGlsl, sproutGlsl } from '../../species';
 import { drawingGlsl, letter } from '../drawings';
 import { ambientGlsl, closedSkyGlsl } from '../glyph';
 import { bandGlsl } from '../band';
+import { PARTED } from '../cell';
 import { cellHashGlsl } from '../hash';
 import { leaningGlsl, tiltGlsl } from '../tilt';
 import { BUSH, Grow, treePlaceGlsl } from '../trees';
@@ -102,6 +103,14 @@ export const kindUniforms = {
 
 const float = (n: number) => (Number.isInteger(n) ? `${n}.0` : `${n}`);
 
+/** So close to a trunk is the same one, canvas px. */
+const PARTED_OFF = 2;
+/**
+ * What stays of a crown whose leaves are aside: of palms and bamboo, whose fronds and culms run out from
+ * the trunk, only their tips, from so far out on, crown radii.
+ */
+const TIPS = { fronds: 0.62, bamboo: 0.72 } as const;
+
 /** How many trees the visitor can shake at once. */
 export const SHAKEN = 3;
 
@@ -163,7 +172,9 @@ uniform vec2 u_hues[${NAMES.length}];             // its hue, and how much of it
 uniform int u_low[${WILD.length + TENDED.length}];              // the stamps of what grows wild, and by a house
 uniform vec4 u_sway[${NAMES.length + 1}];             // how each kind gives way to the wind, and what grows low
 uniform vec3 u_shaken[${SHAKEN}];             // where the visitor shakes a tree, canvas px, and how far it leans now, -1 to 1
+uniform vec4 u_parted[${PARTED.all}];             // the trees whose leaves are aside (touch/parting.ts): the trunk, canvas px, and how far; or in a wood, below 0, what is under them
 uniform float u_cloudCover;
+flat out float v_parted;               // how many of its leaves are aside, 0-1
 flat out vec2 v_trunk;                 // the character its crown is over; where a row starts, canvas px
 flat out ivec2 v_rise;                 // by how many that is out of where it stands (tilt.ts)
 flat out vec3 v_tree;                  // its radius, canvas px; height, m; how much of it is in flower, or, below 0, of its sunny side
@@ -206,6 +217,7 @@ void main() {
   if (u_shed.x > 0.0) now.w = u_shed.x * u_shed.x * now.y * (kind == ${Is.palm} ? 0.05 : 0.2 + 0.4 * dice.x);
   gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
   v_rise = ivec2(0);
+  v_parted = 0.0;
   if (u_grow == ${Grow.walls}) {
     // A row of plants along a wall that has a yard before it: the house is on its right.
     vec4 ends = recordOf();
@@ -336,6 +348,11 @@ void main() {
     low += max(rise, 0.0) * float(radius < 0.9 * u_box.x) + min(rise, 0.0);
     top += min(rise, 0.0) * float(radius < 0.9 * u_box.x) + max(rise, 0.0);
   }
+  if (u_grow < ${Grow.bushes} && u_petals <= 0.0)
+    for (int i = 0; i < ${PARTED.all}; i++) {
+      bool wood = u_parted[i].z < 0.0;
+      if (wood == (u_grow == ${Grow.woods}) && distance(u_parted[i].xy, wood ? trunk + vec2(v_rise) * u_box : trunk) < (wood ? radius : ${float(PARTED_OFF)})) v_parted = max(v_parted, abs(u_parted[i].z));
+    }
   vec2 at = mix(low, top, vec2(gl_VertexID & 1, gl_VertexID >> 1));
   // The air at each corner, so that a gust runs through a crown as it does through a park; and as it
   // was there a moment ago, when it was farther upwind.
@@ -358,6 +375,7 @@ const lettered = (glsl: string) =>
 export const inkTreeFragment = lettered(/* glsl */ `${drawingGlsl}
 flat in vec2 v_trunk;
 flat in ivec2 v_rise;
+flat in float v_parted;
 flat in vec3 v_tree;
 flat in vec3 v_year;
 flat in vec3 v_turned;
@@ -480,7 +498,7 @@ void petalsAt(vec2 at, vec4 seen, vec2 inCells, ivec2 cell) {
 bool trunkAt(vec4 seen, vec3 lamps) {
   vec2 way = vec2(v_rise) * u_box, from = (floor(gl_FragCoord.xy) - v_trunk) * u_box + way;
   float long_ = length(way), x = dot(from, way) / long_;
-  if (x < -0.5 * u_box.x || x > long_ - v_tree.x * (v_form.x == ${Way.fronds} ? 0.3 : 0.8)) return false;
+  if (x < -0.5 * u_box.x || x > long_ - v_tree.x * (v_form.x == ${Way.fronds} ? 0.3 : 0.8) * (1.0 - v_parted)) return false;
   way /= long_;
   int glyph = stroke(vec2(-way.y, way.x), dot(from, vec2(-way.y, way.x)), false);
   if (glyph < 0 || behindHouse(ivec2(gl_FragCoord.xy), raisedTree(v_tree.y * ${CROWN}) * x / long_)) return false;
@@ -547,6 +565,9 @@ void main() {
   uint fate = cellHash(ivec2(int(speck >> 1u), 3)), spray = cellHash((slot + 128) / ivec2(3, 2) + v_form.w);
   float stays = 0.25 * float(fate & 255u) / 255.0 + 0.3 * float(spray & 255u) / 255.0;
   int bough = -1;
+  // Which of them go aside first, for whoever looks under the tree; its outline stays.
+  float ranked = float(fate >> 6u & 255u) / 256.0;
+  bool outline = false;
   vec2 sun = u_sun.xy;
   vec3 shine = vec3(0.0);
   if (way == ${Way.small} || way == ${Way.stamp}) {
@@ -619,7 +640,11 @@ void main() {
     if (u_litter) {
       // It stands off the ground in a ring of shade, and leaves have fallen about it.
       if (!leafy) discard;
-      if ((off < 1.4 * u_box.x || shaded) && v_year.x > 0.6) glyph = ' ';
+      if ((off < 1.4 * u_box.x || shaded) && v_year.x > 0.6) {
+        // Whoever looks under it sees the ground, not its shade.
+        if (off < 0.0 && ranked < v_parted) discard;
+        glyph = ' ';
+      }
       else if (grain < 0.36 + 0.5 * u_fallen - 0.5 * formAt(v_form.y, still).r) {
         glyph = grain < 0.05 ? ''' : grain < 0.1 + 0.4 * max(u_fallen - 0.3, 0.0) ? ',' : '.';
         bloom = max(-v_tree.z, 0.0);
@@ -677,6 +702,19 @@ void main() {
       float power = texelFetch(u_light, cell, 0).b;
       if ((hung == ${FixturePart.carnivalLight} || !${cutGlsl('power')}) && all(lessThanEqual(abs(at - heart), 0.5 * u_box))) shine = max(sceneAt(heart, 0.0).rgb, 0.001);
     }
+  }
+
+  if (v_parted > 0.0 && !u_litter) {
+    // The foot of its trunk, where there is more of it to see than that.
+    if (way != ${Way.small} && own == ivec2(0) && v_rise == ivec2(0)) {
+      put('o', dot(v_mid, vec3(1.0)) * vec3(0.5, 0.37, 0.26) * lamplit(inCells, cell), seen);
+      return;
+    }
+    vec2 foot = vec2(own - ivec2(0, v_form.y % 3 - 2)) * u_box;
+    if (way == ${Way.small}) outline = v_form.y < ${stampOf('palm0')} ? !leaves : length(foot) > ${float(TIPS.fronds)} * v_tree.x;
+    else if (way < ${Way.fronds}) outline = !leaves && wood == 0.0;
+    else outline = !foliage && glyph != ' ' && length(p) > (way == ${Way.fronds} ? ${float(TIPS.fronds)} : ${float(TIPS.bamboo)});
+    if (!outline && ranked < v_parted) discard;
   }
 
   int tone = light < 0.34 ? 0 : light < 0.68 ? 1 : 2;

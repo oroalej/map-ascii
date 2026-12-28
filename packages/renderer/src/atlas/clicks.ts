@@ -57,6 +57,7 @@ import { useTool } from './tools';
 import { startRide } from './travel';
 import { drawingReach, groundAt, groundFrame, lifeCell, onScreen } from './view';
 import { currentRain, storming, worldWind } from './weather';
+import { openTreeAt, seenAt, type OpenTree } from './parting';
 import { species } from './year';
 
 type Seen = ReturnType<TiltRead['at']>;
@@ -83,7 +84,7 @@ export const treeThere = (atlas: AtlasState, point: readonly [number, number]) =
   const { modules, cells, year, camera } = atlas;
   const { surfaces, touch } = modules;
   if (!surfaces || !touch || !lifeActive(atlas) || camera.zoom < touch.STRAIN.zoom) return false;
-  const seen = modules.tiltRead?.at(point);
+  const seen = seenAt(atlas, point);
   const [lng, lat] = groundAt(atlas, seen?.foot ?? point);
   const tree = surfaces.treeAt(cells.crownTiles, [lng, lat], species(atlas), year.nature);
   return !!tree.stands && !tree.bamboo && tree.stands.radius >= touch.STRAIN.least;
@@ -250,6 +251,8 @@ const tapGround = (
   /** When it was clicked, by the clicks' own clock; and how a light there answers the next clicks, if it is one's. */
   clickedAt: number | undefined,
   settleLight: (answer?: Answer) => void,
+  /** The tree whose leaves are aside there, over what the cells say. */
+  open: OpenTree | undefined,
 ): boolean => {
   const { modules, cells, answers, clicks, weather, day, year } = atlas;
   if (!modules.touch || !cells.placement || atlas.camera.zoom < modules.touch.TOUCH_ZOOM)
@@ -268,7 +271,10 @@ const tapGround = (
     if (of) settleLight((clicked) => lifeActive(atlas) && void tapFestive(atlas, { ...click, clicked })); // prettier-ignore
     return of;
   };
-  readTapped(atlas, tap.at, target, (clicked, feature) => {
+  readTapped(atlas, tap.at, target, (found, there) => {
+    const [clicked, feature] = open
+      ? [modules.touch!.crownGround(tap.at, open.tree), null]
+      : [found, there];
     // A lamp's own switch is at its head; what the season has hung beside that answers for itself.
     const beside = lamp && !lamp.clear && standing() && !isPlaceItself(atlas, feature);
     if (beside && festive({ at: tap.at, lamp: true })) return settle(true);
@@ -278,8 +284,8 @@ const tapGround = (
     }
     if (!standing()) return settle(false);
     const at = performance.now();
-    // A crown hides whatever is under it, and is what was clicked.
-    if (light && clicked?.kind !== 'crown') {
+    // A crown hides whatever is under it, and is what was clicked, unless its leaves are aside.
+    if (light && (open || clicked?.kind !== 'crown')) {
       if (leftToPlace(atlas, light, feature)) return settle(false);
       settle(true);
       const { seed, midBlock, base } = light.signal;
@@ -400,6 +406,8 @@ export const tapAt = (
 ): void => {
   const { travel, picture, people, clicks, cells, street, wild, day } = atlas;
   if (atlas.tools.on) return useTool(atlas, point, pointerType);
+  // Without a mouse to keep on it, a tree opens for a while.
+  if (pointerType !== 'mouse') atlas.parting.trees?.tap(groundAt(atlas, point), performance.now());
   const eligible =
     lifeActive(atlas) &&
     !travel.flight &&
@@ -412,7 +420,8 @@ export const tapAt = (
   // Where the tap lands on the map as drawn, even while a newer camera waits to draw: on the ground
   // seen there, or where the building seen there stands.
   const ground = groundAt(atlas, point),
-    seen = atlas.modules.tiltRead?.at(point),
+    parted = openTreeAt(atlas, point),
+    seen = seenAt(atlas, point, parted),
     at = groundAt(atlas, seen?.foot ?? point),
     inView = seen && { at: ground, high: seen.high, leaves: seen.leaves };
   const epoch = clicks.tapEpoch;
@@ -428,7 +437,7 @@ export const tapAt = (
   const light = eligible ? signalAt(atlas, point, pointerType) : undefined;
   const lamp = light ? undefined : lampAt(atlas, point, pointerType);
   const pointed = light ?? lamp;
-  const stands = raisedAt(atlas, point);
+  const stands = parted ? undefined : raisedAt(atlas, point);
   const signal = light && { seed: light.signal.seed, midBlock: light.signal.midBlock };
   clicks.tapFactual = false;
   dropClaim(atlas);
@@ -576,6 +585,7 @@ export const tapAt = (
             stands,
             clicked,
             settleLight,
+            parted,
           )
         ) {
           settleClaim(claim, false);

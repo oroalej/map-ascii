@@ -175,6 +175,7 @@ export class Festive {
       ...base,
       ...project(west, north),
       tilt?.each,
+      frame.parted?.map(({ share }) => share),
       turn,
       Math.floor(frame.minutes),
     ].join();

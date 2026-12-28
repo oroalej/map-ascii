@@ -117,6 +117,8 @@ import type { VisibleAgent } from './life/simulate';
 import { type CloudField, fieldUniforms } from './life/sky';
 import type { Sun } from './life/sun';
 import type { WindNow } from './life/wind';
+import { PARTED } from './shaders/cell';
+import type { PartedTree } from './touch/parting';
 import type { LotsNow } from './life/empty-lots';
 import type { YearNow } from './life/year';
 import type { Shed } from './storm/carpet';
@@ -388,13 +390,29 @@ export function cellPass(
   gl.disable(gl.DEPTH_TEST);
 }
 
+/** How far off its trunk a crown's own cells may put it, m: their corners are whole numbers. */
+const TRUNK_OFF = 1;
+/** The `parted` trees as the cell shader looks for them, in the cells of the grid. */
+function partedCells(
+  parted: readonly PartedTree[],
+  { camera, dpr, cellDev }: View,
+  { toCell }: GridPlacement,
+) {
+  // prettier-ignore
+  const off = (TRUNK_OFF * dpr) / (metersPerCssPx(camera) * cellDev.w);
+  return Array.from({ length: PARTED.trees }, (_, i) => {
+    const one = parted[i];
+    return one ? [...toCell(...one.at), off, one.tree] : [0, 0, 0, -1];
+  }).flat();
+}
+
 /**
  * Draw the tree crowns over the cell pass (kept in `targets.base` and `subBase`, without them):
  * copy the base into the live targets and draw each tile's crowns on top, swaying in the wind
  * at `time` in the `wind` (the cell shader; its strength is 0 with reduced motion). It runs after every cell pass
  * and, while the wind blows through crowns on screen, every animated frame; where a crown has
  * swung away, the base shows what is under it. The `bare` ones are left out: whoever is under them
- * is seen (species.ts `bareTrees`).
+ * is seen (species.ts `bareTrees`); and so are those that are `parted` (touch/parting.ts).
  */
 export function crownPass(
   gl: GL,
@@ -407,6 +425,7 @@ export function crownPass(
   wind: WindNow,
   cursor?: CursorWind,
   bare?: readonly number[],
+  parted: readonly PartedTree[] = [],
 ) {
   const { cols, rows, base, subBase, sub } = targets;
   const program = programs.cell;
@@ -433,6 +452,7 @@ export function crownPass(
     ...cursorUniforms(cursor),
     u_grid: [cols, rows],
     u_bare: bare?.length ? bare : NONE_BARE,
+    u_parted: partedCells(parted, view, placement),
   });
   // Only the tiles with crowns are drawn, and their matrices are worked out once for both grids.
   const drawn = prepareCrowns(tiles, view, placement, cols, rows);

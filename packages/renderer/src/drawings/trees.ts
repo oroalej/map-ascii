@@ -23,6 +23,7 @@ import {
   leafVertex,
   SHAKEN,
 } from '../shaders/drawings/trees';
+import { PARTED } from '../shaders/cell';
 import { fullscreenVertex } from '../shaders/fullscreen';
 import { clearProgram, crownOver, FLOOR, lampGlow, OPEN, sunOver, treeStands } from '../trees';
 import { dustUniforms, stripUniforms } from './dust';
@@ -106,6 +107,16 @@ function shaken({ touches = [], placement, grid, view }: DrawingFrame): number[]
   return Array.from({ length: SHAKEN }, (_, i) => now.at(-1 - i) ?? [0, 0, 0]).flat();
 }
 
+/** The trees whose leaves are aside (touch/parting.ts), where `shaken` has them; below 0, a place in a wood. */
+function parted({ parted = [], placement, grid, view }: DrawingFrame): number[] {
+  return Array.from({ length: PARTED.all }, (_, i) => {
+    const one = parted[i];
+    if (!one) return [0, 0, 0, 0];
+    const [col, row] = placement.toCell(...one.at);
+    return [col * view.cellDev.w - grid.shiftX, row * view.cellDev.h - grid.shiftY, one.wood ? -one.share : one.share, 0]; // prettier-ignore
+  }).flat();
+}
+
 /** The trees' program with what a frame gives it, and where they stand. */
 function planted(
   gl: GL,
@@ -131,6 +142,7 @@ function planted(
       ...dustUniforms(frame),
       ...stripUniforms(programs, targets, frame),
       u_shaken: shaken(frame),
+      u_parted: parted(frame),
       u_slots: frame.slots,
       u_forms: foliage.get(programs)!.texture,
       u_over: crownOver(),

@@ -12,7 +12,7 @@ import { lowGlsl, seenDownGlsl } from './low';
 import { builtGlsl } from './roofs';
 
 /** Of a tree's height, how high the middle of its crown is. */
-export const CROWN = 0.72;
+export const CROWN = TILT.crown;
 /** How many steps a line of sight takes at most, on the largest of screens. */
 const STEPS = 160;
 /** What the tallest roofs count as. */

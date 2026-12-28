@@ -15,6 +15,7 @@ const over = (tree: Partial<TreeThere>, zoom = 19, enabled = true) =>
       canvas: { clientWidth: 100, clientHeight: 100 },
       camera: { lng: 0, lat: 0, zoom },
       view: {},
+      parting: {},
       options: {},
     } as unknown as AtlasState,
     [50, 50],
