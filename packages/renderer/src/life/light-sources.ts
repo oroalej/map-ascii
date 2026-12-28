@@ -52,6 +52,12 @@ export const SOURCES = {
   flare: { high: 7, candela: 5600, size: 1 },
   arc: { high: 7, candela: 1800, size: 0.3 },
   spark: { high: 0.4, candela: 25_000, size: 0.3 },
+  /**
+   * One floodlight of a billboard, in the middle of its beam and by how high it hangs over the edge of that (`FLOODS`
+   * in lamp-shadows.ts): an LED flood of 100 to 150 W, which gives 120 lm a W (makers' data sheets) and has lost a
+   * third to age and dust, so 10,000 lm. As large as those in pictures of real billboards are.
+   */
+  board: { high: 0.6, candela: 6400, size: 0.3 },
   candle: { high: 0.9, candela: 1, size: 0.02 },
   /** A paper star at a home's gate, and a large one over the street or on a lamp's post: made to be seen. */
   parol: { high: 2.6, candela: 25, size: 0.8 },
@@ -71,9 +77,9 @@ export const SOURCES = {
 
 export type SourceName = keyof typeof SOURCES;
 
-/** What an LED screen gives off by night, candela a square m, and a billboard's tarp in the light of its lamps. */
+/** What an LED screen gives off by night, candela a square m; and of the light on it a billboard's tarp throws back so much. */
 export const PANEL = 300,
-  TARP = 50;
+  TARP = 0.5;
 
 /**
  * What the eye makes of light, lux on the ground: from `from` on it sees some, at `full` all it can,
@@ -99,6 +105,16 @@ export const ENDS = 0.4;
 export const groundLight = ({ high, candela }: Pick<Source, 'high' | 'candela'>, far: number) =>
   (candela * high) / (high * high + far * far) ** 1.5;
 
+/** `reachOf` for `count` floodlights that shine down, by the power of the cosine that their beam has. */
+export const floodReach = (
+  { high, candela }: Pick<Source, 'high' | 'candela'>,
+  beam: number,
+  count: number,
+  lux: number,
+) =>
+  Math.sqrt(
+    Math.max(0, ((count * candela * high ** (1 + beam)) / lux) ** (2 / (3 + beam)) - high * high),
+  );
 /** How far from under a lamp there is still so much light, m; 0 if there never is. */
 export const reachOf = ({ high, candela }: Pick<Source, 'high' | 'candela'>, lux: number) =>
   Math.sqrt(Math.max(0, ((candela * high) / lux) ** (2 / 3) - high * high));

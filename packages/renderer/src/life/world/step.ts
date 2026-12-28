@@ -830,7 +830,7 @@ export function step(
   world.enforcers.step(clamped, env, bounds);
   if (acts?.orders?.length || world.orders)
     (world.orders ??= new Orders(world)).take(acts?.orders, env);
-  world.crash?.step(clamped, env, zoom);
+  world.crash?.step(clamped, env, zoom, (life) => guard.pedestrians(life));
   world.orders?.step(clamped, env);
   world.waders.step(env, zoom, bounds);
   world.worksEnv = env;

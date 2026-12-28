@@ -6,20 +6,9 @@ import type { Order, OrderKind, OrderReceipt } from './orders';
 import { ROUND } from './garbage-round';
 import { SERVICE, type ServiceRun } from './service-vehicles';
 import type { VisibleAgent } from './simulate';
-import { at, grid, home, homePm, serviceTown, type House, type Streets } from './testing/service';
+import { housedRows } from './testing/housed-rows';
+import { at, grid, home, homePm, serviceTown, type Streets } from './testing/service';
 
-/** Blocks of 160 m with houses all along the rows, whose garages look onto the street. */
-const ROWS = [140, 300, 460],
-  HOUSES: House[] = ROWS.flatMap((row) =>
-    Array.from({ length: 30 }, (_, i) => 60 + 16 * i).flatMap((x): House[] =>
-      ROWS.some((column) => Math.abs(x + 5 - column) < 16)
-        ? []
-        : [
-            [x, row + 10, 10, 9],
-            [x, row - 19, 10, 9],
-          ],
-    ),
-  );
 /** A railway that crosses all the columns between two of the rows. */
 const RAIL: Streets = [{ id: 'rail', points: [[-20, 380], [620, 380]], width: 3, kind: LifeLine.rail }]; // prettier-ignore
 
@@ -62,8 +51,7 @@ const farFrom = (place: readonly [number, number] | undefined, x: number, y: num
 };
 
 beforeEach(() => {
-  t = serviceTown([...grid(-20, 620, 160), ...RAIL], [100, 100, 500, 500], undefined, HOUSES);
-  t.env = { rain: 0, minutes: 23 * 60, today: 20_000 };
+  t = housedRows(RAIL);
   seen = new Set();
   ids = 0;
   t.step();
@@ -347,6 +335,37 @@ describe('a garbage truck that somebody calls for', () => {
     t.until(() => receipts()[0]?.state !== 'comes', 330, 0.1, stand);
     expect(receipts()[0]).toMatchObject({ state: 'lost' });
     expect(sent).toHaveBeenCalledTimes(3);
+  });
+  it.each([
+    ['finds no other place there', 0],
+    ['has tried for long enough', ROUND.called.patience],
+  ])('has no more hurry than any other once it %s', (_, seconds) => {
+    const order: Order = { id: ++ids, kind: 'garbage', at: at([220, 300]) };
+    t.acts = { orders: [order] };
+    const { service } = t.world,
+      sent = vi.spyOn(service, 'send');
+    const run = () => sent.mock.results.at(-1)?.value as ServiceRun | undefined;
+    t.until(() => !!run()?.stop && (service.wayLeft(run()!) ?? Infinity) < 200, 90, 0.1);
+    const truck = run()!;
+    expect([truck.pace, truck.goes]).toEqual([ROUND.called.pace, true]);
+    // There is no way to the place any more, nor another one near it; or it only took too long.
+    if (!seconds) {
+      vi.spyOn(service, 'stopNear').mockReturnValue(undefined);
+      vi.spyOn(service, 'wayLeft').mockReturnValue(undefined);
+    } else {
+      const [round] = (t.world.orders as unknown as { trucks: { age: number }[] }).trucks;
+      round!.age = seconds;
+      service.askAgain(truck);
+    }
+    t.until(() => receipts()[0]?.state === 'lost', 30, 0.1);
+    expect(receipts()[0]).toMatchObject({ state: 'lost' });
+    expect(sent).toHaveBeenCalledTimes(1);
+    t.step();
+    t.step();
+    expect([truck.pace, truck.goes]).toEqual([undefined, undefined]);
+    const { mover, life } = truck;
+    expect(mover!.service?.goes).toBeUndefined();
+    expect(mover!.speed / life!.perMeter).toBeLessThanOrEqual(SERVICE.pace[1] + 0.01);
   });
   it('says so where it cannot get there', () => {
     const order: Order = { id: ++ids, kind: 'garbage', at: at([220, 300]) };

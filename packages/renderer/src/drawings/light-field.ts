@@ -333,7 +333,7 @@ function findColored({ list: all, stride, count }: ColoredLights, metersPerPx: n
     const [x, y] = [all[at]! * metersPerPx, all[at + 1]! * metersPerPx];
     const [reach, half, high, candela] = [all[at + 4]!, all[at + 5]!, all[at + 6]!, all[at + 7]!];
     const round = !all[at + 2] && !all[at + 3];
-    const [left, right] = [at + 8, at + 11].map((k) => [all[k]!, all[k + 1]!, all[k + 2]!] as const); // prettier-ignore
+    const [left, right] = [at + 8, at + 12].map((k) => [all[k]!, all[k + 1]!, all[k + 2]!] as const); // prettier-ignore
     const wash = { wash: true, left: left!, right: right! };
     let light: Light | undefined;
     for (let k = 0; round && k < pools && !light; k++) {
@@ -344,7 +344,7 @@ function findColored({ list: all, stride, count }: ColoredLights, metersPerPx: n
       Object.assign(light, wash);
       continue;
     }
-    if (all[at + 20]) {
+    if (all[at + 22]) {
       let pair = false;
       for (let k = 0; k < pools; k++) {
         const one = lights[k]!;
@@ -355,7 +355,7 @@ function findColored({ list: all, stride, count }: ColoredLights, metersPerPx: n
       if (pair) continue;
     }
     if (!(light = another())) return;
-    Object.assign(light, wash, { x, y, high, candela, reach, wayX: all[at + 2]!, wayY: all[at + 3]!, half: round ? 0 : half, form: all[at + 16]! as Form, widens: all[at + 14]!, size: all[at + 17]!, near: all[at + 18]!, cool: all[at + 19]! }); // prettier-ignore
+    Object.assign(light, wash, { x, y, high, candela, reach, wayX: all[at + 2]!, wayY: all[at + 3]!, half: round ? 0 : half, form: all[at + 18]! as Form, widens: all[at + 16]!, size: all[at + 19]!, near: all[at + 20]!, cool: all[at + 21]!, heads: all[at + 11]!, before: all[at + 15]! }); // prettier-ignore
   }
 }
 
@@ -389,6 +389,8 @@ export function packSource(out: Float32Array, one: Light, which: number) {
     out[at + k] = one.left[k]!;
     out[at + 4 + k] = one.right[k]!;
   }
+  out[at + 3] = one.heads;
+  out[at + 7] = one.before;
 }
 
 /** The moon is so far off that all it shines on has its shadow the same way: so long for each m of height. */

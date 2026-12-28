@@ -9,6 +9,20 @@ export const MOST_BILLBOARDS = 32;
 /** How wide one is, and how high up it begins and ends, m, where the pack doesn't say. */
 export const BILLBOARD = { width: 15, low: 6, top: 17 } as const;
 
+/** The most lamps along one edge of a billboard. */
+export const MOST_BOARD_LAMPS = 4;
+/** Where its lamps are when the pack doesn't say: three on arms at its foot. */
+export const BOARD_LAMPS = { foot: [0.15, 0.5, 0.85], reach: 2 } as const;
+/**
+ * The floodlights of a billboard: where along its upper and its lower edge each is, 0-1 from the left end
+ * for whoever stands before it, and how far before it they hang, m. Without any the tarp is dark by night.
+ */
+export type BoardLamps = {
+  top?: readonly number[] | undefined;
+  foot?: readonly number[] | undefined;
+  reach?: number | undefined;
+};
+
 export type BillboardLook = {
   id: string;
   at: readonly [lng: number, lat: number];
@@ -24,11 +38,12 @@ export type BillboardLook = {
   single?: boolean | undefined;
   /** Nobody has rented it: it is only its frame. */
   empty?: boolean | undefined;
+  lamps?: BoardLamps | undefined;
 };
 
 /** The billboards without what only a reader of the pack needs. */
 export const runtimeBillboards = (boards: readonly BillboardLook[]): BillboardLook[] =>
-  boards.map(({ id, at, facing, width, low, top, foot, single, empty }) => ({
+  boards.map(({ id, at, facing, width, low, top, foot, single, empty, lamps }) => ({
     id,
     at,
     facing,
@@ -38,4 +53,5 @@ export const runtimeBillboards = (boards: readonly BillboardLook[]): BillboardLo
     ...(foot && { foot }),
     ...(single && { single }),
     ...(empty && { empty }),
+    ...(lamps && { lamps }),
   }));

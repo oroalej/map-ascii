@@ -16,6 +16,7 @@ import { hazard } from './lamps';
 import { approach } from './motion';
 import type { Point } from './occupancy';
 import type { Outings, OutingState } from './outings';
+import type { PedestrianView } from './pedestrians';
 import type { ServiceRun, ServiceStop, ServiceVehicles } from './service-vehicles';
 import type { Mover, TileLife, VisibleAgent } from './simulate';
 import type { StreetWork } from './street-works';
@@ -95,13 +96,14 @@ export class CalledScene extends CrashPlay {
     this.tasks.add(this.story());
   }
 
-  /** What goes on in the next `dt` s; false once all of it is over, or its street is out of reach. */
-  step(dt: number): boolean {
+  /** What goes on in the next `dt` s, past those on foot; false once all of it is over, or its street is out of reach. */
+  step(dt: number, people: (life: TileLife) => PedestrianView): boolean {
     this.dt = dt;
     this.time += dt;
     for (const car of this.cars) {
       if (car.wreck) car.wreck.since += dt;
-      if (car === this.lead && this.own) car.step(dt, Infinity);
+      if (car === this.lead && this.own)
+        car.step(dt, car.room(dt, this.street, people(this.street.place.life)));
       if (car.carried || (car === this.lead && this.own)) continue;
       if (!this.keepsUp(car)) return false;
     }

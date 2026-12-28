@@ -11,6 +11,7 @@ const board = {
   at: [123.19, 13.62] as [number, number],
   facing: 90,
   single: true,
+  lamps: { top: [0.2, 0.5], reach: 1 },
   source: 'Illustrative: an example.',
 };
 const accepts = (over: object) => Billboard.safeParse({ ...board, ...over }).success;
@@ -43,4 +44,13 @@ it('takes one on a roof, whose lower edge is over it and under its upper one', (
   expect(accepts({ foot: 16, low: 15, top: 24 })).toBe(false);
   expect(accepts({ low: 14, top: 9 })).toBe(false);
   expect(accepts({ top: 40 })).toBe(false);
+});
+
+it('takes lamps along its upper and its lower edge, or none', () => {
+  expect(accepts({ lamps: {} })).toBe(true);
+  expect(accepts({ lamps: { top: [0, 1], foot: [0.5], reach: 0.5 } })).toBe(true);
+  expect(accepts({ lamps: { top: [1.2] } })).toBe(false);
+  expect(accepts({ lamps: { top: [] } })).toBe(false);
+  expect(accepts({ lamps: { foot: [0.1, 0.3, 0.5, 0.7, 0.9] } })).toBe(false);
+  expect(accepts({ lamps: { reach: 0 } })).toBe(false);
 });

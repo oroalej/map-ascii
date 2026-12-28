@@ -374,7 +374,7 @@ export class GarbageRound {
     if (!truck) return 'on';
     const over = !this.open || run.made >= round!.stops || truck.aimless > ROUND.patience;
     if (over || truck.away || truck.done) {
-      truck.done = true;
+      this.ends(truck);
       if (over) truck.away = false;
       return 'done';
     }
@@ -529,6 +529,11 @@ export class GarbageRound {
     this.calm(run);
     this.world.service.cancel(run.id);
   }
+  /** It makes no stop any more, and has no hurry to get away. */
+  private ends(truck: Truck) {
+    truck.done = true;
+    this.calm(truck.run);
+  }
   /** Nobody waits for that one any more: it drives like any other. */
   private calm(run: ServiceRun) {
     delete run.pace;
@@ -601,7 +606,7 @@ export class GarbageRound {
   /** Looks for the next curb with houses by it. */
   private look(truck: Truck, dt: number) {
     if (this.calledFor) {
-      if (!this.aim(truck)) truck.done = true;
+      if (!this.aim(truck)) this.ends(truck);
       truck.elsewhere = true;
       this.world.service.askAgain(truck.run);
       return;

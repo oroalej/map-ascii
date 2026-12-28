@@ -8,9 +8,10 @@ import { ACCIDENT, Crash, near, sayAll, type CrashWorld, type Lines } from './cr
 import { CalledScene, type CalledWorld } from './crash-called';
 import { CrashPair, type Hold, type PairWorld } from './crash-pair';
 import { seekPlace, type PlacesWorld } from './crash-places';
+import { EMPTY_PEDESTRIANS, type PedestrianView } from './pedestrians';
 import type { LngLatBounds } from './procession';
 import { hashString } from './random';
-import type { LifeEnv, Mover, VisibleAgent } from './simulate';
+import type { LifeEnv, Mover, TileLife, VisibleAgent } from './simulate';
 import type { TapReply } from './tap';
 
 export const CALLS = {
@@ -102,28 +103,34 @@ export class Crashes {
     this.called.push({ id, at: there, pair, away: 0 });
     return { id, at: there, ...(!place.gates && { slow: true as const }) };
   }
-  step(dt: number, env: Pick<LifeEnv, 'today' | 'ahead'>, zoom: number = ACCIDENT.zoom) {
+  step(
+    dt: number,
+    env: Pick<LifeEnv, 'today' | 'ahead'>,
+    zoom: number = ACCIDENT.zoom,
+    /** Whoever is on foot in a tile just now. */
+    people: (life: TileLife) => PedestrianView = () => EMPTY_PEDESTRIANS,
+  ) {
     this.own.step(dt, env, zoom);
     if (!this.called.length) return;
     if (env.today === undefined) return this.clearCalled();
     this.called = this.called.filter((one) => {
-      if (this.goesOn(one, dt)) return true;
+      if (this.goesOn(one, dt, people)) return true;
       one.pair?.clear();
       one.scene?.clear();
       return false;
     });
   }
-  private goesOn(one: Called, dt: number): boolean {
+  private goesOn(one: Called, dt: number, people: (life: TileLife) => PedestrianView): boolean {
     one.away = this.sees(one.at) ? 0 : one.away + dt;
     if (one.away > CALLS.lost) return false;
     if (one.scene) {
       const { scene } = one,
         cars = [...scene.cars],
-        on = scene.step(dt);
+        on = scene.step(dt, people);
       for (const car of cars) if (!scene.cars.includes(car)) this.marked.set(car.mover, car);
       return on;
     }
-    const what = one.pair!.step(dt);
+    const what = one.pair!.step(dt, people);
     if (what === 'none') return false;
     if (!what) return true;
     one.pair!.parts(what.rear);

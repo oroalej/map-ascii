@@ -35,6 +35,12 @@ export type Shine = {
   windows?: number;
   /** It lights what is behind it too, as a line of fire does, whose strength is for each m of it. */
   both?: true;
+  /**
+   * It is that of floodlights along the upper edge of a billboard, whose middle `at` is, `half` its length to either
+   * side: where along it they are (`packHeads`), how far before its front, m, how they are aimed at it, and how
+   * far over its lower edge they hang (`Light` in life/lamp-shadows.ts).
+   */
+  floods?: { heads: number; before: number; near: number; widens: number };
   /** It is that of two lamps beside a street, seen as one from afar. */
   pair?: true;
 };
