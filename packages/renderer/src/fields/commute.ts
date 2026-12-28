@@ -42,11 +42,11 @@ export class Commute {
   private clock = NaN;
   private minutes = NaN;
 
-  /** `works` says whose day it is, `view` is what is seen of the ground, m. */
+  /** `works` says whose day it is, `view` is what is seen of the ground, m; whoever `comes` isn't there yet. */
   step(
     farms: readonly Farm[],
     works: (farm: Farm) => boolean,
-    { view, clock, minutes, runs }: { view: Box; clock: number; minutes: number; runs: boolean },
+    { view, clock, minutes, runs, comes }: { view: Box; clock: number; minutes: number; runs: boolean; comes?: (farm: Farm) => boolean }, // prettier-ignore
   ) {
     const seconds = clock - this.clock;
     const jumps = !(seconds >= 0 && seconds <= GAP.seconds && Math.abs(minutes - this.minutes) <= GAP.minutes); // prettier-ignore
@@ -56,7 +56,12 @@ export class Commute {
     for (const farm of farms) {
       const home = !works(farm);
       const was = jumps ? undefined : last.get(farm.key);
-      const now: Known = was ?? { gone: home ? Infinity : 0, out: [0, 0], home, farm };
+      const now: Known = was ?? {
+        gone: home || comes?.(farm) ? Infinity : 0,
+        out: [0, 0],
+        home,
+        farm,
+      };
       this.known.set(farm.key, now);
       now.farm = farm;
       now.home = home;

@@ -4,7 +4,7 @@ import { project } from '../camera';
 import { metersPerCssPx } from '../grid';
 import { LifeBuilder } from '../life/geometry';
 import { left as tile, right } from '../life/testing/continuity';
-import { HOLDS_MS, lights, packGenerators, runs, suppliedAt } from '../power/generators';
+import { HOLDS_MS, lights, packGenerators, runs, starting, suppliedAt } from '../power/generators';
 import { OWN_MARK } from '../power/mark';
 import { litAfter, type Outage } from '../power/outage';
 import { sequenceOf } from '../power/sequence';
@@ -176,6 +176,19 @@ describe('its light', () => {
     expect(rises[2]! - rises[0]!).toBeGreaterThan(1000);
     expect(seen.slice(HOLDS_MS / 10 + 1).every(Boolean)).toBe(true);
     expect(lights(first!, dark, on - 1)).toBe(false);
+  });
+
+  it('comes on so that a flash once it has started is never the third light in a second', () => {
+    const rises = Array.from({ length: 300 }, (_, i) => 10 * i).filter(
+      (ms) => lights(first!, dark, on + ms) && !lights(first!, dark, on + ms - 10),
+    );
+    for (let ms = 0; ms < 3000; ms += 10) {
+      if (starting(dark, on + ms)) continue;
+      const all = [...rises, ms].sort((a, b) => a - b);
+      all.slice(2).forEach((at, i) => expect(at - all[i]!, `${ms}`).toBeGreaterThan(1000));
+    }
+    expect(starting(dark, on)).toBe(true);
+    expect(starting(dark, on + HOLDS_MS - 1)).toBe(false);
   });
 
   it('is in that building and nowhere else, until the power is back', () => {

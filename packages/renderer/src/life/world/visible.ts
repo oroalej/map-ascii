@@ -939,11 +939,15 @@ function withDismissal(
   maxAgents: number,
 ) {
   const field = weather.field;
-  if (field?.dismissal === undefined || bandVisibility(LIFE_ZOOM.person, zoom) < 1) return admitted;
+  // By then there are some at every school.
+  const called = field?.dismissal === undefined ? world.crowds?.freed : undefined;
+  if (bandVisibility(LIFE_ZOOM.person, zoom) < 1) return admitted;
+  if (field?.dismissal === undefined && !called?.length) return admitted;
   const frame = dismissalLife({
     tiles: [...world.tiles.values()].map((life) => ({ tile: life.tile, geo: life.geo })),
-    after: field.dismissal,
-    time: field.time,
+    after: field?.dismissal ?? 0,
+    time: field?.time ?? 0,
+    ...(called && { called, others: admitted }),
     center,
     bounds,
     crowd,
@@ -1038,8 +1042,8 @@ function withKites(
 ) {
   const { kites: day, minutes, time, wind } = weather.field ?? {};
   if (!day || minutes === undefined || time === undefined || !wind) return;
-  const fair = day.windy && weather.rain === 0 && weather.sunAltitude > KITES.sun;
-  world.kites.watch(time, minutes, fair, day.gusty);
+  const dry = weather.rain === 0 && weather.sunAltitude > KITES.sun;
+  world.kites.watch(time, minutes, day.windy && dry, day.gusty, dry);
   if (bandVisibility(LIFE_ZOOM.person, zoom) < 1) return;
   const shown = world.kites.show({
     tiles: [...world.tiles.values()],

@@ -113,9 +113,12 @@ export class Growers implements Crew {
     const cues: WildCue[] = [];
     const heard = new Map<number, string>();
     // Nobody waters in the rain.
-    const waters = (minutes < ROUND.water[0] || minutes >= ROUND.water[1]) && rain < 0.05;
-    for (const farm of farmsWith(scene, 'tend')) {
-      if (!scene.out(farm)) continue;
+    const watering = (minutes < ROUND.water[0] || minutes >= ROUND.water[1]) && rain < 0.05;
+    for (const farm of farmsWith(scene, 'tend', 'guard')) {
+      // Of the rice only what a click has them see to.
+      if (!scene.out(farm) || (farm.job === 'guard' && !farm.called)) continue;
+      const rice = !!farm.called,
+        waters = watering && !rice;
       const { seed } = farm;
       const id = drawSeedOf(seed, 60);
       const now = growerAt(farm, worked(farm) + sample(seed, 0, Dice.end) * ROUND.seconds);
@@ -148,11 +151,15 @@ export class Growers implements Crew {
         flap: walks ? drawn.step : 0,
         drawSeed: id,
         stays: true,
-        fieldLabel: walks
-          ? 'Vegetable farmer (simulated)'
-          : waters
-            ? 'Farmer watering vegetables (simulated)'
-            : 'Farmer picking vegetables (simulated)',
+        fieldLabel: rice
+          ? farm.job === 'guard'
+            ? 'Farmer looking over the ripe rice (simulated)'
+            : 'Farmer weeding the rice (simulated)'
+          : walks
+            ? 'Vegetable farmer (simulated)'
+            : waters
+              ? 'Farmer watering vegetables (simulated)'
+              : 'Farmer picking vegetables (simulated)',
         drawn: [{ ...drawn, bare: true }],
         ...(since !== undefined && {
           emoji: { id: `grower/${id}/${since}`, subject: 'person', mood: waters ? 'wave' : 'harvest', poke: true }, // prettier-ignore

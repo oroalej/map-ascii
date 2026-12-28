@@ -6,7 +6,7 @@ import { type CloudsNow, cloudSeason } from '../life/cloud-looks';
 import { dustSeason, stepDust, stepWashed, type Washed } from '../life/dust';
 import { LOT, type LotsNow } from '../life/empty-lots';
 import { carryGusts } from '../life/gusts';
-import { glowOf, LIGHTNING, strikeAt, type Strike } from '../life/lightning';
+import { glowOf, isSeen, LIGHTNING, strikeAt, type Strike } from '../life/lightning';
 import { type Mud, MUD, openMud, stepMud } from '../life/mud';
 import { feltRain, stepWetness, type Wetness } from '../life/rain';
 import type { RainFront } from '../life/rain-front';
@@ -261,7 +261,14 @@ export const storming = (atlas: AtlasState): boolean =>
  * motion, and none over a story: one of a typhoon has its own (scenes/lightning.ts), and two at
  * once could flash more often than is safe.
  */
-export const lightning = (atlas: AtlasState, ahead = 0): Strike | undefined => {
+export const lightning = (atlas: AtlasState, ahead = 0): Strike | undefined =>
+  (!atlas.reducedMotion && atlas.strikes.now(performance.now(), ahead)) ||
+  unhidden(atlas, stormStrike(atlas, ahead), performance.now() + ahead);
+/** Not one that began while a visitor's was on: it would light up halfway through, and sooner than anything expects. */
+const unhidden = ({ strikes }: AtlasState, strike: Strike | undefined, now: number) =>
+  strike && !strikes.hides(now - 1000 * strike.since) ? strike : undefined;
+/** The same, but none that a visitor has called down (strikes.ts). */
+export const stormStrike = (atlas: AtlasState, ahead = 0): Strike | undefined => {
   if (!storming(atlas) || atlas.reducedMotion || atlas.timeline.playbill.story) return undefined;
   const strike = strikeAt(atlas.now().getTime() + ahead, atlas.sky.seed);
   // One that is seen to come down is heard from there.
@@ -273,8 +280,8 @@ export const lightning = (atlas: AtlasState, ahead = 0): Strike | undefined => {
  * Whether the light of a strike is on the map, or about to be: whatever blinks waits that long, for
  * nothing may brighten more than twice in a second.
  */
-export const strikesNow = (atlas: AtlasState): boolean =>
-  (lightning(atlas, 1000 * STILL)?.since ?? Infinity) < STILL + LIGHTNING.over;
+export const strikesNow = (atlas: AtlasState, ahead: number = STILL): boolean =>
+  (lightning(atlas, 1000 * ahead)?.since ?? Infinity) < ahead + LIGHTNING.calm;
 /** So long before a strike nothing blinks any more, s. */
 const STILL = 0.7;
 
@@ -354,9 +361,10 @@ export const stepSky = (atlas: AtlasState, now: number, wind: WindNow, misty: bo
       : undefined;
   const { power } = atlas.mains;
   const calm = Math.max(storm.cuts?.calm ?? 0, power?.calm ?? 0);
-  const seen = strike && now - 1000 * strike.since >= calm;
+  const seen = strike && isSeen(strike, now, calm);
   if (!seen) storm.bolts?.clear();
-  else if (weather.struck !== strike.id && strike.since < LIGHTNING.over / 2)
+  // One that a visitor called down is there already.
+  else if (weather.struck !== strike.id && !strike.at && strike.since < LIGHTNING.over / 2)
     strikeDown(atlas, strike, now);
   weather.flash = seen ? glowOf(strike, atlas.day.daylight, atlas.camera.zoom) : 0;
   if (weather.flash > 0) {
@@ -421,7 +429,7 @@ export const weatherNow = (
     mud: wild.wildlife?.mud,
     bursts: atlas.answers.showers,
     front: weather.front,
-    flash: storming(atlas) ? weather.flash : undefined,
+    flash: storming(atlas) || weather.flash > 0 ? weather.flash : undefined,
     year: year.nature,
     shed: storm.sights?.shed,
     littered: told && !!storm.sights?.shed,

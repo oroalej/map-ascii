@@ -27,6 +27,8 @@ export const KITE_GROUND = {
   aside: [-0.44, 0, 0.44],
   open: 0.7,
   tall: 0.1,
+  /** Where somebody asks for one (`kiteSpotNear`), a string of half the length does too, over so many of `along`. */
+  short: 4,
   /** Nobody flies one so near a tile's side, m: the next tile has kites of its own. */
   side: 70,
   /** The way home is looked for so far around, m, in so many directions. */
@@ -50,7 +52,7 @@ const Cell = {
 } as const;
 
 /** Somewhere to fly a kite, in tile units, and how far upwind one can run to get there, m. */
-export type KiteSpot = TilePoint & { run: number; open: boolean };
+export type KiteSpot = TilePoint & { run: number; open: boolean; short?: true };
 type Ground = {
   cells: Uint8Array;
   perMeter: number;
@@ -180,6 +182,93 @@ function groundOf(tile: TileAddress, geo: LifeGeometry): Ground | null {
   return ground;
 }
 
+/** Marks the crops in a tile's grid; other crops make other spots. */
+function plant(ground: Ground, tile: TileAddress, crops: Standing) {
+  if (ground.crops === crops.key) return;
+  const { cells } = ground;
+  for (let i = 0; i < cells.length; i++) {
+    if (!(cells[i]! & Cell.farmland)) continue;
+    const middle = { x: ((i % N) + 0.5) * UNIT, y: (Math.floor(i / N) + 0.5) * UNIT };
+    if (crops.at(tileToLngLat(tile, middle))) cells[i]! |= Cell.crop;
+    else cells[i]! &= ~Cell.crop;
+  }
+  ground.crops = crops.key;
+  delete ground.wind;
+}
+/** Whether a string of the lengths `along` has open ground under it, from a place on. */
+function coneOver(
+  { cells, perMeter }: Ground,
+  wind: readonly [number, number],
+  along: readonly number[],
+) {
+  const cone = KITE_GROUND.aside.flatMap((turn) => {
+    const [cos, sin] = [Math.cos(turn) * perMeter, Math.sin(turn) * perMeter];
+    const [dx, dy] = [wind[0] * cos - wind[1] * sin, wind[0] * sin + wind[1] * cos];
+    return along.map((far) => [dx * far, dy * far] as const);
+  });
+  return (x: number, y: number) => {
+    let [open, tall] = [0, 0];
+    for (const [dx, dy] of cone) {
+      const under = cells[cellOf(x + dx, y + dy)] ?? Cell.barred;
+      if (under & Cell.open) open++;
+      if (under & Cell.tall) tall++;
+    }
+    return open >= cone.length * KITE_GROUND.open && tall <= cone.length * KITE_GROUND.tall;
+  };
+}
+/** How far upwind of a place there is room to run, m. */
+const runFrom = (
+  geo: LifeGeometry,
+  perMeter: number,
+  { x, y }: TilePoint,
+  wind: readonly [number, number],
+): number =>
+  KITE_GROUND.runs.find((far) =>
+    [far / 2, far].every((m) =>
+      standsClear(geo, { x: x + wind[0] * m * perMeter, y: y + wind[1] * m * perMeter }),
+    ),
+  ) ?? 0;
+
+/**
+ * Where one can fly nearest to a place that somebody asks for, no further off than `reach`, m, and that
+ * is `free`: anywhere with room for a string, if need be a shorter one.
+ */
+export function kiteSpotNear(
+  tile: TileAddress,
+  geo: LifeGeometry,
+  wind: readonly [number, number],
+  crops: Standing,
+  to: TilePoint,
+  reach: number,
+  free: (spot: KiteSpot) => boolean,
+): (KiteSpot & { off: number }) | undefined {
+  const ground = tile.z === KITE_GROUND.zoom ? groundOf(tile, geo) : null;
+  if (!ground) return;
+  plant(ground, tile, crops);
+  const { cells, perMeter } = ground;
+  const [long, short] = [KITE_GROUND.along.length, KITE_GROUND.short].map((n) =>
+    coneOver(ground, wind, KITE_GROUND.along.slice(0, n)),
+  ) as [ReturnType<typeof coneOver>, ReturnType<typeof coneOver>];
+  const near: { x: number; y: number; off: number }[] = [];
+  const cell = (v: number) => Math.min(N - 1, Math.max(0, Math.floor(v / UNIT)));
+  const far = reach * perMeter;
+  for (let row = cell(to.y - far); row <= cell(to.y + far); row++)
+    for (let col = cell(to.x - far); col <= cell(to.x + far); col++) {
+      const [x, y] = [(col + 0.5) * UNIT, (row + 0.5) * UNIT];
+      const off = Math.hypot(x - to.x, y - to.y) / perMeter;
+      if (off <= reach && standsClear(geo, { x, y })) near.push({ x, y, off });
+    }
+  near.sort((a, b) => a.off - b.off);
+  for (const { x, y, off } of near) {
+    const tight = !long(x, y);
+    if (tight && !short(x, y)) continue;
+    const open = !!(cells[cellOf(x, y)]! & Cell.open);
+    const spot = { x, y, open, run: runFrom(geo, perMeter, { x, y }, wind), ...(tight && { short: true as const }) }; // prettier-ignore
+    if (free(spot)) return { ...spot, off };
+  }
+  return;
+}
+
 /**
  * Where in a tile kites fly while the wind blows along `wind` (a unit vector, x east and y south):
  * on lawns and bare fields, or else at the edge of a crop that stands.
@@ -196,19 +285,8 @@ export function kiteSpots(
   if (ground.wind?.[0] === wind[0] && ground.wind[1] === wind[1] && ground.crops === crops.key)
     return ground.spots;
   const { cells, perMeter } = ground;
-  if (ground.crops !== crops.key)
-    for (let i = 0; i < cells.length; i++) {
-      if (!(cells[i]! & Cell.farmland)) continue;
-      const middle = { x: ((i % N) + 0.5) * UNIT, y: (Math.floor(i / N) + 0.5) * UNIT };
-      if (crops.at(tileToLngLat(tile, middle))) cells[i]! |= Cell.crop;
-      else cells[i]! &= ~Cell.crop;
-    }
-  const at = (x: number, y: number) => cells[cellOf(x, y)] ?? Cell.barred;
-  const cone = KITE_GROUND.aside.flatMap((turn) => {
-    const [cos, sin] = [Math.cos(turn) * perMeter, Math.sin(turn) * perMeter];
-    const [dx, dy] = [wind[0] * cos - wind[1] * sin, wind[0] * sin + wind[1] * cos];
-    return KITE_GROUND.along.map((far) => [dx * far, dy * far] as const);
-  });
+  plant(ground, tile, crops);
+  const flies = coneOver(ground, wind, KITE_GROUND.along);
   const spots: KiteSpot[] = [];
   const side = KITE_GROUND.side * perMeter;
   for (let row = 0; row < N; row += 2)
@@ -217,21 +295,10 @@ export function kiteSpots(
       const [x, y] = [(col + 0.5) * UNIT, (row + 0.5) * UNIT];
       if (!standsClear(geo, { x, y })) continue;
       if (Math.min(x, TILE_EXTENT - x, y, TILE_EXTENT - y) < side) continue;
-      let [open, tall] = [0, 0];
-      for (const [dx, dy] of cone) {
-        const under = at(x + dx, y + dy);
-        if (under & Cell.open) open++;
-        if (under & Cell.tall) tall++;
-      }
-      if (open < cone.length * KITE_GROUND.open || tall > cone.length * KITE_GROUND.tall) continue;
-      const run = KITE_GROUND.runs.find((far) =>
-        [far / 2, far].every((m) =>
-          standsClear(geo, { x: x + wind[0] * m * perMeter, y: y + wind[1] * m * perMeter }),
-        ),
-      );
-      spots.push({ x, y, run: run ?? 0, open: !!(own & Cell.open) });
+      if (!flies(x, y)) continue;
+      spots.push({ x, y, run: runFrom(geo, perMeter, { x, y }, wind), open: !!(own & Cell.open) });
     }
-  [ground.wind, ground.crops] = [wind, crops.key];
+  ground.wind = wind;
   // Out in the open if they can, then where they get home from, and then with room for a run.
   const best = [
     ({ open }: KiteSpot) => open,

@@ -1,26 +1,37 @@
 /**
  * What a visitor sets off in the streets with a click (SPEC.md §4 "Set off"): an accident, a road
- * repair, a train or a garbage truck. The main thread sends each `Order` along with every step until
+ * repair, a train, a garbage truck or a vendor. The main thread sends each `Order` along with every step until
  * the simulation has answered it (`VisitorActs.orders`); what comes of it is up to those who do it.
  */
 import { CalledRepairs } from './called-repairs';
+import { CalledVendors } from './called-vendors';
 import { Crashes } from './crashes';
 import { GarbageRound, type CalledTruck } from './garbage-round';
 import type { LngLatBounds } from './procession';
+import type { LetOutKind } from './crowds/let-out';
 import type { LifeEnv, VisibleAgent } from './simulate';
 import { callTrain } from './world/arrivals';
 import type { LifeWorld } from './world/life-world';
 import { crashWorld } from './world/works';
 
-export const ORDER_KINDS = ['accident', 'repair', 'train', 'garbage'] as const;
+export const ORDER_KINDS = [
+  'accident',
+  'repair',
+  'train',
+  'garbage',
+  'letout',
+  'vendor',
+  'kites',
+] as const;
 export type OrderKind = (typeof ORDER_KINDS)[number];
 type LngLat = readonly [number, number];
 export type Order = {
   /** New for every one. */
   id: number;
   kind: OrderKind;
-  /** Where somebody clicked, [lng, lat]. */
+  /** Where somebody clicked, [lng, lat]; or about where the school or the church is that lets `out`. */
   at: LngLat;
+  out?: LetOutKind;
 };
 /**
  * What comes of it: it `comes`, to `at`, the nearest place where it can, or later on (`slow`); there
@@ -47,6 +58,7 @@ export class Orders {
   private readonly waiting = new Map<number, Waiting>();
   private repairs?: CalledRepairs;
   private trucks: GarbageRound[] = [];
+  private vendors?: CalledVendors;
   /** The answers to those that are still sent. */
   receipts: readonly OrderReceipt[] = [];
 
@@ -58,7 +70,7 @@ export class Orders {
   }
 
   /** Whoever sends no more has had an answer. */
-  take(orders: readonly Order[] | undefined, env: Pick<LifeEnv, 'today'>) {
+  take(orders: readonly Order[] | undefined, env: LifeEnv) {
     if (!orders?.length) {
       if (this.receipts.length) this.receipts = [];
       this.answers.clear();
@@ -67,7 +79,7 @@ export class Orders {
     }
     for (const order of orders)
       if (!this.answers.has(order.id) && !this.waiting.has(order.id)) {
-        const answer = env.today === undefined ? 'none' : this.begin(order);
+        const answer = env.today === undefined ? 'none' : this.begin(order, env);
         if (typeof answer === 'function') this.waiting.set(order.id, answer);
         else this.answers.set(order.id, receiptOf(order.id, answer));
       }
@@ -82,7 +94,7 @@ export class Orders {
         if (!orders.some((order) => order.id === id)) answers.delete(id);
     this.receipts = [...this.answers.values()];
   }
-  private begin({ id, kind, at }: Order): Comes | 'none' | 'full' | Waiting {
+  private begin({ id, kind, at, out }: Order, env: LifeEnv): Comes | 'none' | 'full' | Waiting {
     const { world } = this;
     if (kind === 'accident') {
       const looks = (world.crash ??= new Crashes(undefined, crashWorld(world))).call(at);
@@ -102,6 +114,21 @@ export class Orders {
         return { at: there, ...(answer === 'slow' && { slow: true as const }) };
       };
     }
+    if (kind === 'letout') {
+      const leaving = out && world.crowds?.letOut(out, at);
+      if (!leaving) return 'none';
+      return () => {
+        const { gate, none } = leaving(),
+          there = gate && world.crowds?.placeOf(gate);
+        return there ? { at: there } : none ? 'none' : undefined;
+      };
+    }
+    if (kind === 'vendor')
+      return (this.vendors ??= new CalledVendors(world)).call(at, id, {
+        ...env,
+        wet: env.rain > 0,
+      });
+    if (kind === 'kites') return world.kites.call([...at], id);
     if (this.trucks.length >= MOST_TRUCKS) return 'full';
     const truck = new GarbageRound(undefined, world, { id: `called/${id}`, at });
     this.trucks.push(truck);
@@ -111,6 +138,7 @@ export class Orders {
   step(dt: number, env: Pick<LifeEnv, 'today' | 'minutes'>) {
     if (env.today === undefined) return this.clear(true);
     this.repairs?.step(dt);
+    this.vendors?.step(dt);
     if (!this.trucks.length) return;
     for (const truck of this.trucks) truck.step(dt, env);
     this.trucks = this.trucks.filter(({ closed }) => !closed);
@@ -122,6 +150,7 @@ export class Orders {
   /** Nobody is at it any more. What was laid stays, unless they look at another year. */
   clear(all = false) {
     this.repairs?.clear(all);
+    this.vendors?.clear();
     for (const truck of this.trucks) truck.clear();
     this.trucks = [];
     this.world.calledTrains = [];

@@ -32,11 +32,14 @@ import type { LegendFocus } from '../focus';
 import type { FollowState } from '../follow';
 import type { ShaderTiming } from '../gpu-context';
 import type { InView } from '../in-view';
+import type { FieldStep } from '../fields/farms';
+import type { LetOutKind } from '../life/crowds/let-out';
+import type { Moment } from './jump';
 import type { EmojiInView } from '../life/emoji-view';
 import type { FixtureVisibility } from '../life/fixtures';
 import type { GoldenTime } from '../life/golden';
 import type { LifeHover } from '../life/hover';
-import type { OrderKind, OrderReceipt } from '../life/orders';
+import type { OrderKind } from '../life/orders';
 import type { ProcessionRun } from '../life/simulate';
 import type { SpeechInView } from '../life/speech';
 import type { WindChoice } from '../life/wind';
@@ -110,6 +113,8 @@ export type LifeSettings = {
    * month of its own day.
    */
   month?: number | undefined;
+  /** The day, since 1970-01-01, that the map shows instead of today: its sun, seasons and classes. */
+  day?: number | undefined;
 };
 
 export type AtlasOptions = {
@@ -273,20 +278,49 @@ export type AtlasOptions = {
 };
 
 /** What a click can set off (`Atlas.setTool`). */
-export type Tool = 'brownout' | 'fire' | 'rain' | OrderKind;
+export type Tool = 'brownout' | 'fire' | 'rain' | 'lightning' | 'farm' | OrderKind;
 /**
  * What a click with it did: a block went `dark` or is `lit` again; a building `caught` fire, as many burn as
  * can be (`full`), or there was `none` that burns; a cloud was `parked`, or sent off again (`unparked`);
- * what was called for in the streets `comes`, later on if it is `slow`, or there are as many as there may be, or none can, and
- * one that was on its way is `here`, or got `lost`; or the map went `nearer` first.
+ * what was called for in the streets `comes`, later on if it is `slow`, or there are as many as there may be, or none can,
+ * and one that was on its way is `here`, or got `lost`; or the map went `nearer` first, or it makes a `jump` in
+ * time to where that can be, or still `looks` for a place. A farm turned, but nobody comes in this `storm`, or its
+ * straw is too `wet` to burn. What it takes couldn't be `loaded`. Or all but one thing on the map
+ * is dark for now, which `dims` that too; or it comes `soon`, once nothing else flashes. Or the
+ * visitor picked another time before the map was there, and the click is `dropped`.
  */
 export type ToolSaid =
-  ('dark' | 'lit' | 'caught' | 'parked' | 'unparked' | 'nearer' | 'looks') | OrderReceipt['state'];
+  | 'dark'
+  | 'lit'
+  | 'caught'
+  | 'parked'
+  | 'unparked'
+  | 'comes'
+  | 'slow'
+  | 'here'
+  | 'lost'
+  | 'full'
+  | 'dims'
+  | 'soon'
+  | 'none'
+  | 'nearer'
+  | 'jump'
+  | 'dropped'
+  | 'storm'
+  | 'wet'
+  | 'looks'
+  | 'loaded';
 export type ToolChange = {
   on: Tool | null;
   said?: ToolSaid;
   /** Where somebody clicked, [lng, lat], and where what `comes` will be: the nearest place that it can. */
   place?: { from: readonly [number, number]; at: readonly [number, number] };
+  /** The moment that the map is to `jump` to (`LifeSettings`). */
+  moment?: Moment;
+  /** What was let out, a school or a church, or what is done at a farm now. */
+  of?: LetOutKind | FieldStep;
+  /** An earlier click is still to come true, whatever became of this one. */
+  waits?: true;
 };
 
 export type AtlasEventMap = {

@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { glowOf, isHere, LIGHTNING, rollingIn, strikeAt, type Strike } from './lightning';
+import { glowOf, isHere, isSeen, LIGHTNING, rollingIn, strikeAt, type Strike } from './lightning';
 
 const { slot, over, nearest, farthest, sound, flicker } = LIGHTNING;
 const from = Date.UTC(2026, 11, 23) / 1000;
@@ -114,4 +114,14 @@ it('goes out, flickers on some strikes, and is weaker far off, by day and from h
   expect(at({ far: 1 })).toBeCloseTo(LIGHTNING.dimmest);
   expect(at({}, 1)).toBeCloseTo(1 - LIGHTNING.day);
   expect([14, 13, 12, 11].map((zoom) => at({}, 0, zoom))).toEqual([1, 0.5, 0, 0]);
+});
+
+it('is not seen where the lamps have only just come on, but a called one always, by whichever clock', () => {
+  const calm = 5000;
+  expect(isSeen({ since: 0.1 }, 5050, calm)).toBe(false);
+  expect(isSeen({ since: 0.1 }, 5150, calm)).toBe(true);
+  // It came down right after that, and the frame's own clock is a little behind.
+  for (const lag of [1, 5, 16])
+    for (const age of [0, 20, 300])
+      expect(isSeen({ at: [123, 13], since: age / 1000 }, 5000 + age - lag, calm)).toBe(true);
 });

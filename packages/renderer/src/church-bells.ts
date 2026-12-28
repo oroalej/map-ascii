@@ -2,7 +2,14 @@
  * The city's church bells (SPEC.md §4 "Sound"): they ring by its clock, whether or not Sound is on,
  * and swing over the churches in reach of the view. What is heard of them goes by `ringing`.
  */
-import { ringingDue, strokesOf, tileToLngLat, type BellHours, type EmojiMood } from '@atlas/shared';
+import {
+  localMetricProjection,
+  ringingDue,
+  strokesOf,
+  tileToLngLat,
+  type BellHours,
+  type EmojiMood,
+} from '@atlas/shared';
 import type { LngLatBounds } from './life/procession';
 import type { RoofTiles } from './surroundings';
 import { raisedOf } from './tilt';
@@ -26,6 +33,9 @@ const HEARD = {
   prayer: ['pray'],
   service: ['rushing', 'pray', 'rushing'],
 } as const;
+
+/** The middle of a church's grounds is no farther than that from its roof, m. */
+const BESIDE = 45;
 
 /** A bell this far past the edge of the view, degrees, swings already: some 40 m. */
 const PAST_EDGE = 0.0004;
@@ -105,6 +115,15 @@ export class ChurchBells {
         this.feel(place, HEARD[service ? 'service' : 'prayer'], HEARD.within, HEARD.by);
     }
     return out;
+  }
+
+  /** The church there that has a bell. */
+  near(tiles: RoofTiles, at: Touch['at']): { id: string; at: Touch['at'] } | undefined {
+    this.find(tiles);
+    const { to } = localMetricProjection(at);
+    for (const [id, { place }] of this.churches)
+      if (Math.hypot(...to(place)) < BESIDE) return { id, at: place };
+    return undefined;
   }
 
   /** Looks through the roofs of each tile once. */

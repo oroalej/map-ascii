@@ -21,7 +21,7 @@ export function currentUrl(): string | null {
     camera: s.camera,
     year: s.year,
     defaultYear: PRESENT_YEAR,
-    month: momentShown(useLifeStore.getState(), isPastShown()).month,
+    month: momentShown({ ...useLifeStore.getState(), jump: undefined }, isPastShown()).month,
     season: seasonInUrl(useLifeStore.getState(), isPastShown()),
     tilt: useTiltStore.getState().choice,
     sel: s.selectedId,

@@ -13,7 +13,7 @@ import type { Plan } from './streets';
 /** Whoever goes as one: up to five, each with a place in the group. */
 export type Company = readonly Omit<PersonLook, 'flap'>[];
 export type CrowdScene =
-  'work' | 'school' | 'home' | 'stroll' | 'mass' | 'train' | 'line' | 'crossing';
+  'work' | 'school' | 'home' | 'freed' | 'stroll' | 'mass' | 'train' | 'line' | 'crossing';
 
 /** Someone of a crowd, as far as whoever draws them wants to know. */
 export type Figure = Point & {

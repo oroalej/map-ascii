@@ -709,3 +709,72 @@ describe('in the world', () => {
     expect(w.tapReceipts).toEqual([{ id: 1, action: 'agent', reply: { mood: 'wave', temper: 0, loops: 0 } }]); // prettier-ignore
   });
 });
+
+describe('children whom somebody calls', () => {
+  const entry = FOUR[5]!;
+  const middle = tileToLngLat(entry.tile, { x: TILE_EXTENT / 2, y: TILE_EXTENT / 2 });
+  const alone = (time: number, more: Partial<Input> = {}) => at(time, { tiles: [entry], ...more });
+  const calm = { windy: false, crop: 'fallow' as CropStage };
+  /** Nobody else is there: they need more of a wind. */
+  const asks = (kites: Kites, n = 1, more: Partial<Input> = {}) => {
+    const answer = kites.call(middle, n);
+    lookDry(kites, alone(START, { day: calm, ...more }));
+    return answer;
+  };
+  const calls = (...of: Parameters<typeof asks>) => asks(...of)();
+  const lookDry = (kites: Kites, input: Input, dry = true) => {
+    kites.watch(input.time, input.minutes, false, false, dry);
+    return kites.show(input).map(({ agent }) => agent);
+  };
+
+  it('come running to where they were called, fly a kite in any wind, and go home', () => {
+    const kites = new Kites();
+    const said = asks(kites),
+      { at: there, how } = said() as { at: [number, number]; how: string },
+      [lng, lat] = there;
+    expect(how).toBe('comes');
+    expect(meters({ lng, lat }, { lng: middle[0], lat: middle[1] })).toBeLessThan(10);
+    const seen = [];
+    for (let s = 1; s < 460; s++) {
+      const agents = lookDry(kites, alone(START + s, { day: calm }));
+      seen.push([agents.filter(isChild).length, agents.filter(isKite).length]);
+    }
+    expect(said()).toMatchObject({ at: there, how: 'here' });
+    expect(seen[1]![0]).toBeGreaterThan(0);
+    expect(seen[90]![1]).toBeGreaterThan(0);
+    expect(seen[260]![1]).toBeGreaterThan(0);
+    expect(seen.at(-1)).toEqual([0, 0]);
+  });
+
+  it('stand apart from one another, and are no more than so many', () => {
+    const kites = new Kites();
+    const places = [1, 2, 3].map((n) => calls(kites, n) as { at: [number, number] });
+    places.forEach(({ at: [lng, lat] }, i) => {
+      for (const { at } of places.slice(0, i))
+        expect(meters({ lng, lat }, { lng: at[0], lat: at[1] })).toBeGreaterThan(29);
+    });
+    expect(calls(kites, 4)).toBe('full');
+  });
+
+  it('do not come where there is no open field, and pack up when it rains', () => {
+    const kites = new Kites();
+    const built = { ...entry, geo: new LifeBuilder().finish() };
+    expect(calls(kites, 1, { tiles: [built] })).toBe('none');
+    // A crop stands everywhere.
+    expect(calls(new Kites(), 1, { day: { windy: false, crop: 'green' as CropStage } })).toBe(
+      'none',
+    );
+    calls(kites);
+    for (let s = 1; s < 80; s++) lookDry(kites, alone(START + s, { day: calm }));
+    for (let s = 80; s < 150; s++) lookDry(kites, alone(START + s, { day: calm }), false);
+    expect(lookDry(kites, alone(START + 150, { day: calm }))).toEqual([]);
+    // Those who are still on their way turn round, and the visitor hears of it.
+    const late = asks(kites, 2, {});
+    for (let s = 1; s < 60; s++) lookDry(kites, alone(START + s, { day: calm }), false);
+    expect(late()).toMatchObject({ how: 'lost' });
+    // So it does when the hour changes, or nobody looks for so long.
+    const gone = asks(kites, 3);
+    kites.watch(START + 5, 22 * 60, false, false, true);
+    expect(gone()).toMatchObject({ how: 'lost' });
+  });
+});

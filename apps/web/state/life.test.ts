@@ -231,6 +231,17 @@ describe('life preferences', () => {
     expect(setMoment(prefs, false, { month: 3 })).toEqual({ month: 3 });
   });
 
+  it('keeps the hour that a click has set off in another month, but not at another hour', () => {
+    const jumped = {
+      ...DEFAULTS,
+      time: 'night' as const,
+      jump: { minutes: 990, day: 20_822, month: 1 },
+    };
+    const april = { ...jumped, ...setMoment(jumped, false, { month: 4 }) };
+    expect(lifeSettings(april)).toMatchObject({ time: 990, month: 4 });
+    expect(lifeSettings({ ...jumped, ...setMoment(jumped, false, { time: 'noon' }) })).toMatchObject({ time: 720, month: undefined }); // prettier-ignore
+  });
+
   it('remembers a sunrise or sunset, but not that it was just picked, and has no hour for it', () => {
     for (const time of ['sunrise', 'sunset'] as const) {
       saveLifePrefs('city', { ...DEFAULTS, time, picked: 3 });

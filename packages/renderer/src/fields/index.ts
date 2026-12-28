@@ -21,6 +21,7 @@ import type { LngLat, WildCue } from '../wildlife/scene';
 import type { Seen } from '../in-view';
 import type { SoundingPlace } from '../surroundings';
 import { burnClock, burnsAt, burnsLate, fieldFire, heatAfter, heatFound, linesOn, type FieldFire } from './burning'; // prettier-ignore
+import { CALLED, calledClock, looksOf, stepAfter, turnedInto, turning, type Called } from './called'; // prettier-ignore
 import { Commute } from './commute';
 import { Cover } from './cover';
 import { Till } from './crews/till';
@@ -49,7 +50,9 @@ import {
   plotLook,
   workClock,
   type Calendar,
+  WORKDAY,
   type Farm,
+  type FieldStep,
 } from './farms';
 import {
   around,
@@ -139,6 +142,10 @@ const lattice = ([west, south, east, north]: LngLatBounds): Spot[] =>
 const FIRES = 8;
 /** After so long without a frame, s, nobody asks what the fires did meanwhile. */
 const AWAY = 5;
+/** The ground that a click turns is drawn anew so many times a second. */
+const TURNS = 10;
+/** Until when somebody stays with straw that burns because of a click, minutes past midnight. */
+const EVENING = 21 * 60;
 /** People set off so long before their day begins, minutes, and are there when it does. */
 const AHEAD = 0.75;
 
@@ -205,6 +212,11 @@ export class Fields {
   private folk: readonly VisibleAgent[] = [];
   private wide = Infinity;
   private commute = new Commute();
+  /** The map's clock in the last frame, s. */
+  private clock = 0;
+  /** What was begun at farms by a click, and those whose people still walk home from what they were at, with the clock that stopped for them. */
+  private calls = 0;
+  private leaving = new Map<Farm, number>();
   /** The farms of the last frame's view, for as long as neither it nor what is known changes. */
   private listed:
     | { bounds: LngLatBounds; news: number; farms: readonly Farm[]; standing?: readonly Farm[] }
@@ -260,6 +272,7 @@ export class Fields {
 
   /** The clock the farm's work goes by, or none where nothing may move. */
   private clockOf(farm: Farm, { time, minutes, midnight }: FieldView) {
+    if (farm.called) return time === undefined ? undefined : calledClock(farm);
     if (farm.job === 'burn') return burnClock(farm, { time, minutes, midnight }, this.nights);
     return time === undefined ? undefined : workClock(farm.seed, time, minutes, midnight);
   }
@@ -278,7 +291,9 @@ export class Fields {
   private patches(view: FieldView, wide: number): readonly Patch[] {
     const { bounds, time, minutes, midnight } = view;
     const step = time === undefined ? '' : `${Math.floor((time * EDGE.pace) / (wide * EDGE.moves))}/${Math.floor(minutes)}/${midnight}`; // prettier-ignore
-    const until = `${this.farms.news}/${step}`;
+    // Time stands still in a storm, and what a click has turned goes on.
+    const turns = time !== undefined && this.farms.turning(this.clock) ? Math.floor(TURNS * this.clock) : ''; // prettier-ignore
+    const until = `${this.farms.news}/${step}/${turns}`;
     const { laid } = this;
     if (laid?.bounds === bounds && laid.until === until) return laid.patches;
     const patches = this.blocks(bounds).map((block): Patch => {
@@ -298,10 +313,14 @@ export class Fields {
       const burns = farms.some((farm) => farm.job === 'burn' && this.clockOf(farm, view) !== undefined); // prettier-ignore
       const known = this.still.get(one);
       if (known?.other === other && !burns) return lies(known.texels);
-      const looks = (farm: Farm, plot: Farm['plots'][number]) =>
-        plotLook(farm, plot, farm.job ? farm.order.indexOf(plot) : -1, this.clockOf(farm, view));
+      const looks = (farm: Farm, plot: Farm['plots'][number]) => {
+        const now = plotLook(farm, plot, farm.job ? farm.order.indexOf(plot) : -1, this.clockOf(farm, view)); // prettier-ignore
+        const share = farm.called ? turnedInto(farm.called, this.clock) : 1;
+        return share < 1 && time !== undefined ? turning(farm.called!, plot, now, share) : now;
+      };
       const texels = packBlock(farms, looks, this.hedges(block));
-      if (!burns && !farms.some(({ job }) => isToil(job))) this.still.set(one, { other, texels });
+      const moves = farms.some(({ job, called }) => isToil(job) || (called && turnedInto(called, this.clock) < 1)); // prettier-ignore
+      if (!burns && !moves) this.still.set(one, { other, texels });
       return lies(texels);
     });
     this.laid = this.late ? undefined : { bounds, until, patches };
@@ -357,6 +376,7 @@ export class Fields {
       | 'night'
       | 'out'
       | 'trip'
+      | 'left'
       | 'worked'
     >,
   ): VisibleAgent[] {
@@ -368,16 +388,22 @@ export class Fields {
     let { agents } = scene;
     let fires: readonly FieldFire[] = [];
     this.fastest = 0;
+    const passes = Math.min(1, Math.max(0, scene.clock - this.clock));
+    this.clock = scene.clock;
     if (view && this.crews.length) {
-      const farms = scene.wide > NOBODY ? [] : this.inView(view.bounds).farms;
+      if (scene.wide > NOBODY) this.leaving.clear();
+      const { leaving } = this;
+      const all = scene.wide > NOBODY ? [] : this.inView(view.bounds).farms;
+      const farms = leaving.size ? [...all, ...leaving.keys()] : all;
       const standing = scene.leans && scene.wide <= NOBODY ? this.standing(view.bounds) : [];
       const { storm, minutes, rain } = scene;
       const harvest = this.grows.rice?.harvest;
       const [lit, out] = (harvest?.burningHours ?? []).map((hour) => hour * 60);
       const [dusk, late] = (this.nights ?? [Infinity, Infinity]).map((hour) => hour * 60) as [number, number]; // prettier-ignore
       const busy = (farm: Farm, at: number) =>
-        farm.job !== 'burn'
-          ? atWork(farm.seed, at)
+        farm.job !== 'burn' || farm.called
+          ? // Whoever burns straw because of a click stays with it for the evening.
+            atWork(farm.seed, at) || (farm.job === 'burn' && at >= WORKDAY.to - WORKDAY.spread && at < EVENING) // prettier-ignore
           : (atWork(farm.seed, at) && at >= lit! && at < out!) ||
             (at >= dusk && at < late && burnsLate(farm));
       const { clock } = scene;
@@ -385,17 +411,27 @@ export class Fields {
       // Whoever was away for a while finds it burning, or out.
       const share = passed >= 0 && passed < AWAY ? heatAfter(this.heat!.share, rain, passed) : heatFound(rain); // prettier-ignore
       const burns = share * burnsAt(minutes, this.nights);
-      this.heat = { share, clock, now: burns };
-      const lines = linesOn(farms, view, this.nights, burns);
+      const worked = (farm: Farm) => leaving.get(farm) ?? this.clockOf(farm, view) ?? 0;
+      const works = (farm: Farm) => !storm && !leaving.has(farm) && (busy(farm, minutes) || busy(farm, minutes + AHEAD)); // prettier-ignore
+      const own = { clockOf: worked, heat: (farm: Farm) => (works(farm) ? share : 0) };
+      const lines = linesOn(farms, view, this.nights, burns, own).map((line) =>
+        leaving.has(line.farm) ? { ...line, strength: 0 } : line,
+      );
+      const burning = farms.some((farm) => farm.called && farm.job === 'burn' && works(farm)) ? share : burns; // prettier-ignore
+      this.heat = { share, clock, now: burning };
       fires = lines.filter(({ strength }) => strength > 0.02).slice(0, FIRES).map((line) => fieldFire(line, ground)); // prettier-ignore
-      const works = (farm: Farm) => !storm && (busy(farm, minutes) || busy(farm, minutes + AHEAD));
       const { commute } = this;
       commute.step(standing.length ? [...farms, ...standing] : farms, works, {
         view: ground.boxOf(view.bounds),
         clock: scene.clock,
         minutes,
         runs: storm || rain > 0.3,
+        comes: ({ called }) => !!called && clock - called.since < CALLED.turns,
       });
+      for (const farm of leaving.keys()) if (!commute.about(farm)) leaving.delete(farm);
+      // Its work goes on only while they are there.
+      const there = farms.filter((farm) => farm.called && works(farm) && !commute.trip(farm));
+      for (const { called } of there) called!.worked += passes;
       const now: FieldScene = {
         ...scene,
         farms,
@@ -409,7 +445,8 @@ export class Fields {
         night: minutes >= dusk - AHEAD,
         out: works,
         trip: () => undefined,
-        worked: (farm) => this.clockOf(farm, view) ?? 0,
+        left: (farm) => leaving.has(farm),
+        worked,
         pointer: scene.cursor && ground.meters(scene.cursor),
       };
       const commuting = {
@@ -427,6 +464,18 @@ export class Fields {
         if (more.cues) cues.push(...more.cues);
         if (more.places) places.push(...more.places);
         if (more.seen) seen.push(...more.seen);
+      }
+      for (const farm of there) {
+        const { called, box } = farm;
+        if (called!.worked > CALLED.says) continue;
+        // Whoever is there first says what they have come for.
+        const who = agents.findIndex(({ kind, prop, emoji, lng, lat }, i) => {
+          if (i < scene.agents.length || kind !== 'person' || prop || emoji) return false;
+          const [x, y] = ground.meters([lng, lat]);
+          return x > box[0] && x < box[2] && y > box[1] && y < box[3];
+        });
+        const mood = farm.job === 'burn' ? 'fire' : farm.job === 'reap' || farm.job === 'guard' ? 'harvest' : 'wave'; // prettier-ignore
+        if (who >= 0) agents[who] = { ...agents[who]!, emoji: { id: `called/${farm.key}`, subject: 'person', mood } }; // prettier-ignore
       }
     }
     Object.assign(this, { touches, cues, places, seen, fires, wide: scene.wide });
@@ -551,6 +600,35 @@ export class Fields {
     });
   }
 
+  /** The rice farm there, if there is one. */
+  grown(at: LngLat): Farm | undefined {
+    const { view, ground } = this;
+    const block = view && ground.blockAt(at);
+    if (!block || ground.lay.areaOf(block[0])) return undefined;
+    return ([0, 1] as const)
+      .map((half) => this.farms.at(block, half))
+      .find(
+        (farm) =>
+          farm.plant === 'rice' &&
+          farm.order.length &&
+          lookAt(farm, ofFarm(farm, ground.meters(at)), undefined) !== undefined,
+      );
+  }
+  /**
+   * Has the rice farm there go on to its next step (called.ts): what that is, or nothing where no rice
+   * grows. Its people walk home, and those for the new work come in from the edge of the view.
+   */
+  call(at: LngLat): FieldStep | undefined {
+    const farm = this.grown(at);
+    if (!farm) return undefined;
+    const time = this.clockOf(farm, this.view!),
+      step = stepAfter(farm);
+    if (this.commute.about(farm)) this.leaving.set(farm, time ?? 0);
+    const called: Called = { step, nth: ++this.calls, since: this.clock, before: looksOf(farm, time), worked: 0 }; // prettier-ignore
+    this.farms.call(farm.block, farm.half, called);
+    return step;
+  }
+
   /** The visitor clicked there. */
   poke(at: LngLat) {
     for (const crew of this.crews) crew.poke?.(at);
@@ -562,6 +640,7 @@ export class Fields {
     this.heat = undefined;
     this.fastest = 0;
     this.commute.clear();
+    this.leaving.clear();
     for (const crew of this.crews) crew.clear();
   }
 }
