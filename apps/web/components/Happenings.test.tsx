@@ -225,6 +225,8 @@ it('goes back at once from an hour at which nothing came of the click', () => {
   const moment = { minutes: 480 },
     place = { from: [123.2, 13.6], at: [123.2, 13.6] } as const;
   tell({ on: 'kites', said: 'jump', moment });
+  // The next click missed, but the one before is still to come true.
+  tell({ on: 'kites', said: 'none', waits: true });
   expect(useLifeStore.getState().jump).toEqual(moment);
   tell({ on: 'kites', said: 'none' });
   expect(useLifeStore.getState().jump).toBeUndefined();

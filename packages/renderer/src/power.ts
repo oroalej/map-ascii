@@ -13,7 +13,14 @@ import { LampState, tinted, type LightGrid, type VisibleLamp } from './life/ligh
 import { areaAround } from './power/area';
 import { packBeacon } from './power/beacon';
 import { blockAround, blockAt, CELL, type StreetTile } from './power/block';
-import { lights, packGenerators, runs, turnsOf, type Generator } from './power/generators';
+import {
+  lights,
+  packGenerators,
+  runs,
+  starting,
+  turnsOf,
+  type Generator,
+} from './power/generators';
 import { junctionsOf, mainsAt, type Mains } from './power/junction';
 import { BLINK_MS, blinks, blinksDark, DUSK, lampUnder, type LampFixture } from './power/lamps';
 import { ARC_LIGHT, markOf } from './power/mark';
@@ -199,6 +206,10 @@ export class Power {
   /** Whether a visitor's click has darkened a block, or their lightning, which is to be seen by day as well. */
   get veiled() {
     return this.darks.some(({ veils }) => veils);
+  }
+  /** Whether a generator just starts, which nobody could hold back for lightning that a visitor calls down. */
+  starts(now: number) {
+    return this.darks.some(({ outage }) => starting(outage, now));
   }
   /** Whether time changes anything: a lamp blinks, or there is a brownout. */
   get busy() {

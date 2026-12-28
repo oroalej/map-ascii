@@ -285,7 +285,7 @@ export type Tool = 'brownout' | 'fire' | 'rain' | 'lightning' | 'farm' | OrderKi
  * what was called for in the streets `comes`, later on if it is `slow`, or there are as many as there may be, or none can,
  * and one that was on its way is `here`, or got `lost`; or the map went `nearer` first, or it makes a `jump` in
  * time to where that can be, or still `looks` for a place. A farm turned, but nobody comes in this `storm`, or its
- * straw is too `wet` to burn.
+ * straw is too `wet` to burn. What it takes couldn't be `loaded`.
  */
 export type ToolSaid =
   | 'dark'
@@ -303,7 +303,8 @@ export type ToolSaid =
   | 'jump'
   | 'storm'
   | 'wet'
-  | 'looks';
+  | 'looks'
+  | 'loaded';
 export type ToolChange = {
   on: Tool | null;
   said?: ToolSaid;
@@ -313,6 +314,8 @@ export type ToolChange = {
   moment?: Moment;
   /** What was let out, a school or a church, or what is done at a farm now. */
   of?: LetOutKind | FieldStep;
+  /** An earlier click is still to come true, whatever became of this one. */
+  waits?: true;
 };
 
 export type AtlasEventMap = {

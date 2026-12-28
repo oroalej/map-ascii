@@ -181,6 +181,8 @@ export class Cuts {
   call: RepairCall | undefined;
   /** No lightning that strikes before then is to be seen: the light comes back to one block after another, and they cheer, ms. */
   calm = -Infinity;
+  /** Nor before then one that a visitor calls down, for all the light of the arcs, which nobody could hold back for it. */
+  arcs = -Infinity;
   private plan: Plan | undefined;
   private asks = 0;
   private fault: Fault | undefined;
@@ -440,9 +442,10 @@ export class Cuts {
       );
     });
     if (falters) return;
-    const { burst, next, loud } = burstOf(outage.fault!, id, now);
+    const { burst, next, calm, loud } = burstOf(outage.fault!, id, now);
     outage.fault!.burst = burst;
     fault.bursts = next;
+    this.arcs = calm;
     crackled(at, loud);
   }
 

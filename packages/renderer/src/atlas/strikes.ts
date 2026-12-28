@@ -4,7 +4,8 @@
  * storm's (weather.ts `lightning`); what it does to the thing it hit is here.
  *
  * Flashing light harms some people, so nothing gets brighter more than twice in any second: each waits
- * for the light of the last one, of a storm's, and of the lamps that have just come on again.
+ * for the light of the last one, of a storm's, of the lamps that have just come on again, of the arcs at a
+ * broken line, and of a generator that starts.
  */
 import { localMetricProjection } from '@atlas/shared';
 import { characterMeters } from '../characters';
@@ -181,10 +182,11 @@ export function stepStrikes(atlas: AtlasState, now: number, say: (said: 'full') 
   if ((strikes.now(now)?.since ?? Infinity) < LIGHTNING.over) atlas.drawDirty = true;
   const { waits } = strikes;
   if (!waits) return;
-  const calm = Math.max(storm.cuts?.calm ?? 0, mains.power?.calm ?? 0);
+  const calm = Math.max(storm.cuts?.calm ?? 0, storm.cuts?.arcs ?? 0, mains.power?.calm ?? 0);
   const busy =
     !strikes.rested(now) ||
     now < calm ||
+    mains.power?.starts(now) ||
     !!weather.front ||
     isFocused(atlas.focus) ||
     !!mains.wave?.striking ||

@@ -429,6 +429,15 @@ describe('until it is mended', () => {
     expect(during([place(x + 200, y), place(x + 20, y)])).toBe(0);
   });
 
+  it('says until when its last burst leaves no room for a flash', () => {
+    expect(cuts.arcs).toBe(-Infinity);
+    run(20);
+    const { burst } = power.outage!.fault!;
+    expect(cuts.arcs).toBeGreaterThanOrEqual(burst!.since + burst!.lit.at(-1)! + 1000);
+    // A storm's own lightning is known beforehand, and doesn't wait.
+    expect(cuts.calm).toBe(-Infinity);
+  });
+
   it('stands still with the map', () => {
     run(10);
     const [burst, sign, now] = [bursts(), signs(), time * 1000];

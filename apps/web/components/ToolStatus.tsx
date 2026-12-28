@@ -85,6 +85,8 @@ const TEXTS: Record<Tool, { how: string } & Partial<Record<ToolSaid, string>>> =
 };
 /** Where it takes a moment to find out whether and where any of them can come. */
 const LOOKS = 'Looking for the nearest place with room for that.';
+/** And where the code for it didn't come. */
+const LOADED = 'That did not load. Try again in a moment.';
 /** For how long it says that something comes, s: by then that is there. Some say so themselves. */
 const LASTS: Partial<Record<Tool, number>> = {
   accident: 25,
@@ -163,7 +165,7 @@ export function ToolStatus() {
     (said && more[said]?.replace('{off}', off)) ??
     (on === 'farm' && said === 'comes' && of ? WORK[of] : undefined) ??
     jumped ??
-    (said === 'looks' ? LOOKS : undefined);
+    (said === 'looks' ? LOOKS : said === 'loaded' ? LOADED : undefined);
   return (
     <MapNote
       text={why ?? `${mouse ? 'Click' : 'Tap'} ${how}`}

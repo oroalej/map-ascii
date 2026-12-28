@@ -117,6 +117,17 @@ describe('when it bursts', () => {
     expect(bursts(9, 4)).not.toEqual(bursts(9, 5));
   });
 
+  it('is long enough over for lightning that nobody foresaw, and leaves room for some', () => {
+    const all = bursts(400);
+    // Whatever lights up later than the first second before that would be the third in a second.
+    for (const { burst, calm, next } of all) {
+      expect(calm - 1000).toBeGreaterThanOrEqual(burst.since + burst.lit.at(-1)!);
+      expect(next).toBeGreaterThan(calm);
+    }
+    const room = all.reduce((sum, { calm, next }) => sum + next - calm, 0) / all.length;
+    expect(room).toBeGreaterThan(300);
+  });
+
   it('is at the pole alone where no wire lies', () => {
     const fault = { at: POLE, since: 0 };
     for (let id = 1; id < 60; id++) {

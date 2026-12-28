@@ -48,10 +48,12 @@ it('sends a click along until there is an answer, and marks where it will be', (
 });
 
 it('says once that a place is looked for where that takes a moment', () => {
-  const { say, step } = map();
+  const { atlas, say, step } = map();
   for (const now of [100, 600, 700, 3000]) step(now);
   expect(say).toHaveBeenCalledExactlyOnceWith('looks');
   answer({ state: 'none' });
+  // By then it waits no more.
+  say.mockImplementation(() => expect(atlas.orders.waiting).toEqual([]));
   step(3100);
   expect(say).toHaveBeenLastCalledWith('none', undefined);
   // Nor to somebody who does something else by then.

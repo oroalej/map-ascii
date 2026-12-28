@@ -48,13 +48,15 @@ export const stepOrders = (
   const { orders, tools, answers, modules, camera } = atlas;
   if (!orders.waiting.length) return;
   const receipts = lifeView(atlas)?.orders;
+  // Told once it is known which of them still wait.
+  const tells: Parameters<typeof say>[] = [];
   orders.waiting = orders.waiting.filter((one) => {
     const { id, kind, at: from, asked, marked } = one;
     const answer = receipts?.find((other) => other.id === id);
     if (!answer && now - asked < PATIENCE * 1000) {
       if (!marked && !one.told && now - asked >= LOOKS * 1000) {
         one.told = true;
-        if (tools.on === kind) say('looks');
+        if (tools.on === kind) tells.push(['looks']);
       }
       return true;
     }
@@ -75,7 +77,8 @@ export const stepOrders = (
       if (!inside && !marked && tools.on === kind)
         flyTo(atlas, { lng: at[0], lat: at[1], zoom: camera.zoom });
     }
-    if (tools.on === kind) say(state, at && { from, at });
+    if (tools.on === kind) tells.push([state, at && { from, at }]);
     return !!followed;
   });
+  for (const tell of tells) say(...tell);
 };

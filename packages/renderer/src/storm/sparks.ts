@@ -114,14 +114,15 @@ export function bang(at: LngLat, seed: number, wire?: FallenWire): Touch {
 }
 
 /**
- * The next burst of a line, and until when there is none after it, ms. Each is another one, so that it
+ * The next burst of a line, until when there is none after it, and until when nothing else may light up
+ * the places it does, as that would be for the third time in a second, ms. Each is another one, so that it
  * never looks like a loop. `loud`, 0-1: how much there is to hear of it.
  */
 export function burstOf(
   { at: pole, wire, burst: last }: Fault,
   id: number,
   now: number,
-): { burst: Burst; next: number; loud: number } {
+): { burst: Burst; next: number; calm: number; loud: number } {
   const count = (last?.count ?? 0) + 1;
   const dice = (tag: number) => sample(id, count, tag);
   const { shares, strikes, jerks, sizes, rests, flies } = ARCS;
@@ -151,6 +152,7 @@ export function burstOf(
   return {
     burst: { count, since: now, kind, at, lit, size, was, sway },
     next: now + ends + between(rests, dice(66) ** 2),
+    calm: now + ends + 1000,
     // The larger, the louder.
     loud: (twice ? 0.65 : striking ? 0.15 : 0.3) + (twice ? 0.35 : 0.45) * dice(67),
   };

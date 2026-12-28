@@ -37,14 +37,15 @@ const TOOLS = {
 
 export class ToolsState {
   on: Tool | null = null;
-  /** What some of them do with a click, once it has loaded. */
+  /** What some of them do with a click, once it has loaded, and the last click that came sooner. */
   calls: typeof CallsModule | undefined;
+  early: (() => void) | undefined;
 }
 
 /** The tools whose clicks do. */
 const CALLED: ReadonlySet<Tool> = new Set(['lightning', 'letout', 'farm', 'kites']);
 
-/** Fetches that; again with the next click if it didn't come. */
+/** Fetches that; anew with the next click if it didn't come. */
 const loadCalls = (tools: ToolsState) =>
   import('./calls').then(
     (calls) => void (tools.calls = calls),
@@ -66,7 +67,11 @@ const say = (
     ...(said && { said }),
     ...(place && { place }),
     ...more,
+    ...(stillWaits(atlas) && { waits: true }),
   });
+/** Whether what a click asked for is still to happen, there and then. */
+const stillWaits = ({ jumps, orders, tools }: AtlasState) =>
+  !!jumps.waits || jumps.later.length > 0 || orders.waiting.some(({ kind }) => kind === tools.on);
 
 export const setTool = (atlas: AtlasState, tool: Tool | null) => {
   const { tools, mains, canvas, pointer } = atlas;
@@ -99,7 +104,7 @@ export const stepTools = (atlas: AtlasState) => {
     atlas.jumps.clear();
   }
   const now = performance.now();
-  stepJump(atlas, now);
+  stepJump(atlas, now, () => say(atlas, 'none'));
   stepOrders(atlas, now, (said, place) => say(atlas, said, place));
   const { tools } = atlas;
   tools.calls?.stepStrikes(atlas, now, (said) => tools.on === 'lightning' && say(atlas, said));
@@ -113,7 +118,7 @@ export const useTool = (
 ) => {
   const { tools, camera, mains, fire, travel } = atlas;
   const { on } = tools;
-  if (!on || atlas.lost || travel.flight || !works(atlas, on)) return;
+  if (!on || atlas.lost || atlas.destroyed || travel.flight || !works(atlas, on)) return;
   const [lng, lat] = groundAt(atlas, footOf(atlas, point));
   if (camera.zoom < TOOLS.zoom[on]) {
     flyTo(atlas, { lng, lat, zoom: TOOLS.near });
@@ -132,10 +137,16 @@ export const useTool = (
   if (on === 'rain') return say(atlas, parkCloud(atlas, [lng, lat]));
   const { calls } = tools;
   if (!calls && CALLED.has(on)) {
-    // The first click may be sooner than that.
-    void loadCalls(tools).then(
-      () => tools.calls && tools.on === on && useTool(atlas, point, pointerType),
-    );
+    // The first click may be sooner than that. On a map that has moved it would come down elsewhere.
+    const { lng: x, lat: y, zoom } = camera;
+    const early = (tools.early = () => {
+      if (tools.early !== early || tools.on !== on || atlas.destroyed) return;
+      tools.early = undefined;
+      if (!tools.calls) return say(atlas, 'loaded');
+      const { lng, lat, zoom: now } = atlas.camera;
+      if (lng === x && lat === y && now === zoom) useTool(atlas, point, pointerType);
+    });
+    void loadCalls(tools).then(early);
     return;
   }
   if (on === 'lightning')

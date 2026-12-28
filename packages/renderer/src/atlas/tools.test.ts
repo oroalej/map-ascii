@@ -54,7 +54,7 @@ it('asks for a vendor at any hour, but not in a storm', () => {
   const night = map('vendor', 23 * 60, { raining: 'steady' });
   night.click();
   expect(night.atlas.orders.waiting).toMatchObject([{ kind: 'vendor', at: AT }]);
-  expect(night.said()).toEqual([{ on: 'vendor' }]);
+  expect(night.said()).toEqual([{ on: 'vendor', waits: true }]);
   const storm = map('vendor', 720, { stormy: true, raining: 'storm' });
   storm.click();
   expect([storm.atlas.orders.waiting, storm.said()]).toEqual([
@@ -72,7 +72,9 @@ it('has the kites wait for the day, and none in the rain', () => {
   expect([rain.atlas.orders.waiting, rain.said()]).toEqual([[], [{ on: 'kites', said: 'storm' }]]);
   const night = map('kites', 22 * 60);
   night.click();
-  expect(night.said()).toEqual([{ on: 'kites', said: 'jump', moment: { minutes: 480 } }]);
+  expect(night.said()).toEqual([
+    { on: 'kites', said: 'jump', moment: { minutes: 480 }, waits: true },
+  ]);
   expect(night.atlas.orders.waiting).toEqual([]);
   Object.assign(night.atlas.day, { cityMinutes: 480 });
   stepJump(night.atlas, 2000);
@@ -96,7 +98,9 @@ it('moves a farm on by day, says what they do now, and goes to the morning first
   const night = map('farm', 60);
   night.click();
   expect(night.fields.call).not.toHaveBeenCalled();
-  expect(night.said()).toEqual([{ on: 'farm', said: 'jump', moment: { minutes: 480 } }]);
+  expect(night.said()).toEqual([
+    { on: 'farm', said: 'jump', moment: { minutes: 480 }, waits: true },
+  ]);
   const wet = map('farm', 720);
   Object.assign(wet.atlas.weather, { wetness: { rain: 0.6 } });
   wet.fields.call.mockReturnValue('burn');
@@ -146,11 +150,36 @@ it('keeps a click that comes sooner than what it needs, for as long as its tool 
   gone.atlas.tools.calls = undefined;
   gone.click();
   gone.atlas.tools.on = 'fire';
-  await vi.waitFor(() => expect(gone.atlas.tools.calls).toBeDefined());
-  expect(gone.fields.call).not.toHaveBeenCalled();
+  // Of several the last one; and none where the map has moved meanwhile, or is gone.
+  const [twice, moved, left] = [map('farm', 720), map('farm', 720), map('farm', 720)];
+  for (const { atlas, click } of [twice, twice, moved, left]) {
+    atlas.tools.calls = undefined;
+    click();
+  }
+  Object.assign(moved.atlas.camera, { lng: 1 });
+  left.atlas.destroyed = true;
+  await vi.waitFor(() => expect(left.atlas.tools.calls).toBeDefined());
+  await vi.waitFor(() => expect(twice.fields.call).toHaveBeenCalledOnce());
+  for (const { fields } of [gone, moved, left]) expect(fields.call).not.toHaveBeenCalled();
   // What the streets answer needs none of it.
   const vendor = map('vendor', 720);
   vendor.atlas.tools.calls = undefined;
   vendor.click();
   expect(vendor.atlas.orders.waiting).toHaveLength(1);
+});
+
+it('tells of a click that missed that the one before is still to come true, and of a jump that never got there', () => {
+  const { atlas, said, click, fields } = map('farm', 60);
+  click();
+  fields.grown.mockReturnValue(undefined);
+  fields.call.mockReturnValue(undefined);
+  click();
+  expect(said().at(-1)).toEqual({ on: 'farm', said: 'none', waits: true });
+  expect(atlas.jumps.waits).toBeDefined();
+  const lost = vi.fn();
+  stepJump(atlas, 1000 + 1000 * JUMP.patience, lost);
+  expect(lost).not.toHaveBeenCalled();
+  stepJump(atlas, 1001 + 1000 * JUMP.patience, lost);
+  stepJump(atlas, 1e9, lost);
+  expect(lost).toHaveBeenCalledOnce();
 });

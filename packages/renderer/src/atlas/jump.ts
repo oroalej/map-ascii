@@ -30,14 +30,15 @@ const isThere = ({ day }: AtlasState, { minutes, day: date }: Moment) =>
   Math.abs(day.cityMinutes - minutes) < 0.5 &&
   (date === undefined || day.folkloreDate.epochDay === date);
 
-/** Has `does` follow once the map shows `to`. */
+/** Has `does` follow once the map shows `to`: of several clicks meanwhile that of the last one. */
 export function jump(atlas: AtlasState, to: Moment, now: number, does: (now: number) => void) {
   // The replay of an event has an hour of its own.
   endReplay(atlas);
   atlas.jumps.waits = { to, since: now, does };
 }
 
-export function stepJump(atlas: AtlasState, now: number) {
+/** Has what waits happen once the map is there, and says so where it never gets there. */
+export function stepJump(atlas: AtlasState, now: number, lost?: () => void) {
   const { jumps } = atlas;
   if (jumps.later.length) {
     const due = jumps.later.filter(({ from }) => from <= now);
@@ -47,8 +48,9 @@ export function stepJump(atlas: AtlasState, now: number) {
   const { waits } = jumps;
   if (!waits) return;
   if (!isThere(atlas, waits.to)) {
-    if (now - waits.since > 1000 * JUMP.patience) jumps.waits = undefined;
-    return;
+    if (now - waits.since <= 1000 * JUMP.patience) return;
+    jumps.waits = undefined;
+    return lost?.();
   }
   waits.there ??= now;
   if (now - waits.there < 1000 * JUMP.settles) return;

@@ -13,14 +13,19 @@ vi.mock('./year', () => ({ species: vi.fn() }));
 vi.mock('./view', () => ({ cssSize: () => ({ width: 800, height: 600 }), groundAt: vi.fn(), view: vi.fn() })); // prettier-ignore
 
 const AT = [123.2, 13.6] as const;
-function map(calm = 0) {
+function map(calm = 0, { arcs = 0, starts = (_now: number): boolean => false } = {}) {
   const land = vi.fn(),
     say = vi.fn(),
     does = vi.fn();
   const atlas = {
-    ...{ strikes: new StrikesState(), storm: { bolts: { land } }, weather: {}, modules: {} },
     ...{
-      mains: { power: { calm } },
+      strikes: new StrikesState(),
+      storm: { bolts: { land }, cuts: { calm: 0, arcs } },
+      weather: {},
+      modules: {},
+    },
+    ...{
+      mains: { power: { calm, starts } },
       camera: { lng: 123.2, lat: 13.6, zoom: 18 },
       focus: normalizeFocus(null),
     },
@@ -77,6 +82,21 @@ it('waits for a storm’s own, and for the light that comes back, but not for lo
   step(12_000);
   expect(land).toHaveBeenCalledOnce();
   expect(say).toHaveBeenCalledExactlyOnceWith('full');
+});
+
+it('waits for the arcs at a broken line, and for a generator that starts', () => {
+  const arcs = map(0, { arcs: 1600 });
+  arcs.click(1000);
+  arcs.step(1500);
+  expect(arcs.land).not.toHaveBeenCalled();
+  arcs.step(1600);
+  expect(arcs.land).toHaveBeenCalledOnce();
+  const starts = map(0, { starts: (now) => now < 2100 });
+  starts.click(1000);
+  starts.step(2000);
+  expect(starts.land).not.toHaveBeenCalled();
+  starts.step(2100);
+  expect(starts.land).toHaveBeenCalledOnce();
 });
 
 it('does what is to come later once that is due, also while the next one waits', () => {
