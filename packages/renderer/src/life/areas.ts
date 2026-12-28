@@ -135,7 +135,6 @@ const PARTS: Record<keyof LifeGeometry, undefined> = {
   lampStyles: undefined,
   lampStreets: undefined,
   flagpoles: undefined,
-  floods: undefined,
   shops: undefined,
   places: undefined,
   seatBearings: undefined,

@@ -145,6 +145,7 @@ export function drawPaddies(
     ...hedgeUniforms(hedge, frame.species, nature),
     u_dry: nature.dry,
     u_heat: heat,
+    u_day: frame.daylight,
     u_home: homeLight(frame.daylight, moment.minutes),
     u_ground: unwrapped(frame.lighting.u_meterOrigin, view),
     ...soilUniforms(gl, info, frame),

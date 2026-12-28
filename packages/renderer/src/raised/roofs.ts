@@ -37,6 +37,15 @@ export const COURT = {
   steel: 0xd8a24a,
   rim: 0xff7a30,
 } as const;
+/**
+ * The lamps under a roof: so far apart and so far below it, m; and how light a court is by them, and
+ * how much of its color is left by night without them.
+ */
+export const LAMPS = { apart: { court: 9, fuel: 5 }, below: 0.6, floor: 0.8, off: 0.45 } as const;
+/** What light there is under a roof: the day's, that of its lamps, or none. */
+export type Under = 'day' | 'lamps' | 'dark';
+const dimmed = (ink: number, by: number) =>
+  [16, 8, 0].reduce((sum, at) => sum | (Math.round(((ink >> at) & 255) * by) << at), 0);
 export const STATION = {
   /** From a row of pumps to the next, and from a pump to the next along it, m. */
   rows: 8,
@@ -84,6 +93,19 @@ export function pumpsOf({ kind, half }: Pick<Roof, 'kind' | 'half'>): readonly E
   );
 }
 
+/** Where the lamps under it hang, m along it and across: over a court or the pumps; no other roof has any. */
+export function lampsUnder(roof: Pick<Roof, 'kind' | 'half'>): readonly East[] {
+  const court = courtOf(roof);
+  if (!court && roof.kind !== Raised.fuel) return [];
+  const pitch = court ? LAMPS.apart.court : LAMPS.apart.fuel;
+  const row = (half: number) => {
+    const many = Math.max(1, Math.round((2 * half) / pitch));
+    return Array.from({ length: many }, (_, i) => ((i + 0.5) / many - 0.5) * 2 * half);
+  };
+  const [long, wide] = court ?? roof.half;
+  return row(long).flatMap((x) => row(wide).map((y): East => [x, y]));
+}
+
 /** Where its columns stand, m along it and across. */
 export function columnsUnder(roof: Pick<Roof, 'kind' | 'half' | 'corners'>): readonly East[] {
   // Those of a gas station stand between its pumps, so nobody has to drive round them.
@@ -124,8 +146,8 @@ const area = (ring: readonly East[]) =>
     return sum + (x * ny - nx * y) / 2;
   }, 0);
 
-/** All that stands under it, in `list`, and what is painted on its floor, in `flat`. */
-export function raiseRoof(list: List, flat: List, roof: Roof, powered: boolean) {
+/** All that stands under it, in `list`, and what is painted on its floor, in `flat`, in its `light`. */
+export function raiseRoof(list: List, flat: List, roof: Roof, powered: boolean, light: Under) {
   const { kind, plot, high, corners } = roof;
   const put = spotsOf(list, plot);
   for (const [x, y] of columnsUnder(roof))
@@ -145,7 +167,9 @@ export function raiseRoof(list: List, flat: List, roof: Roof, powered: boolean) 
     });
   if (fuel) raisePumps(list, roof, powered);
   const court = courtOf(roof);
-  if (court) raiseCourt(list, flat, roof, court);
+  if (court) raiseCourt(list, flat, roof, court, light);
+  for (const at of lampsUnder(roof))
+    list.stamp(put(...at, high - LAMPS.below), 'lamp', { on: light === 'lamps' ? 1 : -1 });
 }
 
 function raisePumps(list: List, roof: Roof, powered: boolean) {
@@ -167,18 +191,21 @@ function raisePumps(list: List, roof: Roof, powered: boolean) {
   }
 }
 
-function raiseCourt(list: List, flat: List, roof: Roof, [long, wide]: East) {
+function raiseCourt(list: List, flat: List, roof: Roof, [long, wide]: East, light: Under) {
   const put = spotsOf(list, roof.plot),
     paint = spotsOf(flat, roof.plot);
-  const { floors, lanes, line: ink, steel, rim, ring, post, board, round, benches } = COURT;
+  const { floors, lanes, line, steel, rim, ring, post, board, round, benches } = COURT;
+  const lit = light === 'lamps' ? LAMPS.floor : 0;
+  // What nothing shines on has little of its color.
+  const seen = (ink: number) => (light === 'dark' ? dimmed(ink, LAMPS.off) : ink);
   const dice = roof.own;
-  flat.sheet(paint(-long - round / 2, -wide - round / 2), paint(long + round / 2, -wide - round / 2), paint(-long - round / 2, wide + round / 2), { front: 'floor', every: 5, ink: floors[dice % floors.length]! }); // prettier-ignore
+  flat.sheet(paint(-long - round / 2, -wide - round / 2), paint(long + round / 2, -wide - round / 2), paint(-long - round / 2, wide + round / 2), { front: 'floor', every: 5, ink: seen(floors[dice % floors.length]!), lit }); // prettier-ignore
   const share = long / (COURT.full[0] / 2);
   const [deep, broad] = COURT.lane.map((m) => m * share) as [number, number];
-  const line = (from: East, to: East) => flat.line(paint(...from, 0.02), paint(...to, 0.02), { ink }); // prettier-ignore
-  line([-long, -wide], [long, -wide]);
-  line([-long, wide], [long, wide]);
-  line([0, -wide], [0, wide]);
+  const mark = (from: East, to: East) => flat.line(paint(...from, 0.02), paint(...to, 0.02), { ink: seen(line), lit }); // prettier-ignore
+  mark([-long, -wide], [long, -wide]);
+  mark([-long, wide], [long, wide]);
+  mark([0, -wide], [0, wide]);
   // The ring in its middle.
   const about = 1.8 * share;
   for (let i = 0; i < 8; i++) {
@@ -186,28 +213,28 @@ function raiseCourt(list: List, flat: List, roof: Roof, [long, wide]: East) {
       const turn = (at / 4) * Math.PI;
       return [Math.cos(turn) * about, Math.sin(turn) * about];
     }) as [East, East];
-    line(a, b);
+    mark(a, b);
   }
   for (const end of [-1, 1]) {
     const from = end * long,
       to = end * (long - deep);
-    line([from, -wide], [from, wide]);
-    flat.sheet(paint(from, -broad / 2, 0.01), paint(to, -broad / 2, 0.01), paint(from, broad / 2, 0.01), { front: 'lane', every: 2, ink: lanes[(dice >> 3) % lanes.length]! }); // prettier-ignore
-    line([to, -broad / 2], [to, broad / 2]);
+    mark([from, -wide], [from, wide]);
+    flat.sheet(paint(from, -broad / 2, 0.01), paint(to, -broad / 2, 0.01), paint(from, broad / 2, 0.01), { front: 'lane', every: 2, ink: seen(lanes[(dice >> 3) % lanes.length]!), lit }); // prettier-ignore
+    mark([to, -broad / 2], [to, broad / 2]);
     // The post stands behind the line, and its arm brings the board over the court.
     const [reach, across, tall] = board;
     const [foot, face] = [from + end * post, from - end * reach];
-    list.line(put(foot, 0), put(foot, 0, ring), { ink: steel, thick: true });
-    list.line(put(foot, 0, ring), put(face, 0, ring + 0.3), { ink: steel });
-    list.sheet(put(face, -across / 2, ring - 0.15), put(face, across / 2, ring - 0.15), put(face, -across / 2, ring - 0.15 + tall), { front: 'board' }); // prettier-ignore
-    list.stamp(put(face - end * 0.4, 0, ring), 'ring', { ink: rim, on: -1 });
+    list.line(put(foot, 0), put(foot, 0, ring), { ink: seen(steel), thick: true });
+    list.line(put(foot, 0, ring), put(face, 0, ring + 0.3), { ink: seen(steel) });
+    list.sheet(put(face, -across / 2, ring - 0.15), put(face, across / 2, ring - 0.15), put(face, -across / 2, ring - 0.15 + tall), { front: 'board', lit }); // prettier-ignore
+    list.stamp(put(face - end * 0.4, 0, ring), 'ring', { ink: seen(rim), on: -1 });
   }
   benchesOf(roof).forEach((across, i) => {
     const high = benches.high * (i + 1),
       half = benches.deep / 2;
     const [left, right] = [-long * 0.8, long * 0.8];
-    list.sheet(put(left, across - half, high), put(right, across - half, high), put(left, across + half, high), { front: 'bench', every: 4 }); // prettier-ignore
-    list.sheet(put(left, across - half, high - benches.high), put(right, across - half, high - benches.high), put(left, across - half, high), { front: 'boards', every: 4 }); // prettier-ignore
+    list.sheet(put(left, across - half, high), put(right, across - half, high), put(left, across + half, high), { front: 'bench', every: 4, lit }); // prettier-ignore
+    list.sheet(put(left, across - half, high - benches.high), put(right, across - half, high - benches.high), put(left, across - half, high), { front: 'boards', every: 4, lit }); // prettier-ignore
   });
 }
 

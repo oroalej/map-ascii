@@ -157,7 +157,7 @@ vec3 fullOf(vec3 color) {
 }
 ${idGlsl}${homeGlsl}
 // How much of a roof's light is left by who is up under it: a home knows, any other goes by its class.
-// What falls on it from outside, a street's lamp or a landmark's floodlights, stays.
+// What falls on it from outside, as a street's lamp does, stays.
 float awakeAt(ivec2 sub, vec4 seen) {
   vec4 home = homeAt(idAt(sub));
   return mix(home.a > 0.0 ? home.a : u_awake[classOf(sub)], 1.0, smoothstep(0.25, 0.5, lightOf(seen.rgb)));
@@ -330,8 +330,8 @@ void plainWall(vec2 foot, vec4 seen) {
 
 /**
  * The ground under a roof on columns (raster/raised-records.ts), where that leans off it: slabs in its
- * shade, and after dark in the light of the lamps under it. What is painted and stands on it is the
- * main thread's (raised/).
+ * shade, and after dark in the light of the lamps under a gas station's; under any other it is dark.
+ * What is painted and stands on it is the main thread's (raised/), and so are the lamps of a court.
  */
 const floorGlsl = /* glsl */ `
 void floorUnder(vec2 mid, ivec2 sub, vec4 seen, uint die) {
@@ -342,8 +342,9 @@ void floorUnder(vec2 mid, ivec2 sub, vec4 seen, uint die) {
   if (glyph < 0) glyph = stroke(off.y, side);
   bool joint = glyph >= 0;
   if (!joint) glyph = (die & 3u) == 0u ? ':' : '.';
-  // As much light as gets in below it, or as its own lamps give.
-  float lit = u_cut && ${cutGlsl('texelFetch(u_light, sub / ivec2(SUBS), 0).b')} ? 0.0 : u_night * u_awake[classOf(sub)];
+  // As much light as gets in below it, or as the lamps of a gas station give.
+  bool lamps = (paintByte(sub) & ${RoofMake.canopy}) == ${RoofMake.canopy} && !(u_cut && ${cutGlsl('texelFetch(u_light, sub / ivec2(SUBS), 0).b')});
+  float lit = lamps ? u_night : 0.0;
   float light = max(${FLOOR.shade} * mix(0.6, 1.0, smoothstep(0.06, 0.5, lightOf(seen.rgb))) * (1.0 - 0.6 * u_night), ${FLOOR.lamps} * lit);
   ink = mix(air, vec3(1.0, 0.95, 0.82), lit) * vec3(0.8, 0.8, 0.76) * light * (joint ? 0.6 : 0.85 + 0.3 * float(die >> 4u & 15u) / 15.0);
 }
@@ -367,7 +368,7 @@ export const roofFragment = (kits: Kits, kinds: number, tilted = false) =>
   letters(/* glsl */ `${drawingGlsl}
 ${builtGlsl}
 ${paintGlsl}
-${tiltOnly(tilted, tiltGlsl + leaningGlsl + openGlsl)}
+${openGlsl}${tiltOnly(tilted, tiltGlsl + leaningGlsl)}
 ${skyNoiseGlsl}
 ${gustGlsl}
 ${roomGlsl}
@@ -451,7 +452,8 @@ void draw(vec2 mid, vec4 seen${tilted ? ', bool roof' : ''}) {
       spill = i >> 2;
       of = subOf(by = to);
     }
-  vec3 lamp = (window || spill >= 0) && u_lamps > 0.0 ? lampAt(of, metersAt(by)) : vec3(0.0);
+  // Under a roof on columns there is no room, and no window.
+  vec3 lamp = (window || spill >= 0) && u_lamps > 0.0 && !openAt(of) ? lampAt(of, metersAt(by)) : vec3(0.0);
   // From farther a low house has no room for its wall, but its lamps still show beside it.
   if (!wall && lamp.b == 0.0) rise = 0.0;
   if (rise == 0.0 && high == 0.0) {

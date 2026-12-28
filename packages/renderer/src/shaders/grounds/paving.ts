@@ -89,6 +89,6 @@ void main() {
   bool gravel = v_way.x > u_front;
   float dice = diceOf(cellHash(site() + 4400), 0);
   vec3 ink = gravel ? vec3(0.95, 0.82, 0.62) : vec3(0.78, 0.84, 0.95);
-  put(abs(v_way.y) > u_half ? line : dice < 0.8 ? '=' : '-', ink * (0.85 + 0.3 * dice) * clamp(0.5 + 3.0 * light, 0.6, 1.0), seen);
+  put(abs(v_way.y) > u_half ? line : dice < 0.8 ? '=' : '-', ink * (0.85 + 0.3 * dice) * mix(clamp(0.5 + 3.0 * light, 0.6, 1.0), clamp(5.0 * light, 0.35, 1.0), u_lamps), seen);
 }
 `);

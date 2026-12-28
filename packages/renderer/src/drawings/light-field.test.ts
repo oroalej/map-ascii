@@ -76,7 +76,7 @@ it('has each lamp as high and as strong as its kind is', () => {
   ]);
   for (const [light, by] of [[street, 'streetlight'], [lantern, 'lantern'], [lone, 'lone']] as const) // prettier-ignore
     expect(light).toMatchObject({ ...SOURCES[by], form: Form.round, reach: reachOf(SOURCES[by], ENDS) }); // prettier-ignore
-  // A floodlit wall shines from everywhere.
+  // A wide light, as of what a season puts up, shines from everywhere.
   expect(flood).toMatchObject({ form: Form.soft, candela: FLOOD.strength });
   expect(flood!.reach).toBeCloseTo(12, 0);
   expect(street!.x).toBeCloseTo(40, 1);

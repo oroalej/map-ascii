@@ -6,8 +6,8 @@ import { RaisedThings, type RaisedScene, sitesOf } from '.';
 import { vinesOn } from './fences';
 import { GAME, gameAt } from './game';
 import { clipped, layoutOf, type Roof } from './layout';
-import { atPumps, baysAt, BELOW, Games, onFloors, sidesAt } from './people';
-import { benchesOf, columnsUnder, COLUMNS, COURT, courtOf, pumpsOf } from './roofs';
+import { atPumps, baysAt, BELOW, Games, lightUnder, onFloors, sidesAt } from './people';
+import { benchesOf, columnsUnder, COLUMNS, COURT, courtOf, lampsUnder, pumpsOf } from './roofs';
 import { floorsOf, FLOORS } from './sites';
 
 const TILE = { z: 16, x: 55195, y: 30262 };
@@ -79,6 +79,30 @@ describe('what is under a roof', () => {
     expect(pumpsOf(roof(Raised.fuel, 18, 16))).toHaveLength(2);
     for (const [x] of columnsUnder(one))
       for (const [pump] of pumpsOf(one)) expect(Math.abs(x - pump)).toBeGreaterThan(2);
+  });
+});
+
+describe('the light under a roof', () => {
+  it('comes from lamps, which only a court and a gas station have', () => {
+    for (const one of [roof(Raised.court, 32, 18), roof(Raised.fuel, 28, 8)]) {
+      const lamps = lampsUnder(one);
+      expect(lamps.length).toBeGreaterThan(1);
+      for (const [x, y] of lamps) {
+        expect(Math.abs(x)).toBeLessThan(one.half[0]);
+        expect(Math.abs(y)).toBeLessThan(one.half[1]);
+      }
+    }
+    expect(lampsUnder(roof(Raised.shelter, 32, 18))).toEqual([]);
+    expect(lampsUnder(roof(Raised.walk, 32, 3))).toEqual([]);
+  });
+  it('burns as long as somebody plays, or all night at a gas station, and never without power', () => {
+    const at = (hour: number, powered = true) =>
+      [Raised.court, Raised.fuel, Raised.shelter].map((kind) => lightUnder(kind, { minutes: hour * 60, powered })); // prettier-ignore
+    expect(at(12)).toEqual(['day', 'day', 'day']);
+    expect(at(19)).toEqual(['lamps', 'lamps', 'dark']);
+    expect(at(22)).toEqual(['dark', 'lamps', 'dark']);
+    expect(at(3)).toEqual(['dark', 'lamps', 'dark']);
+    expect(at(19, false)).toEqual(['dark', 'dark', 'dark']);
   });
 });
 
@@ -212,6 +236,16 @@ describe('RaisedThings', () => {
     expect(stands.version).toBe(version);
     // Also while the city's own clock stands still.
     all.step(scene({ time: 29.5, now: 40, dark: () => true }));
+    expect(stands.version).toBe(version + 1);
+  });
+  it('is drawn anew as its lamps go out', () => {
+    const all = new RaisedThings();
+    all.step(scene({ minutes: 19 * 60 }));
+    const [stands] = lists(all) as [{ length: number; version: number }];
+    const { version } = stands;
+    all.step(scene({ minutes: 20 * 60 }));
+    expect(stands.version).toBe(version);
+    all.step(scene({ minutes: 22 * 60 }));
     expect(stands.version).toBe(version + 1);
   });
   it('has the hoses in a list of their own, filled again only as one goes in or out', () => {

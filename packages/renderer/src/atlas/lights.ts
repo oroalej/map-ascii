@@ -9,10 +9,9 @@ import {
 import { sameReferenceMembers } from '../cache-inputs';
 import type { Homes } from '../drawings/homes';
 import { late } from '../late-loader';
-import { FLOOD, LIFE_TILE_MIN_ZOOM, rainedOn, STREETLIGHT } from '../life/config';
+import { LIFE_TILE_MIN_ZOOM, rainedOn, STREETLIGHT } from '../life/config';
 import { HEADS, POOLS } from '../life/light-sources';
 import {
-  FLOOD_STRIDE,
   LAMP_STRIDE,
   LAMP_STYLES,
   LampState,
@@ -59,7 +58,7 @@ export class LightsState {
   shopsKey = '';
 
   /**
-   * The lamps lit now (street and flood lamps, and the open shops) and which shops are open, as
+   * The lamps lit now (streetlights, and the open shops) and which shops are open, as
    * a key; worked out again only when the lamps or the city's minute change.
    */
   lit: {
@@ -204,25 +203,6 @@ const lightsOf = (atlas: AtlasState, tile: TileId, life: LoadedTile['life']) => 
         seed: (seed & 7) | (tint(at) << 3),
       },
       hours: shopHours(seed, atlas.options.cityLife, shopsHere[i + 3] === 1),
-    });
-  }
-  // Floodlit landmarks: a wash of light over each footprint, and a little past it.
-  const floods = life.floods;
-  for (let i = 0; floods && i < floods.length; i += FLOOD_STRIDE) {
-    const x = floods[i]!;
-    const y = floods[i + 1]!;
-    const perMeter = 1 / metersPerUnit(tile);
-    const reach = Math.min(floods[i + 2]!, FLOOD.maxRadius * perMeter) + FLOOD.spill * perMeter;
-    const at = tileToLngLat(tile, { x, y });
-    tileLamps.push({
-      lng: at[0],
-      lat: at[1],
-      center: at,
-      pool: at,
-      east: tileToLngLat(tile, { x: x + reach, y }),
-      north: tileToLngLat(tile, { x, y: y - reach }),
-      state: LampState.flood,
-      seed: 0,
     });
   }
   const found = life.lamps;

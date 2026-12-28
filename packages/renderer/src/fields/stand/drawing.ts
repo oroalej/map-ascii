@@ -107,6 +107,7 @@ export function standUp(
     {
       ...uniforms,
       ...leans,
+      u_day: frame.daylight,
       u_tall: texture,
       u_flat: frame.picks,
       u_top: raisedOf(top),

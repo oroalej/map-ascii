@@ -8,10 +8,11 @@ import { type PersonLook, SHIRT_PAINTS, walkFlap } from '../life/people';
 import { sample } from '../life/random';
 import type { VisibleAgent } from '../life/simulate';
 import { Paint, VEHICLES } from '../life/vehicles';
+import { Raised, type RaisedKind } from '../raster/raised-records';
 import type { WildCue } from '../wildlife/scene';
 import { gameAt } from './game';
 import type { East, Plot, Roof } from './layout';
-import { benchesOf, COURT, courtOf, pumpsOf, STATION } from './roofs';
+import { benchesOf, COURT, courtOf, pumpsOf, STATION, type Under } from './roofs';
 import { floorsOf, FLOORS, plotOf } from './sites';
 
 /** One of whom only the main thread knows, and who can be told apart by it. */
@@ -39,12 +40,25 @@ export const PLAYS = {
   shirts: [Paint.red, Paint.blue, Paint.yellow, Paint.white, Paint.green, Paint.purple],
   watch: 7,
 } as const;
+/** By these minutes past midnight it is light enough without a lamp. */
+const DAY = [5 * 60 + 45, 17 * 60 + 45] as const;
+/**
+ * What light there is under a roof. By night its lamps burn, if it has any: until morning at a gas
+ * station, and over a court for as long as somebody plays there. A shed or a covered walk has none.
+ */
+export function lightUnder(kind: RaisedKind, { minutes, powered }: Omit<Hour, 'time'>): Under {
+  if (minutes >= DAY[0] && minutes <= DAY[1]) return 'day';
+  const burn =
+    kind === Raised.fuel || (kind === Raised.court && since(PLAYS.hours, minutes)[1] > 0);
+  return powered && burn ? 'lamps' : 'dark';
+}
+
 /** How many play on a side; none in the dark. */
 export function sidesAt({ minutes, powered }: Hour, own: number, half: East): number {
   const { hours, share } = PLAYS;
   const [from, side] = since(hours, minutes);
   if (!side || (from !== 17 * 60 && sample(own, from, TAGS.comes) > share)) return 0;
-  if (!powered && (minutes < 5 * 60 + 45 || minutes > 17 * 60 + 45)) return 0;
+  if (!powered && (minutes < DAY[0] || minutes > DAY[1])) return 0;
   // On a small one there is no room for so many.
   return Math.min(side, half[0] < 9 ? 3 : 5);
 }
