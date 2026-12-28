@@ -9,12 +9,20 @@ import { lngLatToTile, metersPerUnit } from '../raster/tile-space';
 import type { roadPlace } from '../roads';
 import { SOURCES } from '../life/light-sources';
 import type { StreetFixture } from '../life/fixtures';
-import { lampShadedFragment, lampShadeFragment, lampShadeVertex } from '../shaders/drawings/lamp-shadows'; // prettier-ignore
+import { lampKeptFragment, lampShadedFragment, lampShadeFragment, lampShadeVertex } from '../shaders/drawings/lamp-shadows'; // prettier-ignore
 import { STRIDE as COLORED } from '../screens/draw';
 import type { TileId } from '../tiles';
 import { OFF_GROUND, type DrawingFrame } from './frame';
 import { drawLampShadows, MOST, packLampShadows, STRIDE } from './lamp-shadows';
-import { findLights, lampLight, lightsFound, MOON_AT, MOST as LIGHTS } from './light-field';
+import {
+  findLights,
+  forgetField,
+  lampLight,
+  lightsFound,
+  nextField,
+  MOON_AT,
+  MOST as LIGHTS,
+} from './light-field';
 import { casters, DIMS, nightly } from './shade';
 
 vi.mock('../gpu', async (load) => ({
@@ -82,7 +90,7 @@ type Spies = Record<'draw' | 'full' | 'bind' | 'freed' | 'stencil', Mock>;
 let spies: Spies;
 let gl: GL;
 const links = new Map<string, object>();
-const programs = { emptyVao: 'empty' } as unknown as Programs;
+let programs: Programs;
 const targets = { cols: 10, rows: 10, sub: {}, subBase: {} } as unknown as CellTargets;
 beforeEach(() => {
   vi.clearAllMocks();
@@ -92,6 +100,9 @@ beforeEach(() => {
     if (!links.has(name)) links.set(name, { program: name });
     return links.get(name) as never;
   });
+  const field = { program: 'light-field' };
+  links.set('light-field', field);
+  programs = { emptyVao: 'empty', optional: new Map([['light-field', { info: field }]]) } as never;
   spies = { draw: vi.fn(), full: vi.fn(), bind: vi.fn(), freed: vi.fn(), stencil: vi.fn() };
   const known: Record<string, unknown> = {
     drawArraysInstanced: spies.draw,
@@ -272,6 +283,40 @@ it('keeps the colors of the shadows of what stands as somebody walks by with a l
   for (const [which, color] of alone) expect(visited.get(which)).toBe(color);
 });
 
+/** `place`, as the map tells it. */
+function tileMatrix(tile: TileId) {
+  const [wide, tall, left, top] = place(tile).map((px) => px / 50);
+  return Object.assign(Array<number>(16).fill(0), {
+    0: wide,
+    5: tall,
+    12: left! - 1,
+    13: top! - 1,
+  });
+}
+/** A post in the middle of the one tile that the camera is over, between two lamps. */
+const post = {
+  view: { ...frame().view, camera: { ...camera, lng: 40, lat: 20 } },
+  fixtures: [{ kind: 'flagpole', base: [40, 20], tip: [40, 20] }],
+  lamps: [lamp(-6), lamp(6)],
+  placement: { toCell: (lng: number, lat: number) => [lng, lat], tileMatrix },
+};
+const vendorBy = { kind: 'person', peddler: { lamp: 1 }, lng: 37, lat: 20 };
+
+it('tells the shadows that never move from all others, and leaves out none', () => {
+  stand(39.5, 20);
+  const now = frame({ ...post, agents: [vendorBy], moonCast: { azimuth: 90, altitude: 30, shade: 1 }, shadows: 1 }); // prettier-ignore
+  findLights(now, place);
+  const kept = { sums: new Float64Array(0), of: new Int8Array(MOON_AT + 1), order: new Int16Array(MOON_AT + 1), given: 0, many: 0 }; // prettier-ignore
+  const rows = (part: 'all' | 'still' | 'moving') =>
+    Array.from({ length: packLampShadows(out, now, part, kept) }, (_, i) => out.slice(i * STRIDE, (i + 1) * STRIDE).join()); // prettier-ignore
+  const all = rows('all'),
+    still = rows('still'),
+    moving = rows('moving');
+  // The post's by two lamps and the moon; its one by the vendor's bulb, and somebody's by all of them.
+  expect([still.length, moving.length]).toEqual([3, 5]);
+  expect([...still, ...moving].sort()).toEqual([...all].sort());
+});
+
 it('takes a promenade’s pair, whose color lies between them from afar, for no light more', () => {
   stand(44, 20);
   const list = new Float32Array(COLORED);
@@ -309,6 +354,45 @@ it('draws all of them in one go, keeps off crowns and what stands, and leaves th
   expect(nightly.cast).toBeUndefined();
 });
 
+it('draws what never moves again only once its light, the moon or the ground is another', () => {
+  let list = new Float32Array(COLORED);
+  const now = () =>
+    draw({
+      ...post,
+      moonCast: null,
+      colored: () => ({ list, stride: COLORED, count: 1 }),
+      agents: [vendorBy],
+    });
+  /** How many lights and shadows each call draws. */
+  const thrown = () => {
+    const before = spies.draw.mock.calls.length;
+    nextField(programs);
+    now();
+    return spies.draw.mock.calls.slice(before).map(([, , , many]) => many as number); // prettier-ignore
+  };
+  // At the first lamp, in px.
+  list.set([340, 200, 0, 0, 12, 0, 3, 200, 1, 0, 0, 0, 0, 1, 0]);
+  expect(thrown()).toEqual([2, 1, 2, 1]);
+  expect(thrown()).toEqual([1, 1]);
+  expect(thrown()).toEqual([1, 1]);
+  list = list.slice();
+  list.set([0, 1, 0], 8);
+  expect(thrown()).toEqual([1, 2, 1]);
+  forgetField(programs);
+  expect(thrown()).toEqual([2, 1, 2, 1]);
+});
+
+it('copies nothing as long as nothing moves', () => {
+  draw(post);
+  expect(spies.full).toHaveBeenCalledOnce();
+  const still = nightly.cast;
+  expect(still).toBeDefined();
+  nextField(programs);
+  draw({ ...post, agents: [vendorBy] });
+  expect(spies.full).toHaveBeenCalledTimes(3);
+  expect(nightly.cast).not.toBe(still);
+});
+
 it('keeps its target until the screen has another size', () => {
   stand(20, 20);
   draw(fire);
@@ -320,7 +404,7 @@ it('keeps its target until the screen has another size', () => {
   expect(spies.freed).toHaveBeenCalledTimes(made - 1);
 });
 
-it.each(['light-field', 'lamp-shade', 'lamp-shaded'])('waits for %s', (late) => {
+it.each(['light-field', 'lamp-shade', 'lamp-kept', 'lamp-shaded'])('waits for %s', (late) => {
   vi.mocked(optionalProgram).mockImplementation((_gl, _programs, name) =>
     name === late ? undefined : ({ program: name } as never),
   );
@@ -331,10 +415,11 @@ it.each(['light-field', 'lamp-shade', 'lamp-shaded'])('waits for %s', (late) => 
 });
 
 it('gives its shaders all they ask for', () => {
-  stand(20, 20);
-  draw(fire);
-  const [, cast, shaded] = vi.mocked(setChangedUniforms).mock.calls.map(([, values]) => values);
+  draw({ ...post, ...fire, lamps: post.lamps });
+  const given = new Map(vi.mocked(setChangedUniforms).mock.calls.map(([info, values]) => [info.program, values])); // prettier-ignore
+  const [cast, kept, shaded] = ['lamp-shade', 'lamp-kept', 'lamp-shaded'].map((name) => given.get(name as never)); // prettier-ignore
   const asked = (source: string) => [...source.matchAll(/^uniform \w+ (\w+)/gm)].map(([, name]) => name!); // prettier-ignore
   expect(asked(lampShadeVertex + lampShadeFragment).filter((name) => !(name in cast!))).toEqual([]);
+  expect(asked(lampKeptFragment).filter((name) => !(name in kept!))).toEqual([]);
   expect(asked(lampShadedFragment).filter((name) => !(name in shaded!))).toEqual([]);
 });
